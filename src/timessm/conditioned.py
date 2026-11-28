@@ -275,6 +275,29 @@ class ConditionedSSM(PatchedSSM):
     forecast_multivariate = forecast_items
 
 
+def trunk_weights(path) -> Dict[str, torch.Tensor]:
+    """The weights of a published trunk: a checkpoint of train_patched.py (its averaged
+    weights) or an exported directory (model.safetensors)."""
+    from pathlib import Path
+    path = Path(path)
+    if path.is_dir():
+        from safetensors.torch import load_file
+        return load_file(str(path / "model.safetensors"))
+    state = torch.load(path, map_location="cpu", weights_only=False)["state_dict"]
+    return {k[len("model."):]: v for k, v in state.items()}
+
+
+def load_grafted(trunk, graft, live: bool = False) -> "ConditionedSSM":
+    """A published trunk and a graft checkpoint of train_graft.py -> the conditioned model
+    (the averaged weights of the graft, its last ones with `live`)."""
+    from omegaconf import OmegaConf
+    state = torch.load(graft, map_location="cpu", weights_only=False)
+    model = build_from_config(OmegaConf.create(state["config"]))
+    model.load_trunk(trunk_weights(trunk))
+    model.cond.load_state_dict(state["cond_live" if live else "cond"])
+    return model.eval()
+
+
 def build_from_config(cfg) -> ConditionedSSM:
     """Config -> model: the keys of timessm.patched.build_from_config plus model.cond."""
     m = cfg.model

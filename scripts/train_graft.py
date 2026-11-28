@@ -26,22 +26,18 @@ import torch
 from omegaconf import OmegaConf
 from torch.utils.data import DataLoader
 
-from timessm.conditioned import TARGET, ConditionedSSM, build_from_config
-from timessm.corpus import DEV_MULTI, DEV_SUBSETS, WindowBatches, train_subsets
+from timessm.conditioned import (TARGET, ConditionedSSM, build_from_config,
+                                 trunk_weights)
+from timessm.corpus import DEV_MULTI, WindowBatches, train_subsets
 from timessm.patched import PatchedSSM, next_patch_targets
 
 from train_patched import pinball, schedule
 
-
-def trunk_weights(path) -> dict:
-    """The weights of a published trunk: a checkpoint of train_patched.py (its averaged
-    weights) or an exported directory (model.safetensors)."""
-    path = Path(path)
-    if path.is_dir():
-        from safetensors.torch import load_file
-        return load_file(str(path / "model.safetensors"))
-    state = torch.load(path, map_location="cpu", weights_only=False)["state_dict"]
-    return {k[len("model."):]: v for k, v in state.items()}
+# Held-out subsets the graft is watched on: those of the corpus' dev sets whose dataset is
+# not a task of fev-bench (favorita, fred_md, the GEFCom loads, kdd2022 and m5 are), so that
+# the benchmark stays a test.
+GRAFT_DEV = ("alibaba_cluster_trace_2018", "LOS_LOOP", "cif_2016_12") + tuple(
+    n for n in DEV_MULTI if not n.startswith("kelmarsh"))
 
 
 def item_losses(model: ConditionedSSM, x, y, w, roles, valid, levels, context_loss: float,
@@ -88,8 +84,7 @@ def batches(cfg, model, names, seed: int, **kw) -> WindowBatches:
 def dev_batches(cfg, model, n: int):
     """Fixed batches of the held-out subsets present in the corpus (no flip, fixed seed)."""
     manifest = json.loads((Path(cfg.data.root) / "manifest.json").read_text())
-    names = sorted(s for s in set(DEV_SUBSETS) | set(DEV_MULTI)
-                   if s in manifest and manifest[s]["n_obs"])
+    names = sorted(s for s in GRAFT_DEV if s in manifest and manifest[s]["n_obs"])
     if not names:
         return []
     out = []
