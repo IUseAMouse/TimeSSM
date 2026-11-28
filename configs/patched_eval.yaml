@@ -27,6 +27,7 @@ model:
   loops: 1
   mixers: null
   patches: null
+  causal_horizon: false    # true: a horizon token reads nothing after its own position
 
 wandb:
   tags: ["timessm", "patched", "eval"]
