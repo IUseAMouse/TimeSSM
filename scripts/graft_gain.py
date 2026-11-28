@@ -12,6 +12,9 @@ same held-out subsets are read under each kind alone:
     effect, memory     the same, the effect smoothed over the past
     no effect          synthetic covariates that are there and do nothing (ideal gain: 0)
     real items         the corpus' own multivariate items, roles drawn at random
+    real, all targets  the same items with every row a target (what a benchmark task of
+                       several targets and no covariate asks: each row reads the others
+                       at the same token, nothing is given in advance)
 
 A graft that reads covariates gains a lot on the first two, nothing on the third; a graft
 that learned the generator and not the reading gains there and not on the real items.
@@ -30,7 +33,9 @@ from timessm.conditioned import build_from_config, trunk_weights
 KINDS = {"effect, instant": {"p_cov_synth": 1.0, "p_null": 0.0, "p_smooth": 0.0},
          "effect, memory": {"p_cov_synth": 1.0, "p_null": 0.0, "p_smooth": 1.0},
          "no effect": {"p_cov_synth": 1.0, "p_null": 1.0, "p_smooth": 0.5},
-         "real items": {"p_cov_synth": 0.0}}
+         "real items": {"p_cov_synth": 0.0},
+         "real, all targets": {"p_cov_synth": 0.0}}
+ALL_TARGETS = ("real, all targets",)
 
 
 def gains(cfg, weights: str = "cond", n: int = 16) -> dict:
@@ -46,6 +51,8 @@ def gains(cfg, weights: str = "cond", n: int = 16) -> dict:
     levels = torch.tensor(model.levels, device=device)
     held = {kind: TG.dev_batches(OmegaConf.merge(cfg, {"data": data}), model, n)
             for kind, data in KINDS.items()}
+    for kind in ALL_TARGETS:        # roles are the 4th tensor of a batch: 0 is TARGET
+        held[kind] = [(x, y, w, torch.zeros_like(roles), valid) for x, y, w, roles, valid in held[kind]]
     # A run that trained the trunk as well: its gain is also given against the published
     # trunk alone, measured here before the checkpoint is loaded.
     moved = state.get("trunk_live" if weights == "cond_live" else "trunk")
