@@ -183,3 +183,40 @@ def test_a_trained_trunk_is_kept_with_the_graft_and_compared_with_the_published_
     spec.loader.exec_module(GG)
     out = GG.gains(OmegaConf.load(run / "config.yaml"), n=2)
     assert all({"alone_published", "gain_published"} <= set(out[k]) for k in GG.KINDS)
+
+
+def test_the_ceiling_takes_out_exactly_the_known_additive_effects(tmp_path, monkeypatch):
+    from timessm.conditioned import KNOWN
+    from timessm.corpus import covariate_target
+    spec = importlib.util.spec_from_file_location("graft_ceiling", ROOT / "scripts" / "graft_ceiling.py")
+    monkeypatch.setitem(sys.modules, "train_graft", TG)
+    GC = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(GC)
+    # The parts a generator call hands back add up to y - base, and the draws do not move.
+    rng = np.random.default_rng(3)
+    base, covs = rng.normal(size=120).cumsum(), rng.normal(size=(3, 120))
+    parts = []
+    y, drawn = covariate_target(np.random.default_rng(5), base, covs, 80, 6, 0.0, 0.5, parts)
+    y2, drawn2 = covariate_target(np.random.default_rng(5), base, covs, 80, 6, 0.0, 0.5)
+    assert np.array_equal(y, y2) and drawn == drawn2
+    np.testing.assert_allclose(np.sum(parts, 0), y.astype(np.float64) - base, atol=1e-4)
+    # Only the additive effects of the rows given in advance are taken out, aligned on the origin.
+    record = {"n_context": 80, "parts": np.stack(parts), "kinds": [0, 3, 2]}
+    roles = np.array([0, KNOWN, KNOWN, 1])           # row 3 is known up to the origin only
+    ctx, ahead = GC.known_effect(record, roles, 100, 50)
+    np.testing.assert_allclose(ctx[20:], parts[0][:80])
+    assert not ctx[:20].any()
+    np.testing.assert_allclose(ahead[:40], parts[0][80:])
+    assert not ahead[40:].any()
+    # On a run: three losses per kind; where no effect is known, the oracle is the trunk alone.
+    root = _corpus(tmp_path)
+    cfg, _ = _config(tmp_path, root, steps=4)
+    _run(cfg, tmp_path, monkeypatch)
+    run = Path(cfg.run.out) / cfg.run.name
+    out = GC.ceilings(OmegaConf.load(run / "config.yaml"), n=2)
+    for kind in GC.KINDS:
+        assert {"alone", "oracle", "graft", "ceiling", "gain", "reached"} <= set(out[kind])
+        assert all(np.isfinite(v) for v in out[kind].values())
+    monkeypatch.setattr(GC, "ADDITIVE", ())
+    blank = GC.ceilings(OmegaConf.load(run / "config.yaml"), n=2)
+    assert all(abs(blank[kind]["ceiling"]) < 1e-5 for kind in GC.KINDS)

@@ -27,7 +27,7 @@ import math
 import os
 import re
 from pathlib import Path
-from typing import Dict, List, Sequence
+from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 import torch
@@ -110,7 +110,8 @@ def train_subsets(root, multivariate: bool = False) -> List[str]:
 
 
 def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: int,
-                     max_lag: int, p_null: float = 0.0, p_smooth: float = 0.0):
+                     max_lag: int, p_null: float = 0.0, p_smooth: float = 0.0,
+                     parts: Optional[list] = None):
     """A target driven by covariates: y = b + sd(b) * sum_j a_j g_j(c_j delayed by l_j).
 
     base [T] (context then horizon), covariates [C, T] on the same axis; each c_j is
@@ -121,7 +122,9 @@ def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: i
     there and does nothing); with probability `p_smooth` its effect has memory, g_j being
     passed through a first-order filter of time constant tau ~ logU(1, 32) steps (a response
     that builds up and fades). Both off by default: the draws are then those of before.
-    Returns (y [T], spec), spec the draws (kinds, lags, weights) for the record."""
+    Returns (y [T], spec), spec the draws (kinds, lags, weights) for the record. A list
+    given as `parts` receives the effect of each covariate, sd(b) * a_j * g_j [T] (their sum
+    is y - b); the draws do not change."""
     def standard(x):
         ref = x[:n_context]
         mu = np.nanmean(ref) if np.isfinite(ref).any() else 0.0
@@ -151,6 +154,8 @@ def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: i
             g = out
         effect += a * g
         spec.append((kind, lag, a))
+        if parts is not None:
+            parts.append((sd_b * a * g).astype(np.float64))
     return (base + sd_b * effect).astype(np.float32), spec
 
 
@@ -207,6 +212,9 @@ class WindowBatches(IterableDataset):
         # that are not targets (a flag stays 0/1 under the flip).
         self.p_null, self.p_smooth = float(p_null), float(p_smooth)
         self.flip_targets_only = bool(flip_targets_only)
+        # A list here receives, for each synthetic covariate item drawn, its base series and
+        # the effect of each covariate (scripts/graft_ceiling.py); None: nothing is kept.
+        self.record = None
         self.names = (list(names) if names is not None
                       else train_subsets(root, multivariate=p_multi > 0))
 
@@ -366,8 +374,12 @@ class WindowBatches(IterableDataset):
                 for start in np.flatnonzero(rng.random(len(base)) < rng.uniform(0.005, 0.05)):
                     full[start:start + int(rng.integers(1, 6))] = 1.0
             covs.append(full)
-        y, _ = covariate_target(rng, base, np.stack(covs), n_ctx, min(h, 24),
-                                self.p_null, self.p_smooth)
+        parts = [] if self.record is not None else None
+        y, spec = covariate_target(rng, base, np.stack(covs), n_ctx, min(h, 24),
+                                   self.p_null, self.p_smooth, parts)
+        if parts is not None:
+            self.record.append({"n_context": n_ctx, "base": base, "parts": np.stack(parts),
+                                "kinds": [k for k, _, _ in spec]})
         vals = np.concatenate([y[None], np.stack(covs)])
         return vals[:, :n_ctx], vals[:, n_ctx:], np.ones(V, bool)
 
