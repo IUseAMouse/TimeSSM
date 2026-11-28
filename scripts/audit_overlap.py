@@ -47,17 +47,29 @@ def hashes(x: np.ndarray, positions: bool = False):
     return (h, pos) if positions else np.unique(h)
 
 
+def reference_names(root: Path):
+    """The datasets stored under `root`, by relative path: a dataset kept at one frequency
+    sits at the top (m4_monthly), one kept at several sits one level down (electricity/15T,
+    electricity/H). Both are references: the second kind used to be skipped."""
+    names = [p.name for p in root.iterdir() if (p / "state.json").exists()]
+    names += [f"{p.name}/{q.name}" for p in root.iterdir() if p.is_dir()
+              and not (p / "state.json").exists()
+              for q in p.iterdir() if (q / "state.json").exists()]
+    return sorted(names)
+
+
 def gift_index(root: Path):
     index = {}
-    for d in sorted(p for p in root.iterdir() if (p / "state.json").exists()):
+    for name in reference_names(root):
+        d = root / name
         ds = datasets.load_from_disk(str(d))
         hs = []
         for row in ds:
             t = np.asarray(row["target"], dtype=np.float64)
             for channel in t.reshape(-1, t.shape[-1]):
                 hs.append(hashes(channel))
-        index[d.name] = np.unique(np.concatenate(hs)) if hs else np.empty(0, np.uint64)
-        print(d.name, len(index[d.name]), flush=True)
+        index[name] = np.unique(np.concatenate(hs)) if hs else np.empty(0, np.uint64)
+        print(name, len(index[name]), flush=True)
     return index
 
 
@@ -139,7 +151,7 @@ def verify(a):
     the first pass (its per-series cost grows with the size of GIFT, too slow for millions of
     series)."""
     if a.all:
-        names = sorted(p.name for p in a.gift.iterdir() if (p / "state.json").exists())
+        names = reference_names(a.gift)
         subsets = sorted(n for n in json.loads((a.corpus / "manifest.json").read_text())
                          if not n.startswith("synth"))
     else:
