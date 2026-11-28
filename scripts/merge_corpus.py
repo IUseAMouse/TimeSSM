@@ -6,7 +6,8 @@ Corpus v5: the converted roots linked into one directory, with a coverage report
 
 A subset name present in two roots stops the script. `--drop` takes the verified
 overlap report of audit_overlap.py: the series sharing history with GIFT-Eval are
-left out, the subset is written filtered instead of linked. `--drop-subset`
+left out, the subset is written filtered instead of linked (several `--drop` add up:
+one report per audited root and per reference benchmark). `--drop-subset`
 leaves a whole subset out. The sources are never modified. The report gives, per rate
 class, the observations and the share of drawn windows that WindowBatches would
 produce with the configured weights.
@@ -45,13 +46,16 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("roots", nargs="+", type=Path)
-    ap.add_argument("--drop", type=Path, help="verified overlap report")
+    ap.add_argument("--drop", type=Path, action="append", default=[],
+                    help="verified overlap report; may be given several times (one per "
+                         "audited root and reference), the flagged series add up")
     ap.add_argument("--drop-subset", nargs="*", default=[])
     a = ap.parse_args()
     drop = {}
-    if a.drop:
-        drop = {r["subset"]: r["leaking_series"] for r in json.loads(a.drop.read_text())
-                if r["leaking_series"]}
+    for report in a.drop:
+        for r in json.loads(report.read_text()):
+            if r["leaking_series"]:
+                drop[r["subset"]] = sorted(set(drop.get(r["subset"], [])) | set(r["leaking_series"]))
     a.out.mkdir(parents=True, exist_ok=True)
     merged = {}
     for root in a.roots:

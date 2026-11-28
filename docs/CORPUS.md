@@ -1,0 +1,75 @@
+# Reconstruire le corpus
+
+Les données du corpus ne sont conservées nulle part : elles sont reconstruites sur chaque nouvelle machine.
+Ce qui reste d'une machine à l'autre, c'est ce dépôt (les collecteurs, les générateurs, les règles d'exclusion)
+et l'empreinte du dernier corpus construit, dans `docs/corpus/`.
+
+## Une commande
+
+    DATA=/workspace/data bash scripts/build_corpus.sh
+
+Le script enchaîne neuf étapes. Chacune laisse un marqueur dans `$DATA/build_logs/` : relancer la commande
+reprend là où elle s'était arrêtée.
+
+| Étape | Ce qu'elle fait | Sortie |
+|---|---|---|
+| `base` | télécharge et convertit `Salesforce/GiftEvalPretrain`, avec les fichiers d'identité des séries | `$DATA/base` |
+| `ext_a` | sources collectées, premier lot (`fetch_sources.py`, [DATA.md](DATA.md)) | `$DATA/ext_a` |
+| `ext_b` | deuxième lot (`fetch_sources_b.py`, [DATA_b.md](DATA_b.md)) | `$DATA/ext_b` |
+| `ext_c` | troisième lot (`fetch_sources_c.py`, [DATA_c.md](DATA_c.md)) | `$DATA/ext_c` |
+| `synthetic` | les trois familles synthétiques, à graine fixe | `$DATA/syn_v4`, `syn_template`, `syn_v8` |
+| `references` | GIFT-Eval et les séries de fev-bench, sur lesquelles rien ne doit être entraîné | `$DATA/gift_eval`, `$DATA/fev_series` |
+| `audit` | chaque racine réelle contre chaque référence, par valeur, à 5 fenêtres alignées | `$DATA/audit/*_verified_5.json` |
+| `merge` | toutes les racines réunies, sans les séries signalées, sans `weather` ni `wdi_A` | `$OUT` (défaut `$DATA/corpus`) |
+| `fingerprint` | comptes et SHA-256 par sous-ensemble, comparés à `$EXPECT` s'il est donné | `$OUT/fingerprint.json` |
+
+Un collecteur qui échoue sur une source écrit `FAILED` et continue. Le script s'arrête alors à la fin de l'étape,
+nomme les sources en échec et ne pose pas de marqueur : on relance (les téléchargements sont en cache), ou on
+accepte un corpus sans elles avec `ALLOW_FAILED=1`. Variables utiles : `STEPS` (un sous-ensemble des étapes),
+`BASE` (une conversion de GiftEvalPretrain déjà faite), `JEPA` (le dépôt d'évaluation, pour l'export de fev-bench),
+`PY`, `WORKERS`.
+
+## Ce qu'une reconstruction garantit
+
+- **Identique d'une fois sur l'autre :** la base (jeu public et versionné) et les familles synthétiques (graines fixes).
+- **Proche, pas identique :** les sources vivantes. Les offices statistiques, les stations de rivière, de météo et
+  de qualité de l'air révisent et prolongent leurs données ; les tirages de stations sont à graine fixe, mais sur
+  la liste que la source publie ce jour-là.
+- **Vérifiable :** `scripts/corpus_fingerprint.py compare ancienne.json nouvelle.json` dit quels sous-ensembles
+  sont identiques, lesquels ont changé (et de combien de séries et de points), lesquels manquent. L'empreinte d'un
+  corpus qui a servi à un entraînement est versionnée dans `docs/corpus/`.
+
+## Les règles d'exclusion
+
+- Toute série qui partage 5 fenêtres alignées avec un jeu de GIFT-Eval (les 28, y compris ceux rangés par
+  fréquence) ou avec une série de fev-bench est retirée. À ce seuil, quelques coïncidences sont retirées aussi
+  (rampes d'interpolation, séries quantifiées) : c'est voulu.
+- `weather` est retiré en entier (ses stations sont dans `temperature_rain_with_missing`), `wdi_A` aussi
+  (doublon de `worldbank_wdi_a`).
+- Les sous-ensembles du dev (`DEV_SUBSETS`, `DEV_MULTI` dans `src/timessm/corpus.py`) restent dans le corpus et
+  sont tenus hors de l'entraînement par leur nom.
+
+## Les corpus passés
+
+Le script construit la réunion de tout ce qui a été collecté. Les versions passées en sont des étapes :
+
+| Corpus | Contenu | Taille relevée à l'époque |
+|---|---|---|
+| v5 | base + lots a et b + synthétique v4 | |
+| v6 | v5 sans les séries signalées, sans `weather` ni `wdi_A` | 196 sous-ensembles |
+| v7 | v6 + la famille de formes répétées (12 sous-ensembles, 0.51 milliard de points) | 243 sous-ensembles, 11.70 milliards |
+| v8 | v7 + synthétique v8 (1.51 milliard) : le corpus de TimeSSM-10M | 13.3 milliards |
+| v9 | v8 + lot c (Eurostat, USGS, ISD, EPA) | 302 sous-ensembles, 14.9 milliards |
+| v10 | v9 + second tirage du lot c (NDBC, ISD, USGS) | 316 sous-ensembles, 16.0 milliards |
+| v11 | la base seule, avec fichiers d'identité (greffe de covariables) | 151 sous-ensembles, 8.08 milliards |
+
+Le passage de 196 à 243 sous-ensembles entre v6 et v7 n'est documenté que par ses totaux. `STEPS` sans `ext_c`
+donne la recette de v8. Aucune empreinte de v6 à v10 n'a été conservée : une reconstruction ne peut pas être
+comparée à l'original, seulement à ces totaux. Les règles d'exclusion d'aujourd'hui sont plus larges que celles
+de l'époque (14 jeux de GIFT-Eval n'étaient pas audités par valeur, fev-bench ne l'était pas du tout).
+
+## Ce qui manque encore
+
+Les collecteurs n'écrivent pas de fichier d'identité : les séries des lots a, b et c n'ont ni date de début, ni
+nom de station, ni unité, et leurs items multivariés (stations météo, bouées, turbines) ne sont pas décrits.
+La base, elle, les a.
