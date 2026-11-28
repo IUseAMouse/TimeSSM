@@ -153,3 +153,33 @@ def test_gain_by_kind_reads_the_checkpoint_of_a_run(tmp_path, monkeypatch):
     torch.save(state, run / "g.ckpt")
     blank = GG.gains(OmegaConf.load(run / "config.yaml"), n=2)
     assert all(abs(blank[kind]["gain"]) < 1e-6 for kind in GG.KINDS)
+
+
+def test_a_trained_trunk_is_kept_with_the_graft_and_compared_with_the_published_one(tmp_path, monkeypatch):
+    from timessm.conditioned import load_grafted
+    root = _corpus(tmp_path)
+    cfg, trunk = _config(tmp_path, root, steps=6)
+    cfg.training.trunk_lr = 1e-3
+    state, rows = _run(cfg, tmp_path, monkeypatch)
+    assert {"trunk", "trunk_live"} <= set(state)
+    before = trunk.state_dict()
+    moved = [k for k, v in state["trunk_live"].items() if not torch.equal(v.cpu(), before[k])]
+    assert moved, "the trunk did not train"
+    dev = [r for r in rows if "dev" in r][-1]
+    assert np.isfinite(dev["dev"]["gain_published"]) and np.isfinite(dev["dev_live"]["gain_published"])
+    # The model read back from the checkpoint holds the trained trunk, not the published one.
+    run = Path(cfg.run.out) / cfg.run.name
+    model = load_grafted(cfg.run.trunk, run / "g.ckpt")
+    for k, v in state["trunk"].items():
+        assert torch.equal(model.state_dict()[k], v.cpu())
+    # Resumed, the run starts again from its trained trunk.
+    cfg.training.steps = 8
+    state2, _ = _run(cfg, tmp_path, monkeypatch)
+    assert state2["step"] == 8 and "trunk" in state2
+    # The gain by kind names both references.
+    spec = importlib.util.spec_from_file_location("graft_gain2", ROOT / "scripts" / "graft_gain.py")
+    monkeypatch.setitem(sys.modules, "train_graft", TG)
+    GG = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(GG)
+    out = GG.gains(OmegaConf.load(run / "config.yaml"), n=2)
+    assert all({"alone_published", "gain_published"} <= set(out[k]) for k in GG.KINDS)

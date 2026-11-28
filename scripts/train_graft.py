@@ -15,6 +15,11 @@ fixed batches of held-out subsets: `gain` = 1 - loss with the item / loss alone 
 the graft is worth. A run whose dev gain stays under `run.min_gain` at `run.check_at`
 stops: the graft is not learning to read.
 
+`training.trunk_lr` > 0 trains the trunk as well, at that rate (0, the default: frozen). This
+is a measurement, not a model to publish: it says what the same reads are worth when the
+layers after them may adapt. The checkpoint then carries the trunk too, and the log gives the
+gain against the published trunk alone (`gain_published`) next to the gain against the moved one.
+
 With `wandb.project` set and a W&B key on the machine, every row of the log goes to W&B as
 well (one W&B run per run directory, resumed after a restart). `--replay` sends the log of
 a finished or running run and trains nothing:
@@ -189,28 +194,49 @@ def main():
     OmegaConf.save(cfg, run / "config.yaml")
     device = torch.device(cfg.run.get("device", "cuda" if torch.cuda.is_available() else "cpu"))
 
+    t = cfg.training
+    trunk_lr = float(t.get("trunk_lr", 0.0))
     model = build_from_config(cfg)
     model.load_trunk(trunk_weights(cfg.run.trunk))
     model.freeze_trunk()
     model = model.to(device)
     params = model.graft_parameters()
+    trunk = [p for n, p in model.named_parameters() if not n.startswith("cond.")] if trunk_lr > 0 else []
+    for p in trunk:
+        p.requires_grad_(True)
     n_graft, n_all = sum(p.numel() for p in params), sum(p.numel() for p in model.parameters())
-    print(f"{cfg.run.name}: graft {n_graft:,} trainable of {n_all:,} parameters", flush=True)
+    print(f"{cfg.run.name}: graft {n_graft:,} trainable of {n_all:,} parameters"
+          + (f", trunk trained at {trunk_lr:g}" if trunk else ""), flush=True)
 
-    t = cfg.training
-    decay = [p for p in params if p.dim() >= 2]
-    other = [p for p in params if p.dim() < 2]
-    opt = torch.optim.AdamW([{"params": decay, "weight_decay": t.weight_decay},
-                             {"params": other, "weight_decay": 0.0}], lr=t.lr)
+    def groups(ps, lr):
+        return [{"params": [p for p in ps if p.dim() >= 2], "weight_decay": t.weight_decay, "lr": lr},
+                {"params": [p for p in ps if p.dim() < 2], "weight_decay": 0.0, "lr": lr}]
+    opt = torch.optim.AdamW(groups(params, t.lr) + (groups(trunk, trunk_lr) if trunk else []), lr=t.lr)
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda s: schedule(s, t.warmup, t.steps, t.get("schedule", "wsd"), t.get("decay", 0.2)))
-    ema = {k: v.detach().clone() for k, v in model.cond.state_dict().items()}
+
+    def weights():
+        """What the run trains: (graft, trunk or None), detached copies."""
+        copy = lambda state: {k: v.detach().clone() for k, v in state.items()}
+        return copy(model.cond.state_dict()), copy(model.trunk_state()) if trunk else None
+
+    def put(cond, moved):
+        model.cond.load_state_dict(cond)
+        if moved is not None:
+            model.load_state_dict(moved, strict=False)
+
+    levels = torch.tensor(model.levels, device=device)
+    held = dev_batches(cfg, model, cfg.run.get("dev_batches", 16))
+    # The loss of the published trunk alone, before anything moves: what a trained trunk
+    # is compared with.
+    published = gain(model, held, levels, device)["alone"] if trunk and held else None
+    ema, ema_trunk = weights()
     start = 0
     ckpt = run / f"{cfg.run.name}.ckpt"
     if ckpt.exists():
         state = torch.load(ckpt, map_location=device, weights_only=False)
-        model.cond.load_state_dict(state["cond_live"])
-        ema = state["cond"]
+        put(state["cond_live"], state.get("trunk_live") if trunk else None)
+        ema, ema_trunk = state["cond"], state.get("trunk") if trunk else None
         opt.load_state_dict(state["opt"])
         sched.load_state_dict(state["sched"])
         start = state["step"]
@@ -222,8 +248,6 @@ def main():
                         prefetch_factor=4 if cfg.data.workers else None,
                         pin_memory=device.type == "cuda",
                         persistent_workers=cfg.data.workers > 0)
-    held = dev_batches(cfg, model, cfg.run.get("dev_batches", 16))
-    levels = torch.tensor(model.levels, device=device)
     log = (run / "log.jsonl").open("a")
     wb = wandb_run(cfg, run)
 
@@ -245,12 +269,16 @@ def main():
         opt.zero_grad(set_to_none=True)
         loss.backward()
         grad = torch.nn.utils.clip_grad_norm_(params, 1.0)
+        if trunk:
+            torch.nn.utils.clip_grad_norm_(trunk, 1.0)      # its own budget: the graft keeps its steps
         opt.step()
         sched.step()
         with torch.no_grad():
-            for k, v in model.cond.state_dict().items():
-                ema[k].mul_(t.ema).add_(v.detach(), alpha=1 - t.ema) if v.is_floating_point() \
-                    else ema[k].copy_(v)
+            for mean, now in ((ema, model.cond.state_dict()),
+                              (ema_trunk, model.trunk_state() if trunk else {})):
+                for k, v in now.items():
+                    mean[k].mul_(t.ema).add_(v.detach(), alpha=1 - t.ema) if v.is_floating_point() \
+                        else mean[k].copy_(v)
         running += loss.item()
         seen += 1
         if (step + 1) % cfg.run.log_every == 0:
@@ -264,16 +292,22 @@ def main():
                     "s_per_step": (time.time() - t0) / seen, "lr": sched.get_last_lr()[0]})
             t0, running, seen = time.time(), 0.0, 0
         if (step + 1) % cfg.run.eval_every == 0 or step + 1 == t.steps:
-            live = {k: v.detach().clone() for k, v in model.cond.state_dict().items()}
-            torch.save({"cond": ema, "cond_live": live, "opt": opt.state_dict(),
-                        "sched": sched.state_dict(), "step": step + 1,
-                        "config": OmegaConf.to_container(cfg, resolve=True)}, ckpt)
+            live, live_trunk = weights()
+            state = {"cond": ema, "cond_live": live, "opt": opt.state_dict(),
+                     "sched": sched.state_dict(), "step": step + 1,
+                     "config": OmegaConf.to_container(cfg, resolve=True)}
+            if trunk:
+                state.update(trunk=ema_trunk, trunk_live=live_trunk)
+            torch.save(state, ckpt)
             row = {"step": step + 1}
             if held:
                 row["dev_live"] = gain(model, held, levels, device)
-                model.cond.load_state_dict(ema)
+                put(ema, ema_trunk)
                 row["dev"] = gain(model, held, levels, device)
-                model.cond.load_state_dict(live)
+                put(live, live_trunk)
+                if published is not None:
+                    for key in ("dev_live", "dev"):
+                        row[key]["gain_published"] = 1.0 - row[key]["with_item"] / max(published, 1e-12)
             record(row)
             check = cfg.run.get("check_at", 0)
             if held and check and step + 1 == check and row["dev"]["gain"] < cfg.run.min_gain:

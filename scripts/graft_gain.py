@@ -42,13 +42,24 @@ def gains(cfg, weights: str = "cond", n: int = 16) -> dict:
     model.load_trunk(trunk_weights(cfg.run.trunk))
     model.freeze_trunk()
     state = torch.load(run / f"{cfg.run.name}.ckpt", map_location="cpu", weights_only=False)
-    model.cond.load_state_dict(state[weights])
     model = model.to(device).eval()
     levels = torch.tensor(model.levels, device=device)
+    held = {kind: TG.dev_batches(OmegaConf.merge(cfg, {"data": data}), model, n)
+            for kind, data in KINDS.items()}
+    # A run that trained the trunk as well: its gain is also given against the published
+    # trunk alone, measured here before the checkpoint is loaded.
+    moved = state.get("trunk_live" if weights == "cond_live" else "trunk")
+    published = {kind: TG.gain(model, b, levels, device)["alone"] for kind, b in held.items()
+                 if b} if moved is not None else {}
+    model.cond.load_state_dict(state[weights])
+    if moved is not None:
+        model.load_trunk(moved)
     out = {"step": state["step"]}
-    for kind, data in KINDS.items():
-        held = TG.dev_batches(OmegaConf.merge(cfg, {"data": data}), model, n)
-        out[kind] = TG.gain(model, held, levels, device) if held else None
+    for kind, b in held.items():
+        out[kind] = TG.gain(model, b, levels, device) if b else None
+        if kind in published:
+            out[kind]["alone_published"] = published[kind]
+            out[kind]["gain_published"] = 1.0 - out[kind]["with_item"] / max(published[kind], 1e-12)
     return out
 
 
@@ -64,7 +75,9 @@ def main():
     for kind in KINDS:
         r = out[kind]
         print(f"{kind:18s} " + ("no held-out subset" if r is None else
-              f"gain {100 * r['gain']:6.2f} %   with the item {r['with_item']:.4f}   alone {r['alone']:.4f}"))
+              f"gain {100 * r['gain']:6.2f} %   with the item {r['with_item']:.4f}   alone {r['alone']:.4f}"
+              + (f"   against the published trunk {100 * r['gain_published']:6.2f} %"
+                 if "gain_published" in r else "")))
     (a.run / "gain_by_kind.json").write_text(json.dumps(out, indent=1))
 
 

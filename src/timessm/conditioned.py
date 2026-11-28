@@ -289,12 +289,16 @@ def trunk_weights(path) -> Dict[str, torch.Tensor]:
 
 def load_grafted(trunk, graft, live: bool = False) -> "ConditionedSSM":
     """A published trunk and a graft checkpoint of train_graft.py -> the conditioned model
-    (the averaged weights of the graft, its last ones with `live`)."""
+    (the averaged weights of the graft, its last ones with `live`). A checkpoint of a run
+    that trained the trunk as well (training.trunk_lr) carries its own trunk, which replaces
+    the published one: that model is no longer the published model on a series alone."""
     from omegaconf import OmegaConf
     state = torch.load(graft, map_location="cpu", weights_only=False)
     model = build_from_config(OmegaConf.create(state["config"]))
     model.load_trunk(trunk_weights(trunk))
     model.cond.load_state_dict(state["cond_live" if live else "cond"])
+    if "trunk" in state:
+        model.load_trunk(state["trunk_live" if live else "trunk"])
     return model.eval()
 
 
