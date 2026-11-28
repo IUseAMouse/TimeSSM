@@ -19,6 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
+from timessm import sidecar
 from timessm.corpus import RATE_WEIGHT, family, rate_class
 
 
@@ -34,6 +35,9 @@ def write_filtered(root: Path, out: Path, name: str, drop) -> dict:
     lengths = np.array([len(p) for p in parts], dtype=offsets.dtype)
     np.save(out / f"{name}.values.npy", np.concatenate(parts) if parts else values[:0])
     np.save(out / f"{name}.offsets.npy", np.concatenate([[0], np.cumsum(lengths)]).astype(offsets.dtype))
+    side = sidecar.load(root, name)
+    if side is not None:
+        np.savez(sidecar.path_of(out, name), **sidecar.kept(side, keep))
     return {"n_series": int(len(keep)), "n_obs": int(lengths.sum()), "dropped": int(len(offsets) - 1 - len(keep))}
 
 
@@ -65,6 +69,9 @@ def main():
                 link = a.out / f"{name}.{kind}.npy"
                 if not link.exists():
                     os.symlink(root / f"{name}.{kind}.npy", link)
+            side = sidecar.path_of(root, name)
+            if side.exists() and not sidecar.path_of(a.out, name).exists():
+                os.symlink(side, sidecar.path_of(a.out, name))
     (a.out / "manifest.json").write_text(json.dumps(merged, indent=1))
     total = sum(RATE_WEIGHT.values())
     print(f"{len(merged)} subsets, {sum(r['n_obs'] for r in merged.values()) / 1e9:.2f} B")

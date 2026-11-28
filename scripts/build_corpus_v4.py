@@ -7,7 +7,8 @@ Corpus v4: GiftEvalPretrain converted to one flat file per subset.
 Series keep their full length and their NaNs: <subset>.values.npy (float32,
 series end to end) and <subset>.offsets.npy (int64, n_series + 1), plus
 manifest.json (frequency, series, observations per subset). Missing values
-stay missing, the model reads them through a mask.
+stay missing, the model reads them through a mask. <subset>.series.npz says who
+each series is (item, channel, start date, frequency: timessm.sidecar).
 
 The large slices of the climate and building subsets are sampled by shard, so
 that the download fits on the disk and each year stays represented.
@@ -22,6 +23,8 @@ from pathlib import Path
 import numpy as np
 import pyarrow as pa
 import pyarrow.ipc as ipc
+
+from timessm import sidecar
 
 REPO = "Salesforce/GiftEvalPretrain"
 REVISION = "6830b624de7ed2b3d3e5b85bb6959d81dcc5d874"
@@ -70,13 +73,26 @@ def convert_subset(args) -> dict:
     subset_dir, out = args
     subset = subset_dir.name
     chunks, lengths, freq, total = [], [], None, 0
+    items = {"items": [], "start": [], "freq": [], "width": []}
+    series = {"item": [], "channel": [], "shift": []}
     for shard in sorted(subset_dir.glob("*.arrow")):
         for batch in batches(shard):
-            if freq is None and "freq" in batch.schema.names:
+            names, n = batch.schema.names, batch.num_rows
+            if freq is None and "freq" in names:
                 freq = batch.column("freq")[0].as_py()
-            for target in batch.column("target").to_pylist():
+            ids = batch.column("item_id").to_pylist() if "item_id" in names else [None] * n
+            freqs = batch.column("freq").to_pylist() if "freq" in names else [freq] * n
+            starts = (batch.column("start").cast(pa.timestamp("s")).cast(pa.int64()).to_pylist()
+                      if "start" in names else [None] * n)
+            for row, target in enumerate(batch.column("target").to_pylist()):
                 arr = np.asarray(target, dtype=np.float32)
-                for channel in arr.reshape(-1, arr.shape[-1]):
+                arr = arr.reshape(-1, arr.shape[-1])
+                item = len(items["items"])
+                items["items"].append(str(ids[row]) if ids[row] is not None else f"{shard.name}:{item}")
+                items["start"].append(sidecar.NO_DATE if starts[row] is None else int(starts[row]))
+                items["freq"].append(freqs[row] or "")
+                items["width"].append(len(arr))
+                for c, channel in enumerate(arr):
                     obs = np.isfinite(channel)
                     if obs.sum() < MIN_LENGTH:
                         continue
@@ -85,6 +101,9 @@ def convert_subset(args) -> dict:
                     chunks.append(channel)
                     lengths.append(len(channel))
                     total += len(channel)
+                    series["item"].append(item)
+                    series["channel"].append(c)
+                    series["shift"].append(int(keep[0]))
             if total >= MAX_OBS:
                 break
         if total >= MAX_OBS:
@@ -94,6 +113,7 @@ def convert_subset(args) -> dict:
     offsets = np.concatenate([[0], np.cumsum(lengths)]).astype(np.int64)
     np.save(out / f"{subset}.values.npy", np.concatenate(chunks))
     np.save(out / f"{subset}.offsets.npy", offsets)
+    sidecar.save(out, subset, **items, **series)
     return {"subset": subset, "n_series": len(lengths), "n_obs": int(total), "freq": freq,
             "median_length": int(np.median(lengths))}
 
