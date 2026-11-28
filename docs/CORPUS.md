@@ -39,6 +39,10 @@ accepte un corpus sans elles avec `ALLOW_FAILED=1`. Variables utiles : `STEPS` (
   sont identiques, lesquels ont changé (et de combien de séries et de points), lesquels manquent. L'empreinte d'un
   corpus qui a servi à un entraînement est versionnée dans `docs/corpus/`.
 
+| Empreinte | Corpus | Entraînements qui l'ont lu |
+|---|---|---|
+| `docs/corpus/v11.fingerprint.json` | v11 : la base seule, 151 sous-ensembles, 1 243 558 séries, 8.08 milliards de points | `graft_s1`, `graft_u1` |
+
 ## Les règles d'exclusion
 
 - Toute série qui partage 5 fenêtres alignées avec un jeu de GIFT-Eval (les 28, y compris ceux rangés par
