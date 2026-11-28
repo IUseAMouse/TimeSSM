@@ -109,3 +109,22 @@ def test_a_few_steps_train_the_graft_only_and_resume(tmp_path, monkeypatch):
     cfg.training.steps = 8
     state, rows = _run(cfg, tmp_path, monkeypatch)
     assert state["step"] == 8 and [r["step"] for r in rows if "loss" in r][-1] == 8
+
+
+def test_wandb_is_optional_and_rows_flatten(tmp_path, monkeypatch):
+    spec = importlib.util.spec_from_file_location("train_graft_wb", ROOT / "scripts" / "train_graft.py")
+    tg = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tg)
+    row = {"step": 5, "loss": 0.3, "out_norm": [1.0, 2.0], "dev": {"gain": 0.02}, "stopped": "text"}
+    assert tg.flat(row) == {"step": 5, "loss": 0.3, "out_norm/0": 1.0, "out_norm/1": 2.0,
+                            "dev/gain": 0.02}
+    # No project: no W&B. A project and no key on the machine: no W&B either, and no prompt.
+    assert tg.wandb_run(OmegaConf.create({"run": {"name": "r"}}), tmp_path) is None
+    monkeypatch.delenv("WANDB_API_KEY", raising=False)
+    monkeypatch.setenv("NETRC", str(tmp_path / "absent"))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    cfg = OmegaConf.create({"run": {"name": "r"}, "wandb": {"project": "p"}})
+    assert tg.wandb_run(cfg, tmp_path) is None
+    (tmp_path / "log.jsonl").write_text(json.dumps(row) + "\n")
+    assert tg.replay(cfg, tmp_path) == 0
+    assert not (tmp_path / "wandb_id.txt").exists()

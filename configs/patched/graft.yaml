@@ -68,3 +68,8 @@ data:
   p_cov_synth: 0.6         # synthetic covariate items; the rest are the corpus' own items
   p_null: 0.4              # covariates that are there and do nothing
   p_smooth: 0.5            # effects with memory
+
+wandb:
+  project: "TimeSSM"       # logged only when the machine holds a W&B key
+  entity: iuseamouse
+  tags: ["v3", "graft"]

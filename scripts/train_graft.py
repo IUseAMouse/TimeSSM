@@ -14,11 +14,21 @@ Every `log_every` steps the loss of the batch is also computed with the covariat
 fixed batches of held-out subsets: `gain` = 1 - loss with the item / loss alone is what
 the graft is worth. A run whose dev gain stays under `run.min_gain` at `run.check_at`
 stops: the graft is not learning to read.
+
+With `wandb.project` set and a W&B key on the machine, every row of the log goes to W&B as
+well (one W&B run per run directory, resumed after a restart). `--replay` sends the log of
+a finished or running run and trains nothing:
+
+    python scripts/train_graft.py --config runs/graft_s1/config.yaml --replay \
+        wandb.project=TimeSSM wandb.entity=<entity>
 """
 
 import argparse
 import json
+import netrc
+import os
 import time
+import uuid
 from pathlib import Path
 
 import numpy as np
@@ -107,15 +117,74 @@ def gain(model, held, levels, device) -> dict:
             "gain": 1.0 - with_item / max(alone, 1e-12)}
 
 
+def flat(row: dict, prefix: str = "") -> dict:
+    """{"dev": {"gain": g}, "out_norm": [a, b]} -> {"dev/gain": g, "out_norm/0": a,
+    "out_norm/1": b}; what is not a number is left out."""
+    out = {}
+    for k, v in row.items():
+        if isinstance(v, dict):
+            out.update(flat(v, f"{prefix}{k}/"))
+        elif isinstance(v, (list, tuple)):
+            out.update(flat(dict(enumerate(v)), f"{prefix}{k}/"))
+        elif isinstance(v, (int, float)) and not isinstance(v, bool):
+            out[f"{prefix}{k}"] = v
+    return out
+
+
+def has_wandb_key() -> bool:
+    if os.environ.get("WANDB_API_KEY"):
+        return True
+    try:
+        return netrc.netrc().authenticators("api.wandb.ai") is not None
+    except (OSError, netrc.NetrcParseError):
+        return False
+
+
+def wandb_run(cfg, run: Path):
+    """The W&B run of a run directory, None when the config names no project or the machine
+    holds no key: an unattended run must never wait for a login."""
+    if not (cfg.get("wandb") and cfg.wandb.get("project")):
+        return None
+    if not has_wandb_key():
+        print("W&B: no key on this machine (wandb login); the run is logged to log.jsonl only",
+              flush=True)
+        return None
+    import wandb
+    id_file = run / "wandb_id.txt"
+    run_id = id_file.read_text().strip() if id_file.exists() else uuid.uuid4().hex[:12]
+    id_file.write_text(run_id)
+    return wandb.init(project=cfg.wandb.project, entity=cfg.wandb.get("entity"),
+                      name=cfg.run.name, id=run_id, resume="allow",
+                      tags=list(cfg.wandb.get("tags", [])),
+                      config=OmegaConf.to_container(cfg, resolve=True))
+
+
+def replay(cfg, run: Path) -> int:
+    """Send the rows of a run's log.jsonl to W&B; the number of rows sent."""
+    wb = wandb_run(cfg, run)
+    if wb is None:
+        return 0
+    rows = [json.loads(line) for line in (run / "log.jsonl").read_text().splitlines() if line]
+    for row in rows:
+        wb.log(flat(row), step=row["step"])
+    wb.finish()
+    return len(rows)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--config", required=True)
+    ap.add_argument("--replay", action="store_true",
+                    help="send the run's log.jsonl to W&B and train nothing")
     ap.add_argument("overrides", nargs="*")
     a = ap.parse_args()
     cfg = OmegaConf.merge(OmegaConf.load(a.config), OmegaConf.from_dotlist(a.overrides))
+    run = Path(cfg.run.out) / cfg.run.name
+    if a.replay:
+        print(f"{replay(cfg, run)} rows sent to W&B", flush=True)
+        return
     torch.manual_seed(cfg.run.seed)
     torch.backends.cuda.matmul.allow_tf32 = True
-    run = Path(cfg.run.out) / cfg.run.name
     run.mkdir(parents=True, exist_ok=True)
     OmegaConf.save(cfg, run / "config.yaml")
     device = torch.device(cfg.run.get("device", "cuda" if torch.cuda.is_available() else "cpu"))
@@ -156,11 +225,14 @@ def main():
     held = dev_batches(cfg, model, cfg.run.get("dev_batches", 16))
     levels = torch.tensor(model.levels, device=device)
     log = (run / "log.jsonl").open("a")
+    wb = wandb_run(cfg, run)
 
     def record(row):
         print(json.dumps(row), flush=True)
         log.write(json.dumps(row) + "\n")
         log.flush()
+        if wb is not None:
+            wb.log(flat(row), step=row["step"])
 
     t0, running, seen = time.time(), 0.0, 0
     model.eval()                                   # no dropout anywhere; the trunk is frozen
@@ -209,6 +281,8 @@ def main():
                                                      f"{cfg.run.min_gain} at step {check}"})
                 break
     log.close()
+    if wb is not None:
+        wb.finish()
 
 
 if __name__ == "__main__":
