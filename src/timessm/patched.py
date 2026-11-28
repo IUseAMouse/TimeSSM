@@ -289,7 +289,8 @@ class PatchedSSM(nn.Module):
                            patch: Optional[int] = None, return_context: bool = False,
                            passes: Optional[int] = None, every_pass: bool = False,
                            layout: Optional[VariateLayout] = None,
-                           future: Optional[tuple] = None):
+                           future: Optional[tuple] = None,
+                           before_layer=None):
         """x, mask [B, L], L a multiple of the patch -> quantiles [B, n, Q], asinh frame.
         `stats` [B, N_STATS] from context_stats, required when the model was built with them.
         A token spans `patch` steps: Delta and the rotary positions scale with patch / self.patch,
@@ -299,7 +300,9 @@ class PatchedSSM(nn.Module):
         `every_pass` returns the list of the outputs after each pass.
         Multivariate models: `layout` says which rows form an item (default: every row its own
         item, a target); `future` = (values, mask) [B, n], the known horizon of the future
-        covariate rows in the frame of their last context token, mask False elsewhere."""
+        covariate rows in the frame of their last context token, mask False elsewhere.
+        `before_layer(i, h) -> h` is called on the tokens [B, N, D] before layer i of every
+        pass (timessm.conditioned reads the other rows of an item there)."""
         B, L = x.shape
         p = int(patch or self.patch)
         n_past, n_future = L // p, -(-n // p)
@@ -346,6 +349,8 @@ class PatchedSSM(nn.Module):
         outs = []
         for k in range(k_max):
             for i, (ssm, att) in enumerate(zip(self.ssm, self.att)):
+                if before_layer is not None:
+                    h = before_layer(i, h)
                 h = ssm(h, delta_scale=w)
                 h = att(h, pos, valid, allowed) if isinstance(att, AttentionBlock) else h
                 if str(i) in self.var_att:
