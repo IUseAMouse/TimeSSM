@@ -128,3 +128,28 @@ def test_wandb_is_optional_and_rows_flatten(tmp_path, monkeypatch):
     (tmp_path / "log.jsonl").write_text(json.dumps(row) + "\n")
     assert tg.replay(cfg, tmp_path) == 0
     assert not (tmp_path / "wandb_id.txt").exists()
+
+
+def test_gain_by_kind_reads_the_checkpoint_of_a_run(tmp_path, monkeypatch):
+    spec = importlib.util.spec_from_file_location("graft_gain", ROOT / "scripts" / "graft_gain.py")
+    monkeypatch.setitem(sys.modules, "train_graft", TG)
+    GG = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(GG)
+    root = _corpus(tmp_path)
+    cfg, _ = _config(tmp_path, root, steps=4)
+    _run(cfg, tmp_path, monkeypatch)
+    run = Path(cfg.run.out) / cfg.run.name
+    monkeypatch.setattr(sys, "argv", ["graft_gain.py", "--run", str(run), "--batches", "2"])
+    GG.main()
+    out = json.loads((run / "gain_by_kind.json").read_text())
+    assert out["step"] == 4 and set(GG.KINDS) <= set(out)
+    for kind in GG.KINDS:
+        assert set(out[kind]) == {"with_item", "alone", "gain"} and np.isfinite(out[kind]["gain"])
+    # A graft with zero weights is the trunk: no gain anywhere, whatever the kind of item.
+    state = torch.load(run / "g.ckpt", weights_only=False)
+    for k, v in state["cond"].items():
+        if k.endswith("out.weight"):
+            v.zero_()
+    torch.save(state, run / "g.ckpt")
+    blank = GG.gains(OmegaConf.load(run / "config.yaml"), n=2)
+    assert all(abs(blank[kind]["gain"]) < 1e-6 for kind in GG.KINDS)
