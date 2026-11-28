@@ -153,6 +153,7 @@ class PatchedSSM(nn.Module):
         halt_window: int = 16,
         variate_layers: Sequence[int] = (),
         variate_qk: Optional[int] = None,
+        causal_horizon: bool = False,
         name: str = "timessm_patched",
     ):
         super().__init__()
@@ -173,6 +174,12 @@ class PatchedSSM(nn.Module):
         # Causal: a context token sees only the tokens up to itself, in a frame normalized
         # by the statistics of the steps up to its end, and forecasts the next patch.
         self.causal = bool(causal)
+        # A horizon token reads the whole horizon by default (as trained). `causal_horizon`
+        # stops it at its own position: the forecast of a step then ignores what is asked or
+        # given after it (the length of the horizon, a plan of actions).
+        self.causal_horizon = bool(causal_horizon)
+        if self.causal_horizon and not self.causal:
+            raise ValueError("causal_horizon needs causal=True")
         if self.causal and self.robust_norm:
             raise ValueError("the causal frame uses running mean and std, not median and MAD")
         self.delta_range = tuple(float(x) for x in delta_range)
@@ -326,7 +333,9 @@ class PatchedSSM(nn.Module):
         allowed = None
         if self.causal:
             i = torch.arange(N, device=x.device)
-            sees = (i[None, :] <= i[:, None]) | (i[:, None] >= n_past)   # (query, key)
+            sees = i[None, :] <= i[:, None]                              # (query, key)
+            if not self.causal_horizon:
+                sees = sees | (i[:, None] >= n_past)       # the horizon reads the whole horizon
             allowed = (sees[None] & valid[:, None, :]) | torch.eye(N, dtype=torch.bool,
                                                                    device=x.device)[None]
         if p != self.patch:
@@ -550,4 +559,5 @@ def build_from_config(cfg) -> PatchedSSM:
                       halt_window=m.get("halt_window", 16),
                       head_levels=QUANTILES_21 if m.get("head_quantiles", 9) == 21 else None,
                       variate_layers=tuple(m.get("variate_layers", None) or ()),
-                      variate_qk=m.get("variate_qk", None), name=m.name)
+                      variate_qk=m.get("variate_qk", None),
+                      causal_horizon=m.get("causal_horizon", False), name=m.name)

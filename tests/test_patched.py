@@ -428,3 +428,19 @@ def test_head_of_21_levels_returns_the_9():
     assert torch.allclose(full[..., m.out_index], out["quantiles"])
     with pytest.raises(ValueError):
         small(head_levels=(0.1, 0.5, 0.9))
+
+
+@torch.no_grad()
+def test_causal_horizon_makes_a_forecast_independent_of_what_follows():
+    """With the horizon masked causally, the first steps of a forecast do not depend on how
+    many steps are asked after them; by default they do (the horizon reads itself whole)."""
+    torch.manual_seed(0)
+    x = torch.randn(3, 256).cumsum(1)
+    for flag, same in ((True, True), (False, False)):
+        m = small(causal=True, loops=2, causal_horizon=flag)
+        short = m.forecast(x, n=32)["quantiles_denorm"]
+        long = m.forecast(x, n=96)["quantiles_denorm"][:, :32]
+        assert torch.allclose(short, long, rtol=1e-4, atol=1e-3) == same
+    with pytest.raises(ValueError, match="causal_horizon"):
+        small(causal_horizon=True)
+
