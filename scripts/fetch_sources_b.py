@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-UA = {"User-Agent": "timessm-corpus/1.0 (https://github.com/IUseAMouse/TimeSSM)"}
+UA = {"User-Agent": "corpus-builder/1.0"}
 MIN_OBS = 16
 RAW = OUT = None
 

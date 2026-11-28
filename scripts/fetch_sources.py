@@ -25,7 +25,7 @@ import pandas as pd
 
 MIN_LENGTH = 16
 SEED = 0
-USER_AGENT = {"User-Agent": "timessm-corpus/1.0"}
+USER_AGENT = {"User-Agent": "corpus-builder/1.0"}
 # WDI indicators behind fev-bench tasks (CO2 emissions, life expectancy, tourism).
 FEV_INDICATORS = ("EN.ATM.CO2", "EN.GHG.CO2", "SP.DYN.LE00", "ST.INT")
 
@@ -307,14 +307,11 @@ def noaa_water(raw: Path, out: Path) -> None:
     for sid in rng.choice(ids, min(120, len(ids)), replace=False):
         years = []
         for year in range(2015, 2025):
-            url = (f"{api}/api/prod/datagetter?product=hourly_height&application=timessm"
+            url = (f"{api}/api/prod/datagetter?product=hourly_height&application=research"
                    f"&begin_date={year}0101&end_date={year}1231&datum=MSL&station={sid}"
                    "&time_zone=gmt&units=metric&format=csv")
             try:
-                path = get(url, raw / "noaa" / f"{sid}_{year}.csv")
-                df = pd.read_csv(path, usecols=[0, 1], names=["t", "v"], header=0,
-                                 parse_dates=["t"])
-                years.append(df.dropna())
+                years.append(_noaa_year(get(url, raw / "noaa" / f"{sid}_{year}.csv")))
             except Exception:
                 continue
         if years:
@@ -325,6 +322,16 @@ def noaa_water(raw: Path, out: Path) -> None:
     write(out, "noaa_water_levels", series,
           {"freq": "H", "domain": "Nature", "license": "Public domain (US Government work)",
            "origin": "https://tidesandcurrents.noaa.gov/"})
+
+
+def _noaa_year(path: Path) -> pd.DataFrame:
+    """One station-year of the API: (t, v), dated rows only. A year the station does not
+    offer comes back as a header and one line of text, which must not turn the dates of
+    the other years into strings."""
+    df = pd.read_csv(path, usecols=[0, 1], names=["t", "v"], header=0)
+    df = pd.DataFrame({"t": pd.to_datetime(df.t, errors="coerce"),
+                       "v": pd.to_numeric(df.v, errors="coerce")})
+    return df.dropna()
 
 
 def usgs_streamflow(raw: Path, out: Path) -> None:
