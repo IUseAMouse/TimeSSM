@@ -110,13 +110,17 @@ def train_subsets(root, multivariate: bool = False) -> List[str]:
 
 
 def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: int,
-                     max_lag: int):
+                     max_lag: int, p_null: float = 0.0, p_smooth: float = 0.0):
     """A target driven by covariates: y = b + sd(b) * sum_j a_j g_j(c_j delayed by l_j).
 
     base [T] (context then horizon), covariates [C, T] on the same axis; each c_j is
     standardized on the first `n_context` steps (missing read as 0), delayed by l_j in
     [0, max_lag] (the first value repeated), passed through g_j in {identity, tanh(2x),
     step x > 0, x * standardized base} and weighted by a_j ~ N(0, s^2), s ~ U(0.5, 2).
+    With probability `p_null` a covariate has no effect at all (a_j = 0: a column that is
+    there and does nothing); with probability `p_smooth` its effect has memory, g_j being
+    passed through a first-order filter of time constant tau ~ logU(1, 32) steps (a response
+    that builds up and fades). Both off by default: the draws are then those of before.
     Returns (y [T], spec), spec the draws (kinds, lags, weights) for the record."""
     def standard(x):
         ref = x[:n_context]
@@ -136,6 +140,15 @@ def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: i
         z = standard(c)
         z = np.concatenate([np.full(lag, z[0]), z[:len(z) - lag]]) if lag else z
         g = (z, np.tanh(2 * z), (z > 0).astype(np.float64), z * b_hat)[kind]
+        if p_null > 0 and rng.random() < p_null:
+            a = 0.0
+        if p_smooth > 0 and rng.random() < p_smooth:
+            r = math.exp(-1.0 / math.exp(rng.uniform(0.0, math.log(32.0))))
+            acc, out = g[0], np.empty_like(g)
+            for i in range(len(g)):
+                acc = r * acc + (1 - r) * g[i]
+                out[i] = acc
+            g = out
         effect += a * g
         spec.append((kind, lag, a))
     return (base + sd_b * effect).astype(np.float32), spec
@@ -166,7 +179,8 @@ class WindowBatches(IterableDataset):
                  temperature: float = 0.3, p_synth: float = 0.5, groups: int = 12,
                  names: Sequence[str] = None, p_full: float = 0.0, p_mix: float = 0.0,
                  series_frac: float = 1.0, p_multi: float = 0.0, max_variates: int = 16,
-                 p_cov_synth: float = 0.5, balance_rates: float = 0.0):
+                 p_cov_synth: float = 0.5, balance_rates: float = 0.0,
+                 p_null: float = 0.0, p_smooth: float = 0.0, flip_targets_only: bool = False):
         self.root, self.batch_size, self.context = root, batch_size, context
         self.max_horizon, self.patch = max_horizon, patch
         self.p_decimate, self.p_flip, self.seed = p_decimate, p_flip, seed
@@ -188,6 +202,11 @@ class WindowBatches(IterableDataset):
         # stream as a whole keeps the class shares of RATE_WEIGHT (1.0: in full; a share in
         # between makes up for that part of the items; 0.0: off).
         self.balance_rates = float(balance_rates)
+        # Synthetic covariate items: share of covariates without any effect, share of
+        # effects with memory (covariate_target); and whether the sign flip spares the rows
+        # that are not targets (a flag stays 0/1 under the flip).
+        self.p_null, self.p_smooth = float(p_null), float(p_smooth)
+        self.flip_targets_only = bool(flip_targets_only)
         self.names = (list(names) if names is not None
                       else train_subsets(root, multivariate=p_multi > 0))
 
@@ -347,7 +366,8 @@ class WindowBatches(IterableDataset):
                 for start in np.flatnonzero(rng.random(len(base)) < rng.uniform(0.005, 0.05)):
                     full[start:start + int(rng.integers(1, 6))] = 1.0
             covs.append(full)
-        y, _ = covariate_target(rng, base, np.stack(covs), n_ctx, min(h, 24))
+        y, _ = covariate_target(rng, base, np.stack(covs), n_ctx, min(h, 24),
+                                self.p_null, self.p_smooth)
         vals = np.concatenate([y[None], np.stack(covs)])
         return vals[:, :n_ctx], vals[:, n_ctx:], np.ones(V, bool)
 
@@ -388,6 +408,8 @@ class WindowBatches(IterableDataset):
                 roles[b, :n] = r
             sign = -1.0 if rng.random() < self.p_flip else 1.0
             c = c[:, -L:]
+            if self.flip_targets_only:
+                sign = np.where(roles[b] == TARGET, sign, 1.0).astype(np.float32)[:, None]
             x[b, :, L - c.shape[1]:] = sign * c
             y[b, :, :t.shape[1]] = sign * t
             valid[b] = ok

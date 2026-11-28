@@ -21,6 +21,7 @@ Chaque évaluation est consignée ici, avec ce qu'elle a servi à décider.
 | 13 | 2026-11-12 | Bras corpus v10 (v9 à 200k, décroissance de 40k pas sur v10) | Pile RateIN publiée | 0.4782 | 0.6974 | v10 retenu au dev avant ce regard (0.5263 contre 0.5268 pour v9, critère du déclencheur) ; rien choisi sur GIFT |
 | 14 | 2026-11-13 | Multivarié from scratch sur v10m (timessm_10m_mv, d336, 9.81M, 200 000 pas, décroissance WSD comprise) | `+multivariate` : brut ; flip ; pile RateIN publiée | 0.4992 / 0.4967 / 0.4846 | 0.7248 / 0.7209 / 0.7063 | évaluation de fin de run ; le dev l'avait déjà placé derrière l'univarié (0.5731 contre 0.5256 pour d160k) ; rien choisi sur GIFT |
 | 15 | 2026-11-14 | 25M en largeur seule (timessm_25m, d560, 4 couches, 24.6M, recette du 10M sur v8) : plateau arrêté à 80 000 pas, branche de décroissance de 40 000 pas (timessm_25m_d80k) | brut ; flip (pile RateIN arrêtée à 6/97) | 0.5006 / 0.4964 | 0.7255 / 0.7196 | évaluation de clôture ; le dev l'avait déjà placé derrière le 10M (0.5748 contre 0.5256 pour d160k) ; rien choisi sur GIFT |
+| 16 | 2026-11-28 | Checkpoint publié (d160k) sur la nouvelle machine, et la même inférence avec `causal_horizon` (un jeton d'horizon ne lit rien après sa position), sans réentraînement | flip ; flip + masque causal sur l'horizon | 0.4904 / 0.4907 | 0.7118 / 0.7122 | contrôle de reproduction et contrôle d'absence de coût ; le critère (moins de 0.5 % de perte) était écrit avant ; rien de réglé sur GIFT, à revérifier sur le dev dès que le corpus est reconstruit |
 
 Regard 1 contre TimeSSM-2.5M nu (0.5451) : écart total +0.2 % en log. Gains sur les horizons
 longs (−1.4 %) et moyens (−0.8 %), bizitobs en tête ; perte sur les horizons courts (+2.4 %).
@@ -137,3 +138,11 @@ mais son dev est au-dessus à partir de 40 000 pas (0.5484 contre 0.5330 à 80 0
 décroissance (0.5748 à 120 000) : la capacité ajoutée colle au corpus sans mieux généraliser. La comparaison
 n'est pas à durée égale (120 000 pas contre 200 000 pour d160k). La pile RateIN n'a pas été menée au bout : le
 brut ne laissait pas attendre mieux que 0.4763. Couverture : intervalle 80 % 0.805 en brut, 0.812 en flip.
+
+Regard 16 : sur la machine louée le 28 novembre (torch 2.15), le checkpoint publié redonne 0.4904 / 0.7118 avec le flip,
+les chiffres du regard 9 à la quatrième décimale. Avec le masque causal sur l'horizon, posé à l'inférence sur
+des poids entraînés sans lui : 0.4907 / 0.7122, soit +0.06 % sur les deux métriques ; court +0.2 %, moyen et
+long −0.04 % ; la pire config est bizitobs_application/10S/short (+9 %), la meilleure jena_weather/H/long
+(−1.7 %). La prévision publiée ne se sert donc presque pas du droit qu'a un jeton d'horizon de lire les suivants.
+Le masque est retenu pour les items de la greffe (branche v3), pour une raison de structure : la prévision d'un
+pas ne doit pas dépendre du plan d'actions qui le suit. Le modèle publié reste évalué sans lui.

@@ -10,13 +10,17 @@ A corpus stores every variate as its own series, cut to its observed span. group
     member_series  [M]      series index in that subset
     member_shift   [M]      steps from the item's time origin to the member's first point
 
-A corpus without groups.npz has no items; everything else reads it as before.
+A corpus without groups.npz reads its items from the sidecars of its subsets
+(<subset>.series.npz, timessm.sidecar: the stored series of one raw item), when it has
+them; without either it has no items. Everything else reads the corpus as before.
 """
 
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
+
+from . import sidecar
 
 GROUPS_FILE = "groups.npz"
 Member = Tuple[object, int, int]          # (Subset, series index, shift)
@@ -27,7 +31,13 @@ def load_groups(root, subsets: Dict[str, object], min_members: int = 2) -> List[
     item keeps at least `min_members`. [] when the corpus has no groups file."""
     path = Path(root) / GROUPS_FILE
     if not path.exists():
-        return []
+        items = []
+        for name in sorted(subsets):
+            side = sidecar.load(root, name)
+            if side is not None:
+                items.extend([(subsets[name], s, shift) for s, shift in members]
+                             for members in sidecar.groups(side, min_members))
+        return items
     g = np.load(path, allow_pickle=False)
     names = [str(n) for n in g["names"]]
     off, sub, ser, shift = (g[k] for k in ("item_offsets", "member_subset", "member_series",

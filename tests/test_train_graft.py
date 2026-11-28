@@ -1,0 +1,111 @@
+"""
+train_graft: on a tiny corpus (univariate hosts, one subset of three-variate items read from
+its sidecar, one held-out subset), a few steps train the graft and nothing else, the log
+carries the gain against the trunk alone, and a second call resumes from the checkpoint.
+"""
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import torch
+from omegaconf import OmegaConf
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from timessm import sidecar  # noqa: E402
+from timessm.groups import load_groups  # noqa: E402
+from timessm.corpus import load_subsets  # noqa: E402
+from timessm.patched import PatchedSSM  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("train_graft", ROOT / "scripts" / "train_graft.py")
+TG = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(TG)
+
+MODEL = dict(name="tiny_x", builder="timessm.conditioned:build_from_config", seq_length=256,
+             prediction_length=64, patch=16, d_model=32, n_layers=2, d_state=4, expand=2,
+             n_heads=4, attention=True, dropout=0.0, causal=True, loops=2, causal_horizon=True,
+             cond=dict(sites=[0, 1], qk=16, v=16, heads=4, code=8))
+
+
+def _store(root, name, rows, freq, manifest):
+    rows = [np.asarray(r, np.float32) for r in rows]
+    np.save(root / f"{name}.values.npy", np.concatenate(rows))
+    np.save(root / f"{name}.offsets.npy", np.concatenate([[0], np.cumsum([len(r) for r in rows])]))
+    manifest[name] = {"subset": name, "n_series": len(rows), "freq": freq,
+                      "n_obs": int(sum(len(r) for r in rows))}
+
+
+def _corpus(tmp_path):
+    rng = np.random.default_rng(0)
+    root = tmp_path / "corpus"
+    root.mkdir()
+    t = np.arange(1500)
+    wave = lambda: 10 + 3 * np.sin(2 * np.pi * t / 24 + rng.uniform(0, 6)) + rng.normal(size=1500)
+    manifest = {}
+    _store(root, "hosts_H", [wave() for _ in range(6)], "H", manifest)
+    _store(root, "LOS_LOOP", [wave() for _ in range(4)], "5T", manifest)           # held out
+    _store(root, "plant_H", [wave() for _ in range(6)], "H", manifest)             # 2 items x 3
+    sidecar.save(root, "plant_H", items=["a", "b"], start=[0, 0], freq=["H", "H"], width=[3, 3],
+                 item=[0, 0, 0, 1, 1, 1], channel=[0, 1, 2, 0, 1, 2], shift=[0] * 6)
+    (root / "manifest.json").write_text(json.dumps(manifest))
+    return root
+
+
+def _config(tmp_path, root, steps):
+    torch.manual_seed(0)
+    trunk = PatchedSSM(input_length=256, prediction_length=64, patch=16, d_model=32, n_layers=2,
+                       d_state=4, n_heads=4, causal=True, loops=2, causal_horizon=True)
+    torch.save({"state_dict": {f"model.{k}": v for k, v in trunk.state_dict().items()}},
+               tmp_path / "trunk.ckpt")
+    return OmegaConf.create({
+        "model": MODEL,
+        "run": {"name": "g", "out": str(tmp_path / "runs"), "seed": 0, "device": "cpu",
+                "trunk": str(tmp_path / "trunk.ckpt"), "log_every": 2, "eval_every": 3,
+                "dev_batches": 2, "check_at": 0, "min_gain": 0.0},
+        "training": {"steps": steps, "batch": 12, "lr": 1e-2, "weight_decay": 0.0, "warmup": 1,
+                     "max_horizon": 64, "ema": 0.9, "context_loss": 1.0, "context_skip": 2,
+                     "schedule": "wsd", "decay": 0.2},
+        "data": {"root": str(root), "workers": 0, "p_decimate": 0.0, "p_flip": 0.5,
+                 "p_full": 0.5, "temperature": 0.3, "groups": 2, "max_variates": 4,
+                 "p_cov_synth": 0.5, "p_null": 0.4, "p_smooth": 0.5}}), trunk
+
+
+def _run(cfg, tmp_path, monkeypatch):
+    path = tmp_path / "cfg.yaml"
+    OmegaConf.save(cfg, path)
+    monkeypatch.setattr(sys, "argv", ["train_graft.py", "--config", str(path)])
+    TG.main()
+    run = Path(cfg.run.out) / cfg.run.name
+    rows = [json.loads(line) for line in (run / "log.jsonl").read_text().splitlines()]
+    return torch.load(run / "g.ckpt", weights_only=False), rows
+
+
+def test_the_sidecar_gives_the_items(tmp_path):
+    root = _corpus(tmp_path)
+    items = load_groups(root, load_subsets(root, ["plant_H", "hosts_H"]))
+    assert len(items) == 2 and all(len(it) == 3 for it in items)
+    assert [m[1] for m in items[1]] == [3, 4, 5]
+
+
+def test_a_few_steps_train_the_graft_only_and_resume(tmp_path, monkeypatch):
+    root = _corpus(tmp_path)
+    cfg, trunk = _config(tmp_path, root, steps=6)
+    state, rows = _run(cfg, tmp_path, monkeypatch)
+    assert state["step"] == 6 and set(state) >= {"cond", "cond_live", "opt", "sched"}
+    assert any(v.abs().sum() > 0 for k, v in state["cond_live"].items() if k.endswith("out.weight"))
+    logged = [r for r in rows if "loss" in r]
+    assert len(logged) == 3 and all(np.isfinite(r["loss"]) and "batch_gain" in r for r in logged)
+    dev = [r for r in rows if "dev" in r]
+    assert len(dev) == 2 and {"with_item", "alone", "gain"} <= set(dev[0]["dev"])
+    # The trunk the graft was trained on is the one it was given, untouched.
+    model = TG.build_from_config(cfg)
+    model.load_trunk(TG.trunk_weights(cfg.run.trunk))
+    for k, v in trunk.state_dict().items():
+        assert torch.equal(v, model.state_dict()[k])
+    cfg.training.steps = 8
+    state, rows = _run(cfg, tmp_path, monkeypatch)
+    assert state["step"] == 8 and [r["step"] for r in rows if "loss" in r][-1] == 8
