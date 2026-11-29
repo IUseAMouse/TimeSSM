@@ -554,9 +554,17 @@ def bosch():
          "https://github.com/boschresearch/CNC_Machining")
 
 
+def eia930_excluded(series_id: str) -> bool:
+    """Series of the Texas grid (the balancing authority ERCO, its eight weather zones, the
+    region TEX which is ERCO alone, and its interchanges): the zone loads are the targets of
+    the fev-bench ERCOT tasks, whose test windows run to August 2021, and this file starts in
+    2019; the totals and the generation are sums and close relatives of the same hours."""
+    return "ERCO" in series_id or series_id.startswith("EBA.TEX-")
+
+
 def eia930():
     """EIA-930 hourly grid monitor: demand, forecast, generation by fuel and interchange of
-    every balancing authority, UTC series only."""
+    every balancing authority but the Texas grid (eia930_excluded), UTC series only."""
     if done("eia930_H"):
         return
     z = zipfile.ZipFile(cached("https://www.eia.gov/opendata/bulk/EBA.zip"))
@@ -565,7 +573,7 @@ def eia930():
         for line in f:
             item = json.loads(line)
             data = item.get("data")
-            if item.get("f") != "H" or not data:
+            if item.get("f") != "H" or not data or eia930_excluded(str(item.get("series_id", ""))):
                 continue
             # Times read "20150701T05Z" in older files, "20150701T05" in newer ones, UTC both.
             stamps = [str(d).rstrip("Z") for d, _ in data]

@@ -175,15 +175,15 @@ def quito(raw: Path, out: Path) -> None:
         if done(out, subset):
             continue
         path = hub("hq-bench/quito-corpus", f"v20260315/{part}-00001-of-00001.parquet", raw)
-        table = pq.read_table(path, read_dictionary=["item_id"])
-        ids = table.column("item_id").combine_chunks()
+        table = pq.read_table(path)
+        names, codes = np.unique(table.column("item_id").to_numpy(), return_inverse=True)
         stamp = table.column("date_time")
         if not str(stamp.type).startswith("timestamp"):
             stamp = pc.strptime(stamp, format="%Y-%m-%d %H:%M:%S", unit="s")
         when = pc.cast(pc.cast(stamp, "timestamp[s]"), "int64").to_numpy()
         cols = [c for c in table.column_names if c.startswith("ind_")]
         values = np.stack([table.column(c).to_numpy().astype(np.float32) for c in cols], axis=1)
-        emit_items(out, subset, quito_items(ids.indices.to_numpy(), ids.dictionary.to_pylist(), when, values, step),
+        emit_items(out, subset, quito_items(codes, names, when, values, step),
                    "H" if step == 3600 else "10T", "web", "CC-BY-4.0",
                    "https://huggingface.co/datasets/hq-bench/quito-corpus")
 
