@@ -1,0 +1,6 @@
+# Collectors of the fourth batch that a build runs (fetch_sources_d.py without a name): those
+# that have run from end to end on a build machine and whose subsets were read and audited.
+# One name per line. A collector that is not here is run by name, or with --all, until then.
+freshretail
+quito
+buildings_weather

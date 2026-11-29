@@ -4,7 +4,12 @@ External sources, fourth batch: sources whose series come in items with a known 
 
     python scripts/fetch_sources_d.py --raw /workspace/data/raw_d2 --out /workspace/data/ext_d
     python scripts/fetch_sources_d.py freshretail quito --raw ... --out ...
+    python scripts/fetch_sources_d.py --all --raw ... --out ...
     python scripts/fetch_sources_d.py --list
+
+Without a name, the collectors of collect_validated.txt are run: those that have run from end
+to end on a build machine. The others are run by name (or --all) until their first full run
+has been read; a build never depends on a collector nobody has seen finish.
 
 The conventions of fetch_sources_b.py (a finished subset is left alone, downloads are whole
 or absent and cached under --raw, a source that fails prints FAILED and the others go on),
@@ -41,9 +46,16 @@ for module in sorted(p.stem for p in Path(__file__).resolve().parent.glob("colle
     FETCHERS.update(found)
 
 
+def validated() -> list:
+    """The collectors a build runs, in the order of collect_validated.txt."""
+    lines = Path(__file__).with_name("collect_validated.txt").read_text().splitlines()
+    return [name for name in (line.split("#")[0].strip() for line in lines) if name]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("sources", nargs="*", default=list(FETCHERS))
+    ap.add_argument("sources", nargs="*")
+    ap.add_argument("--all", action="store_true", help="every collector, validated or not")
     ap.add_argument("--out", type=Path)
     ap.add_argument("--raw", type=Path)
     ap.add_argument("--list", action="store_true", help="name the collectors and stop")
@@ -51,14 +63,16 @@ def main():
     for module, error in BROKEN.items():        # said on every run: a build stops on it
         print(f"{module} FAILED: does not load: {error}", flush=True)
     if a.list:
-        print("\n".join(f"{name}: {(f.__doc__ or '').strip().splitlines()[0]}" for name, f in FETCHERS.items()))
+        build = set(validated())
+        print("\n".join(f"{name}{'' if name in build else ' (by name only)'}: "
+                        f"{(f.__doc__ or '').strip().splitlines()[0]}" for name, f in FETCHERS.items()))
         return
     if not (a.out and a.raw):
         ap.error("--out and --raw are required")
     fb.RAW, fb.OUT = a.raw, a.out
     a.raw.mkdir(parents=True, exist_ok=True)
     a.out.mkdir(parents=True, exist_ok=True)
-    for name in a.sources:
+    for name in a.sources or (list(FETCHERS) if a.all else validated()):
         try:
             FETCHERS[name](a.raw, a.out)
         except Exception as e:

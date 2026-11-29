@@ -172,6 +172,8 @@ def test_the_response_lag_finds_the_clock_and_a_stock_off_its_clock_is_refused()
 
 def test_the_runner_finds_every_collector_and_plain_series_get_an_identity_too(tmp_path):
     assert {"freshretail", "quito", "buildings_weather"} <= set(RUN.FETCHERS)
+    # What a build runs is a list kept by hand, and every name of it is a collector.
+    assert {"freshretail", "quito", "buildings_weather"} <= set(RUN.validated()) <= set(RUN.FETCHERS)
     rng = np.random.default_rng(0)
     entry = CC.emit_series(tmp_path, "plain_H", [rng.normal(size=50), np.full(50, 3.0), rng.normal(size=40)],
                            "H", "test", "CC0-1.0", "https://example.org", names=["a", "flat", "c"])
