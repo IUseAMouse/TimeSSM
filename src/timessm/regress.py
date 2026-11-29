@@ -124,13 +124,17 @@ def fit(feats: np.ndarray, error: np.ndarray) -> Optional[dict]:
         return None
     z = (x[:, keep] - mean[keep]) / std[keep]
     block = (np.arange(len(r)) * BLOCKS) // len(r)                     # contiguous in time
+    parts = [(z[block == b], r[block == b]) for b in range(BLOCKS)]
+    gram = [zb.T @ zb for zb, _ in parts]                              # one product per block,
+    cross = [zb.T @ rb for zb, rb in parts]                            # whatever the penalty
+    gram_all, cross_all, eye = sum(gram), sum(cross), np.eye(z.shape[1])
     base = np.abs(r).mean()
     best, best_err = None, base * (1.0 - MARGIN)
     for penalty in PENALTIES:
         err = 0.0
-        for b in range(BLOCKS):
-            out = block == b
-            err += np.abs(r[out] - z[out] @ _ridge(z[~out], r[~out], penalty)).sum()
+        for (zb, rb), g, c in zip(parts, gram, cross):
+            beta = np.linalg.solve(gram_all - g + penalty * (len(r) - len(rb)) * eye, cross_all - c)
+            err += np.abs(rb - zb @ beta).sum()
         err /= len(r)
         if err < best_err:
             best, best_err = penalty, err

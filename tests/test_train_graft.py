@@ -153,6 +153,13 @@ def test_gain_by_kind_reads_the_checkpoint_of_a_run(tmp_path, monkeypatch):
     torch.save(state, run / "g.ckpt")
     blank = GG.gains(OmegaConf.load(run / "config.yaml"), n=2)
     assert all(abs(blank[kind]["gain"]) < 1e-6 for kind in GG.KINDS)
+    # The in-context regression is scored on the same batches, in the same loss: with no
+    # correction made it is the trunk alone.
+    reg = GG.gains(OmegaConf.load(run / "config.yaml"), n=2, regress=True)
+    assert all({"regress", "corrected", "gain_regress"} <= set(reg[kind]) for kind in GG.KINDS)
+    monkeypatch.setattr(GG.RG, "correction", lambda *a, **k: (None, None))
+    idle = GG.gains(OmegaConf.load(run / "config.yaml"), n=2, regress=True)
+    assert all(abs(idle[kind]["regress"] - idle[kind]["alone"]) < 1e-5 for kind in GG.KINDS)
 
 
 def test_a_trained_trunk_is_kept_with_the_graft_and_compared_with_the_published_one(tmp_path, monkeypatch):

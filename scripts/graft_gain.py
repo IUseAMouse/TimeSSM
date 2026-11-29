@@ -18,17 +18,23 @@ same held-out subsets are read under each kind alone:
 
 A graft that reads covariates gains a lot on the first two, nothing on the third; a graft
 that learned the generator and not the reading gains there and not on the real items.
+
+`--regress` adds, on the same batches, the trunk alone plus the in-context regression of
+timessm.regress on the rows given in advance (nothing trained): `regress`, `gain_regress`.
 """
 
 import argparse
 import json
 from pathlib import Path
 
+import numpy as np
 import torch
 from omegaconf import OmegaConf
 
 import train_graft as TG
-from timessm.conditioned import build_from_config, trunk_weights
+from timessm import regress as RG
+from timessm.conditioned import KNOWN, TARGET, build_from_config, trunk_weights
+from train_patched import pinball
 
 KINDS = {"effect, instant": {"p_cov_synth": 1.0, "p_null": 0.0, "p_smooth": 0.0},
          "effect, memory": {"p_cov_synth": 1.0, "p_null": 0.0, "p_smooth": 1.0},
@@ -38,7 +44,43 @@ KINDS = {"effect, instant": {"p_cov_synth": 1.0, "p_null": 0.0, "p_smooth": 0.0}
 ALL_TARGETS = ("real, all targets",)
 
 
-def gains(cfg, weights: str = "cond", n: int = 16) -> dict:
+@torch.no_grad()
+def regress_loss(model, batch, levels, device):
+    """Horizon pinball of the target rows of a batch (the loss of TG.item_losses) when each
+    is the trunk alone plus the regression on the rows of its item given in advance; and the
+    share of target rows that got a correction."""
+    x, y, w, roles, valid = (v.to(device) for v in batch)
+    B, V, L = x.shape
+    H = y.shape[2]
+    item = model.prepare_items(x, w, roles, y, valid)
+    rows = RG.backtest(model, x.reshape(B * V, L), w.repeat_interleave(V), n=H, flip=False)
+    fit, pad, fan = (rows[k].reshape(B, V, *rows[k].shape[1:]) for k in ("fit", "x", "quantiles"))
+    mid = fan.shape[-1] // 2
+    role, ok = roles.cpu().numpy(), valid.cpu().numpy()
+    ahead = y.double().cpu().numpy()
+    raw, used, asked = fan.copy(), 0, 0
+    for b in range(B):
+        covs = [(np.concatenate([pad[b, v], ahead[b, v]]), np.concatenate([fit[b, v], fan[b, v, :, mid]]))
+                for v in range(V) if ok[b, v] and role[b, v] == KNOWN]
+        for v in range(V):
+            if not (ok[b, v] and role[b, v] == TARGET):
+                continue
+            asked += 1
+            shift, _ = RG.correction({"x": pad[b, v], "fit": fit[b, v]}, covs, pad.shape[-1], H)
+            if shift is not None:
+                raw[b, v] += shift[:, None]
+                used += 1
+    targets = ((item.roles == TARGET) & item.valid).reshape(-1, 1)
+    yr = y.reshape(B * V, H)
+    ymask = torch.isfinite(yr) & targets
+    target = torch.asinh((torch.where(ymask, yr, torch.zeros_like(yr)).double() - item.mean)
+                         / item.std).float().nan_to_num()
+    q = torch.asinh((torch.tensor(raw.reshape(B * V, H, -1), device=device) - item.mean[:, None])
+                    / item.std[:, None]).float()
+    return pinball(q, target, ymask, levels).item(), used / max(asked, 1)
+
+
+def gains(cfg, weights: str = "cond", n: int = 16, regress: bool = False) -> dict:
     """{kind: {"with_item", "alone", "gain"}} of the run's checkpoint (`cond`: averaged
     weights, `cond_live`: the last iterate)."""
     device = torch.device(cfg.run.get("device", "cuda" if torch.cuda.is_available() else "cpu"))
@@ -67,6 +109,11 @@ def gains(cfg, weights: str = "cond", n: int = 16) -> dict:
         if kind in published:
             out[kind]["alone_published"] = published[kind]
             out[kind]["gain_published"] = 1.0 - out[kind]["with_item"] / max(published[kind], 1e-12)
+        if regress and b and moved is None:
+            got = [regress_loss(model, batch, levels, device) for batch in b]
+            out[kind]["regress"] = sum(g[0] for g in got) / len(got)
+            out[kind]["corrected"] = sum(g[1] for g in got) / len(got)
+            out[kind]["gain_regress"] = 1.0 - out[kind]["regress"] / max(out[kind]["alone"], 1e-12)
     return out
 
 
@@ -75,17 +122,22 @@ def main():
     ap.add_argument("--run", type=Path, required=True, help="run directory of train_graft.py")
     ap.add_argument("--weights", choices=("cond", "cond_live"), default="cond")
     ap.add_argument("--batches", type=int, default=16)
+    ap.add_argument("--regress", action="store_true",
+                    help="also score the trunk plus the in-context regression (timessm.regress)")
+    ap.add_argument("--out", type=Path, default=None, help="JSON (default: <run>/gain_by_kind.json)")
     ap.add_argument("overrides", nargs="*")
     a = ap.parse_args()
     cfg = OmegaConf.merge(OmegaConf.load(a.run / "config.yaml"), OmegaConf.from_dotlist(a.overrides))
-    out = gains(cfg, a.weights, a.batches)
+    out = gains(cfg, a.weights, a.batches, a.regress)
     for kind in KINDS:
         r = out[kind]
         print(f"{kind:18s} " + ("no held-out subset" if r is None else
               f"gain {100 * r['gain']:6.2f} %   with the item {r['with_item']:.4f}   alone {r['alone']:.4f}"
               + (f"   against the published trunk {100 * r['gain_published']:6.2f} %"
-                 if "gain_published" in r else "")))
-    (a.run / "gain_by_kind.json").write_text(json.dumps(out, indent=1))
+                 if "gain_published" in r else "")
+              + (f"   regression {100 * r['gain_regress']:6.2f} % ({100 * r['corrected']:.0f} % of the "
+                 f"targets corrected)" if "gain_regress" in r else "")))
+    (a.out or a.run / "gain_by_kind.json").write_text(json.dumps(out, indent=1))
 
 
 if __name__ == "__main__":
