@@ -26,14 +26,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fetch_sources_b as fb  # noqa: E402
 from collect_common import emit_items  # noqa: E402,F401  (kept importable from here)
 
-FETCHERS = {}
+FETCHERS, BROKEN = {}, {}
 for module in sorted(p.stem for p in Path(__file__).resolve().parent.glob("collect_*.py")):
-    if module != "collect_common":
+    if module == "collect_common":
+        continue
+    try:
         found = importlib.import_module(module).FETCHERS
-        clash = set(found) & set(FETCHERS)
-        if clash:
-            raise RuntimeError(f"{module}: collectors named twice: {sorted(clash)}")
-        FETCHERS.update(found)
+    except Exception as e:                      # one family that does not load must not hide the others
+        BROKEN[module] = repr(e)
+        continue
+    clash = set(found) & set(FETCHERS)
+    if clash:
+        raise RuntimeError(f"{module}: collectors named twice: {sorted(clash)}")
+    FETCHERS.update(found)
 
 
 def main():
@@ -43,6 +48,8 @@ def main():
     ap.add_argument("--raw", type=Path)
     ap.add_argument("--list", action="store_true", help="name the collectors and stop")
     a = ap.parse_args()
+    for module, error in BROKEN.items():        # said on every run: a build stops on it
+        print(f"{module} FAILED: does not load: {error}", flush=True)
     if a.list:
         print("\n".join(f"{name}: {(f.__doc__ or '').strip().splitlines()[0]}" for name, f in FETCHERS.items()))
         return

@@ -11,6 +11,8 @@
 #   ext_a       collected sources, first batch  (fetch_sources.py,   docs/DATA.md)   -> $DATA/ext_a
 #   ext_b       collected sources, second batch (fetch_sources_b.py, docs/DATA_b.md) -> $DATA/ext_b
 #   ext_c       collected sources, third batch  (fetch_sources_c.py, docs/DATA_c.md) -> $DATA/ext_c
+#   ext_d       collected sources, fourth batch (fetch_sources_d.py, docs/DATA_d.md) -> $DATA/ext_d
+#               (sources kept as items: a target and what drives it, with names, units, roles)
 #   synthetic   the three synthetic families (fixed seeds)        -> $DATA/syn_v4, syn_template, syn_v8
 #   references  GIFT-Eval and the series of fev-bench, the benchmarks nothing may be trained on
 #   audit       every real root against every reference, by value -> $DATA/audit/*_verified_5.json
@@ -34,7 +36,7 @@ LOGS=${LOGS:-$DATA/build_logs}
 PY=${PY:-python}
 WORKERS=${WORKERS:-16}
 JEPA=${JEPA:-$(cd .. && pwd)/TimeJEPA}          # the evaluation repository: export_fev_series.py
-STEPS=${STEPS:-"base ext_a ext_b ext_c synthetic references audit merge fingerprint"}
+STEPS=${STEPS:-"base ext_a ext_b ext_c ext_d synthetic references audit merge fingerprint"}
 DROP_SUBSETS=${DROP_SUBSETS:-"weather wdi_A"}  # the rule of corpus v6 (docs/DATA.md)
 MIN_ALIGNED=${MIN_ALIGNED:-5}
 EXPECT=${EXPECT:-}
@@ -62,6 +64,7 @@ step_base() {
 step_ext_a() { $PY scripts/fetch_sources.py --raw "$DATA/raw_a" --out "$DATA/ext_a" && collected ext_a "$LOGS/ext_a.log"; }
 step_ext_b() { $PY scripts/fetch_sources_b.py --raw "$DATA/raw_b" --out "$DATA/ext_b" && collected ext_b "$LOGS/ext_b.log"; }
 step_ext_c() { $PY scripts/fetch_sources_c.py --raw "$DATA/raw_c" --out "$DATA/ext_c" && collected ext_c "$LOGS/ext_c.log"; }
+step_ext_d() { $PY scripts/fetch_sources_d.py --raw "$DATA/raw_d2" --out "$DATA/ext_d" && collected ext_d "$LOGS/ext_d.log"; }
 step_synthetic() {
   $PY scripts/build_synthetic_v4.py --out "$DATA/syn_v4" --workers "$WORKERS" &&
   $PY scripts/build_synthetic_template.py --out "$DATA/syn_template" --workers "$WORKERS" &&
@@ -72,7 +75,7 @@ step_references() {
   [ -d "$DATA/fev_series" ] && return 0
   PYTHONPATH="$JEPA/scripts:$PYTHONPATH" $PY "$JEPA/scripts/export_fev_series.py" --out "$DATA/fev_series"
 }
-REAL_ROOTS() { for r in "$BASE" "$DATA/ext_a" "$DATA/ext_b" "$DATA/ext_c"; do [ -f "$r/manifest.json" ] && echo "$r"; done; }
+REAL_ROOTS() { for r in "$BASE" "$DATA/ext_a" "$DATA/ext_b" "$DATA/ext_c" "$DATA/ext_d"; do [ -f "$r/manifest.json" ] && echo "$r"; done; }
 step_audit() {
   local root ref out
   for root in $(REAL_ROOTS); do
