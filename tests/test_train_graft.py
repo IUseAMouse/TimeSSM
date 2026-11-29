@@ -156,7 +156,9 @@ def test_gain_by_kind_reads_the_checkpoint_of_a_run(tmp_path, monkeypatch):
     # The in-context regression is scored on the same batches, in the same loss: with no
     # correction made it is the trunk alone.
     reg = GG.gains(OmegaConf.load(run / "config.yaml"), n=2, regress=True)
-    assert all({"regress", "corrected", "gain_regress"} <= set(reg[kind]) for kind in GG.KINDS)
+    blank_reg = reg                                  # the checkpoint on disk has zero weights here
+    assert all({"regress", "corrected", "gain_regress", "stack", "gain_stack"} <= set(reg[kind])
+               for kind in GG.KINDS)
     # A held-out subset read with fixed roles: absent from this corpus, it is skipped; named, its
     # items come whole with the roles given by channel.
     assert all(reg[kind] is None for kind in GG.FIXED)
@@ -168,6 +170,8 @@ def test_gain_by_kind_reads_the_checkpoint_of_a_run(tmp_path, monkeypatch):
     assert np.isfinite(named["plant, last row given"]["gain"])
     assert np.isfinite(named["plant, last row given"]["gain_regress"])
     monkeypatch.setattr(GG.RG, "correction", lambda *a, **k: (None, None))
+    # On top of a graft with zero weights, the regression is the regression on the trunk.
+    assert all(abs(blank_reg[kind]["stack"] - blank_reg[kind]["regress"]) < 1e-5 for kind in GG.KINDS)
     idle = GG.gains(OmegaConf.load(run / "config.yaml"), n=2, regress=True)
     assert all(abs(idle[kind]["regress"] - idle[kind]["alone"]) < 1e-5 for kind in list(GG.KINDS) + list(GG.FIXED))
 

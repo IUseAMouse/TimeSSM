@@ -30,7 +30,9 @@ others are therefore also read with fixed roles, when the corpus has them:
                              reading a row that says almost everything, not a use case)
 
 `--regress` adds, on the same batches, the trunk alone plus the in-context regression of
-timessm.regress on the rows given in advance (nothing trained): `regress`, `gain_regress`.
+timessm.regress on the rows given in advance (nothing trained): `regress`, `gain_regress`;
+and the same regression on top of the graft, fitted on the errors the graft leaves: `stack`,
+`gain_stack`.
 """
 
 import argparse
@@ -76,10 +78,11 @@ def fixed_batches(cfg, model, subset: str, roles, n: int):
 
 
 @torch.no_grad()
-def regress_loss(model, batch, levels, device):
+def regress_loss(model, batch, levels, device, stacked: bool = False):
     """Horizon pinball of the target rows of a batch (the loss of TG.item_losses) when each
     is the trunk alone plus the regression on the rows of its item given in advance; and the
-    share of target rows that got a correction."""
+    share of target rows that got a correction. `stacked`: the regression goes on top of the
+    graft instead (the target read with its item, its remaining errors regressed)."""
     x, y, w, roles, valid = (v.to(device) for v in batch)
     B, V, L = x.shape
     H = y.shape[2]
@@ -89,7 +92,8 @@ def regress_loss(model, batch, levels, device):
     mid = fan.shape[-1] // 2
     role, ok = roles.cpu().numpy(), valid.cpu().numpy()
     ahead = y.double().cpu().numpy()
-    raw, used, asked = fan.copy(), 0, 0
+    read = RG.backtest_items(model, x, w, roles, y, valid, H) if stacked else {"fit": fit, "quantiles": fan}
+    raw, used, asked = read["quantiles"].copy(), 0, 0
     for b in range(B):
         covs = [(np.concatenate([pad[b, v], ahead[b, v]]), np.concatenate([fit[b, v], fan[b, v, :, mid]]))
                 for v in range(V) if ok[b, v] and role[b, v] == KNOWN]
@@ -97,7 +101,7 @@ def regress_loss(model, batch, levels, device):
             if not (ok[b, v] and role[b, v] == TARGET):
                 continue
             asked += 1
-            shift, _ = RG.correction({"x": pad[b, v], "fit": fit[b, v]}, covs, pad.shape[-1], H)
+            shift, _ = RG.correction({"x": pad[b, v], "fit": read["fit"][b, v]}, covs, pad.shape[-1], H)
             if shift is not None:
                 raw[b, v] += shift[:, None]
                 used += 1
@@ -148,6 +152,9 @@ def gains(cfg, weights: str = "cond", n: int = 16, regress: bool = False,
             out[kind]["regress"] = sum(g[0] for g in got) / len(got)
             out[kind]["corrected"] = sum(g[1] for g in got) / len(got)
             out[kind]["gain_regress"] = 1.0 - out[kind]["regress"] / max(out[kind]["alone"], 1e-12)
+            got = [regress_loss(model, batch, levels, device, stacked=True) for batch in b]
+            out[kind]["stack"] = sum(g[0] for g in got) / len(got)
+            out[kind]["gain_stack"] = 1.0 - out[kind]["stack"] / max(out[kind]["alone"], 1e-12)
     return out
 
 
@@ -172,7 +179,8 @@ def main():
               + (f"   against the published trunk {100 * r['gain_published']:6.2f} %"
                  if "gain_published" in r else "")
               + (f"   regression {100 * r['gain_regress']:6.2f} % ({100 * r['corrected']:.0f} % of the "
-                 f"targets corrected)" if "gain_regress" in r else "")))
+                 f"targets corrected)   graft then regression {100 * r['gain_stack']:6.2f} %"
+                 if "gain_regress" in r else "")))
     (a.out or a.run / "gain_by_kind.json").write_text(json.dumps(out, indent=1))
 
 

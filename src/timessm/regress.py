@@ -29,6 +29,11 @@ with idle covariates passed the first condition alone). Nothing is extrapolated:
 they had on the context, a correction never exceeds the largest innovation seen there. The
 correction is a shift of every quantile, in the units of the series.
 
+It also goes on top of a graft (backtest_items): the errors regressed are then those the
+target still makes when it reads its item, the covariates' surprises stay those of the trunk
+alone, and the shift is added to the grafted forecast. What the graft has read is out of the
+errors; what it has not is left for the regression.
+
 What this is not: a causal effect (a covariate decided by looking at the target is read as
 any other), a multiplicative effect, an interaction between covariates.
 """
@@ -86,6 +91,33 @@ def backtest(model: PatchedSSM, x: torch.Tensor, w=None, n: int = 0, flip: bool 
     if n > 0:
         out["quantiles"] = fan[:, :n].cpu().numpy()
     return out
+
+
+@torch.no_grad()
+def backtest_items(model, x: torch.Tensor, w=None, roles=None, future=None, valid=None,
+                   n: int = 1) -> Dict[str, np.ndarray]:
+    """backtest() for the rows of items read whole by a conditioned model: x [B, V, L] raw,
+    future [B, V, n] the values given over the horizon -> `fit` [B, V, L'], `x` [B, V, L'],
+    `quantiles` [B, V, n, Q]. Only the target rows are to be used: the other rows are not
+    forecast in a frame of their own."""
+    B, V, _ = x.shape
+    item = model.prepare_items(x, w, roles, future, valid)
+    q, qc = model.read(item, n, return_context=True)
+    p = model.patch
+    mid = int(np.argmin(np.abs(np.asarray(model.levels) - 0.5)))
+    med = torch.sinh(qc[:, :-1, :, mid].double().clamp(-15, 15)) * item.scale[:, :-1, None] \
+        + item.center[:, :-1, None]
+    R = B * V
+    fit = torch.cat([torch.full((R, p), float("nan"), dtype=torch.double, device=x.device),
+                     med.reshape(R, -1)], dim=1)
+    seen = item.mask.reshape(R, -1, p).any(-1).cumsum(1) > 0
+    ready = torch.repeat_interleave(torch.cat([seen[:, :1] & False, seen[:, :-1]], 1), p, dim=1)
+    ready[:, :SKIP * p] = False
+    fit = torch.where(ready, fit, torch.full_like(fit, float("nan")))
+    fan = torch.sinh(q.double().clamp(-15, 15)) * item.std[:, None] + item.mean[:, None]
+    pad = model._pad(x.reshape(R, -1)).double()
+    shape = lambda t: t.reshape(B, V, *t.shape[1:]).cpu().numpy()
+    return {"fit": shape(fit), "x": shape(pad), "quantiles": shape(fan[:, :n])}
 
 
 def _ema(d: np.ndarray, tau: float) -> np.ndarray:
