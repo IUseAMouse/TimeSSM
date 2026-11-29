@@ -43,6 +43,13 @@ def test_a_download_cut_short_is_tried_again_and_never_kept(tmp_path):
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             calls["n"] += 1
+            if self.path == "/ranged":           # cut after 2000 bytes each time, honours byte ranges
+                start = int((self.headers.get("Range") or "bytes=0-")[6:-1])
+                self.send_response(206 if start else 200)
+                self.send_header("Content-Length", str(len(body) - start))
+                self.end_headers()
+                self.wfile.write(body[start:start + 2000])
+                return
             if self.path == "/empty":            # a host that stalls a robot: accepted, no body
                 self.send_response(202)
                 self.send_header("Content-Length", "0")
@@ -69,6 +76,9 @@ def test_a_download_cut_short_is_tried_again_and_never_kept(tmp_path):
             raise AssertionError("a truncated response was accepted")
         except IOError as e:
             assert "1000 bytes received of 5000" in str(e)
+        calls["n"] = 0
+        got = fb.download(f"{base}/ranged", tmp_path / "r.bin", tries=2, wait=0.0)
+        assert got.read_bytes() == body and calls["n"] == 3        # 2000 + 2000 + 1000, never from the start again
         try:
             fb.download(f"{base}/empty", tmp_path / "c.bin", tries=2, wait=0.0)
             raise AssertionError("an empty answer was accepted")

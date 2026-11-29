@@ -11,7 +11,7 @@ et l'empreinte du dernier corpus construit, dans `docs/corpus/`.
 Le script enchaîne dix étapes. Chacune laisse un marqueur dans `$DATA/build_logs/` : relancer la commande
 reprend là où elle s'était arrêtée. Avant la première, il vérifie ce dont les étapes ont besoin sur la machine et
 s'arrête en le nommant s'il manque quelque chose : les modules Python `numpy`, `pandas`, `pyarrow`, `scipy`,
-`h5py`, `datasets`, `huggingface_hub`, `torch`, et les outils `git`, `tar`, `unrar`.
+`h5py`, `datasets`, `huggingface_hub`, `torch`, et les outils `git`, `tar`, `unrar`, `unzip`.
 
 | Étape | Ce qu'elle fait | Sortie |
 |---|---|---|

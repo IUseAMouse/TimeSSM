@@ -37,7 +37,13 @@ def seconds_of(column, fmt=None) -> np.ndarray:
     if pd.api.types.is_integer_dtype(t):
         return t.to_numpy(np.int64)
     if not pd.api.types.is_datetime64_any_dtype(t):
-        t = pd.to_datetime(t, format=fmt)
+        try:
+            t = pd.to_datetime(t, format=fmt)
+        except ValueError:
+            if fmt is not None:
+                raise
+            # One column written two ways (midnight as a bare day among full stamps): each on its own.
+            t = pd.to_datetime(t, format="mixed", yearfirst=True)
     if t.dt.tz is not None:
         t = t.dt.tz_localize(None)
     return t.astype("datetime64[s]").astype("int64").to_numpy()

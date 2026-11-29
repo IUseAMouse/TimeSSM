@@ -112,7 +112,7 @@ missing=""
 for module in numpy pandas pyarrow scipy h5py datasets huggingface_hub torch; do
   $PY -c "import $module" 2>/dev/null || missing="$missing python:$module"
 done
-for tool in git tar unrar; do
+for tool in git tar unrar unzip; do
   command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
 done
 [ -z "$missing" ] || { say "missing on this machine:$missing (pip install the modules, apt-get install the tools)"; exit 1; }

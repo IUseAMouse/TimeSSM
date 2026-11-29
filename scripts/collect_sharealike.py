@@ -498,11 +498,21 @@ def paris_road(raw: Path, out: Path) -> None:
     if done(out, subset):
         return
     paths = _fetch_all([(ROAD.format(y), raw / "paris_road" / f"{y}.zip") for y in ROAD_YEARS], subset, timeout=3600)
+
+    def member(path, z, name):
+        """A member of an archive, open for reading. Some years are packed with a method the
+        standard library does not read (Deflate64): those go through the `unzip` tool."""
+        try:
+            return z.open(name)
+        except NotImplementedError:
+            import subprocess
+            return io.BytesIO(subprocess.run(["unzip", "-p", str(path), name], check=True, capture_output=True).stdout)
+
     weekly = lambda z: sorted(n for n in z.namelist() if n.lower().endswith(".txt"))
     seen = set()
     for path in paths:                                  # the arcs of the first week of each year
         if path is not None:
-            with zipfile.ZipFile(path) as z, z.open(weekly(z)[0]) as f:
+            with zipfile.ZipFile(path) as z, member(path, z, weekly(z)[0]) as f:
                 seen |= set(np.unique(road_arcs(_road_table(f)[0])).tolist())
     arcs = np.array(sorted(seen - {-1}), dtype=np.int64)
     rng = np.random.default_rng(SEED)
@@ -516,7 +526,7 @@ def paris_road(raw: Path, out: Path) -> None:
             continue
         with zipfile.ZipFile(path) as z:
             for name in weekly(z):
-                with z.open(name) as f:
+                with member(path, z, name) as f:
                     arc, stamp, q, k = _road_table(f)
                 at, hour, rows = road_hours(arc, stamp, chosen, first, hours)
                 dense[at, hour, 0] = q[rows]

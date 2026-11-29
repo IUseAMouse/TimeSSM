@@ -238,6 +238,15 @@ def _arrays(node, found: list) -> list:
     return found
 
 
+def pickled_instants(data: bytes):
+    """Seconds since 1970 [n] of the time index of a pickled frame, whatever its columns (the
+    frame of a telecommand may hold its instants and nothing numeric)."""
+    times = [a for a in _arrays(_Frames(io.BytesIO(data)).load(), []) if a.dtype.kind == "M"]
+    if len(times) != 1:
+        raise ValueError(f"not one time index: {[(a.dtype, a.shape) for a in times]}")
+    return times[0].astype("datetime64[ns]").astype(np.int64) / 1e9
+
+
 def pickled_series(data: bytes):
     """(seconds since 1970 [n], values [n]) of a pickled frame of one column indexed by time."""
     found = _arrays(_Frames(io.BytesIO(data)).load(), [])
@@ -319,7 +328,8 @@ def esa_anomaly(raw: Path, out: Path) -> None:
             for name in sorted((c for c in priority if c in members), key=number):
                 if priority[name] < 1:          # not related to any subsystem of the dataset
                     continue
-                instants = series(name)[0] - ESA_T0
+                with zipfile.ZipFile(io.BytesIO(outer.read(members[name]))) as inner:
+                    instants = pickled_instants(inner.read(inner.namelist()[0])) - ESA_T0
                 if priority[name] >= ESA_TOP_PRIORITY:
                     commands[name] = instants
                 else:

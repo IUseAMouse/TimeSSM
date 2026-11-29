@@ -48,29 +48,45 @@ def download(url: str, path: Path, headers: dict = UA, tries: int = 3, wait: flo
     """url -> path, whole or not at all. A server that closes the connection early leaves
     fewer bytes than the Content-Length it announced: that response is tried again and never
     takes the final name (a truncated archive would be read as the source from then on); an
-    answer without a body is refused the same way. A
+    answer without a body is refused the same way. An answer cut short is taken up where it
+    stopped when the server accepts a byte range (a 29 GB archive does not come in three whole
+    tries), and a try that went further than the one before does not count as failed. A
     connection refused, reset or silent past `timeout` is tried again as well; the last
     failure is the one raised."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".part")
     failure = None
-    for attempt in range(tries):
+    have, whole = 0, None             # bytes of an answer cut short, kept to go on from there
+    attempt = 0                       # tries in a row that brought nothing new
+    while attempt < tries:
         if attempt:
             time.sleep(wait * attempt)
+        attempt += 1
+        before = have
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=headers),
-                                        timeout=timeout) as r, tmp.open("wb") as f:
-                announced, written = r.headers.get("Content-Length"), 0
-                try:
-                    while chunk := r.read(1 << 20):
-                        f.write(chunk)
-                        written += len(chunk)
-                except http.client.IncompleteRead as e:
-                    written += len(e.partial)
+            asked = {**headers, "Range": f"bytes={have}-"} if have else headers
+            with urllib.request.urlopen(urllib.request.Request(url, headers=asked), timeout=timeout) as r:
+                resumed = bool(have) and r.status == 206      # a server that ignores the range sends it all again
+                with tmp.open("ab" if resumed else "wb") as f:
+                    announced, written = r.headers.get("Content-Length"), have if resumed else 0
+                    if resumed:
+                        announced = whole
+                    else:
+                        whole = announced
+                    try:
+                        while chunk := r.read(1 << 20):
+                            f.write(chunk)
+                            written += len(chunk)
+                    except http.client.IncompleteRead as e:
+                        f.write(e.partial)
+                        written += len(e.partial)
         except urllib.error.HTTPError:
             raise                               # the server answered: asking again changes nothing
         except (OSError, http.client.HTTPException) as e:
             failure = e
+            have = tmp.stat().st_size if whole is not None and tmp.exists() else 0
+            if have > before:
+                attempt = 0                     # it went further than the last time: not a failed try
             continue
         if written == 0:
             # An answer without a body (a host that stalls a robot answers 202 and nothing) is
@@ -81,6 +97,9 @@ def download(url: str, path: Path, headers: dict = UA, tries: int = 3, wait: flo
             tmp.rename(path)
             return path
         failure = IOError(f"{url}: {written} bytes received of {announced} announced")
+        have = tmp.stat().st_size if announced is not None and written < int(announced) else 0
+        if have > before:
+            attempt = 0
     raise IOError(f"{url}: {tries} tries, last failure: {failure!r}")
 
 
