@@ -157,9 +157,19 @@ def test_gain_by_kind_reads_the_checkpoint_of_a_run(tmp_path, monkeypatch):
     # correction made it is the trunk alone.
     reg = GG.gains(OmegaConf.load(run / "config.yaml"), n=2, regress=True)
     assert all({"regress", "corrected", "gain_regress"} <= set(reg[kind]) for kind in GG.KINDS)
+    # A held-out subset read with fixed roles: absent from this corpus, it is skipped; named, its
+    # items come whole with the roles given by channel.
+    assert all(reg[kind] is None for kind in GG.FIXED)
+    monkeypatch.setattr(GG, "FIXED", {"plant, last row given": ("plant_H", [GG.TARGET, GG.TARGET, GG.KNOWN])})
+    fixed = GG.fixed_batches(OmegaConf.load(run / "config.yaml"), TG.build_from_config(cfg), "plant_H",
+                             [GG.TARGET, GG.TARGET, GG.KNOWN], 2)
+    assert len(fixed) == 2 and all((b[3] == torch.tensor([GG.TARGET, GG.TARGET, GG.KNOWN])).all() for b in fixed)
+    named = GG.gains(OmegaConf.load(run / "config.yaml"), n=2, regress=True)
+    assert np.isfinite(named["plant, last row given"]["gain"])
+    assert np.isfinite(named["plant, last row given"]["gain_regress"])
     monkeypatch.setattr(GG.RG, "correction", lambda *a, **k: (None, None))
     idle = GG.gains(OmegaConf.load(run / "config.yaml"), n=2, regress=True)
-    assert all(abs(idle[kind]["regress"] - idle[kind]["alone"]) < 1e-5 for kind in GG.KINDS)
+    assert all(abs(idle[kind]["regress"] - idle[kind]["alone"]) < 1e-5 for kind in list(GG.KINDS) + list(GG.FIXED))
 
 
 def test_a_trained_trunk_is_kept_with_the_graft_and_compared_with_the_published_one(tmp_path, monkeypatch):

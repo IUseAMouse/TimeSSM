@@ -19,6 +19,16 @@ same held-out subsets are read under each kind alone:
 A graft that reads covariates gains a lot on the first two, nothing on the third; a graft
 that learned the generator and not the reading gains there and not on the real items.
 
+The corpus' items drawn at random are mostly pairs with little to say to each other (the
+processor and memory loads of a machine). Two held-out subsets with rows that do drive the
+others are therefore also read with fixed roles, when the corpus has them:
+
+    beijing, weather given   six pollutants of a station as targets; its temperature,
+                             pressure, dew point, rain and wind given over the horizon
+    PEMS08, sensor given     the flow at a road sensor as target; its occupancy and speed
+                             given over the horizon (never known in practice: a test of
+                             reading a row that says almost everything, not a use case)
+
 `--regress` adds, on the same batches, the trunk alone plus the in-context regression of
 timessm.regress on the rows given in advance (nothing trained): `regress`, `gain_regress`.
 """
@@ -42,6 +52,27 @@ KINDS = {"effect, instant": {"p_cov_synth": 1.0, "p_null": 0.0, "p_smooth": 0.0}
          "real items": {"p_cov_synth": 0.0},
          "real, all targets": {"p_cov_synth": 0.0}}
 ALL_TARGETS = ("real, all targets",)
+# Held-out subsets read with fixed roles: (subset, role of each channel).
+T_, K_ = TARGET, KNOWN
+FIXED = {"beijing, weather given": ("beijing_air_quality", [T_] * 6 + [K_] * 5),
+         "PEMS08, sensor given": ("PEMS08", [T_, K_, K_])}
+
+
+def fixed_batches(cfg, model, subset: str, roles, n: int):
+    """Held-out batches of the items of one subset, every item whole, roles by channel."""
+    manifest = json.loads((Path(cfg.data.root) / "manifest.json").read_text())
+    if subset not in manifest or not manifest[subset]["n_obs"]:
+        return []
+    cfg = OmegaConf.merge(cfg, {"data": {"p_cov_synth": 0.0, "max_variates": max(16, len(roles))}})
+    out = []
+    for x, y, w, _, valid in TG.batches(cfg, model, [subset], seed=10_007, p_flip=0.0,
+                                         batch=TG.dev_rows(cfg)):
+        if x.shape[1] != len(roles):
+            raise ValueError(f"{subset}: items of {x.shape[1]} rows, {len(roles)} roles given")
+        out.append((x, y, w, torch.tensor(roles).expand(x.shape[0], -1).clone(), valid))
+        if len(out) >= n:
+            break
+    return out
 
 
 @torch.no_grad()
@@ -95,6 +126,8 @@ def gains(cfg, weights: str = "cond", n: int = 16, regress: bool = False) -> dic
             for kind, data in KINDS.items()}
     for kind in ALL_TARGETS:        # roles are the 4th tensor of a batch: 0 is TARGET
         held[kind] = [(x, y, w, torch.zeros_like(roles), valid) for x, y, w, roles, valid in held[kind]]
+    for kind, (subset, roles) in FIXED.items():
+        held[kind] = fixed_batches(cfg, model, subset, roles, n)
     # A run that trained the trunk as well: its gain is also given against the published
     # trunk alone, measured here before the checkpoint is loaded.
     moved = state.get("trunk_live" if weights == "cond_live" else "trunk")
@@ -129,7 +162,7 @@ def main():
     a = ap.parse_args()
     cfg = OmegaConf.merge(OmegaConf.load(a.run / "config.yaml"), OmegaConf.from_dotlist(a.overrides))
     out = gains(cfg, a.weights, a.batches, a.regress)
-    for kind in KINDS:
+    for kind in list(KINDS) + list(FIXED):
         r = out[kind]
         print(f"{kind:18s} " + ("no held-out subset" if r is None else
               f"gain {100 * r['gain']:6.2f} %   with the item {r['with_item']:.4f}   alone {r['alone']:.4f}"
