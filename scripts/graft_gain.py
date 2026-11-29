@@ -111,7 +111,8 @@ def regress_loss(model, batch, levels, device):
     return pinball(q, target, ymask, levels).item(), used / max(asked, 1)
 
 
-def gains(cfg, weights: str = "cond", n: int = 16, regress: bool = False) -> dict:
+def gains(cfg, weights: str = "cond", n: int = 16, regress: bool = False,
+          fixed_only: bool = False) -> dict:
     """{kind: {"with_item", "alone", "gain"}} of the run's checkpoint (`cond`: averaged
     weights, `cond_live`: the last iterate)."""
     device = torch.device(cfg.run.get("device", "cuda" if torch.cuda.is_available() else "cpu"))
@@ -122,9 +123,9 @@ def gains(cfg, weights: str = "cond", n: int = 16, regress: bool = False) -> dic
     state = torch.load(run / f"{cfg.run.name}.ckpt", map_location="cpu", weights_only=False)
     model = model.to(device).eval()
     levels = torch.tensor(model.levels, device=device)
-    held = {kind: TG.dev_batches(OmegaConf.merge(cfg, {"data": data}), model, n)
-            for kind, data in KINDS.items()}
-    for kind in ALL_TARGETS:        # roles are the 4th tensor of a batch: 0 is TARGET
+    held = {} if fixed_only else {kind: TG.dev_batches(OmegaConf.merge(cfg, {"data": data}), model, n)
+                                  for kind, data in KINDS.items()}
+    for kind in ALL_TARGETS if not fixed_only else ():       # roles: the 4th tensor, 0 is TARGET
         held[kind] = [(x, y, w, torch.zeros_like(roles), valid) for x, y, w, roles, valid in held[kind]]
     for kind, (subset, roles) in FIXED.items():
         held[kind] = fixed_batches(cfg, model, subset, roles, n)
@@ -158,11 +159,13 @@ def main():
     ap.add_argument("--regress", action="store_true",
                     help="also score the trunk plus the in-context regression (timessm.regress)")
     ap.add_argument("--out", type=Path, default=None, help="JSON (default: <run>/gain_by_kind.json)")
+    ap.add_argument("--fixed-only", action="store_true",
+                    help="only the held-out subsets read with fixed roles")
     ap.add_argument("overrides", nargs="*")
     a = ap.parse_args()
     cfg = OmegaConf.merge(OmegaConf.load(a.run / "config.yaml"), OmegaConf.from_dotlist(a.overrides))
-    out = gains(cfg, a.weights, a.batches, a.regress)
-    for kind in list(KINDS) + list(FIXED):
+    out = gains(cfg, a.weights, a.batches, a.regress, a.fixed_only)
+    for kind in [k for k in list(KINDS) + list(FIXED) if k in out]:
         r = out[kind]
         print(f"{kind:18s} " + ("no held-out subset" if r is None else
               f"gain {100 * r['gain']:6.2f} %   with the item {r['with_item']:.4f}   alone {r['alone']:.4f}"
