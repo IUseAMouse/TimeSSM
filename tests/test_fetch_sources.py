@@ -43,6 +43,11 @@ def test_a_download_cut_short_is_tried_again_and_never_kept(tmp_path):
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             calls["n"] += 1
+            if self.path == "/empty":            # a host that stalls a robot: accepted, no body
+                self.send_response(202)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             self.send_response(200)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -64,6 +69,11 @@ def test_a_download_cut_short_is_tried_again_and_never_kept(tmp_path):
             raise AssertionError("a truncated response was accepted")
         except IOError as e:
             assert "1000 bytes received of 5000" in str(e)
+        try:
+            fb.download(f"{base}/empty", tmp_path / "c.bin", tries=2, wait=0.0)
+            raise AssertionError("an empty answer was accepted")
+        except IOError as e:
+            assert "empty answer" in str(e) and not (tmp_path / "c.bin").exists()
         assert not (tmp_path / "b.bin").exists()
         # An archive truncated by an earlier run is set aside and fetched again.
         fb.RAW = tmp_path

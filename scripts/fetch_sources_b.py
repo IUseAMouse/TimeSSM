@@ -47,7 +47,8 @@ def download(url: str, path: Path, headers: dict = UA, tries: int = 3, wait: flo
              timeout: float = 600.0) -> Path:
     """url -> path, whole or not at all. A server that closes the connection early leaves
     fewer bytes than the Content-Length it announced: that response is tried again and never
-    takes the final name (a truncated archive would be read as the source from then on). A
+    takes the final name (a truncated archive would be read as the source from then on); an
+    answer without a body is refused the same way. A
     connection refused, reset or silent past `timeout` is tried again as well; the last
     failure is the one raised."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -70,6 +71,11 @@ def download(url: str, path: Path, headers: dict = UA, tries: int = 3, wait: flo
             raise                               # the server answered: asking again changes nothing
         except (OSError, http.client.HTTPException) as e:
             failure = e
+            continue
+        if written == 0:
+            # An answer without a body (a host that stalls a robot answers 202 and nothing) is
+            # not a file: kept, it would be read as a source that holds no data.
+            failure = IOError(f"{url}: empty answer")
             continue
         if announced is None or written == int(announced):
             tmp.rename(path)
