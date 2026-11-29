@@ -13,9 +13,12 @@ import numpy as np
 from timessm import sidecar
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
-spec = importlib.util.spec_from_file_location("fetch_sources_d", SCRIPTS / "fetch_sources_d.py")
-FD = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(FD)
+import sys  # noqa: E402
+
+sys.path.insert(0, str(SCRIPTS))
+import collect_common as CC  # noqa: E402
+import collect_first as FD  # noqa: E402
+import fetch_sources_d as RUN  # noqa: E402
 
 
 def test_items_keep_their_structure(tmp_path):
@@ -32,8 +35,9 @@ def test_items_keep_their_structure(tmp_path):
         {"id": "catchment_b", "start": None, "channels": [
             ("streamflow", rng.gamma(2.0, size=T), "mm/d", "target"), ("precipitation", rain + 1, "mm/d", "known")]},
     ]
-    entry = FD.emit_items(tmp_path, "toy_D", items, "D", "hydrology", "CC-BY-4.0", "https://example.org")
+    entry = CC.emit_items(tmp_path, "toy_D", items, "D", "hydrology", "CC-BY-4.0", "https://example.org")
     assert entry["n_series"] == 4 and entry["n_items"] == 2
+    assert entry["dropped"] == {"temperature": 1, "streamflow": 1}     # the constant one, the empty one
     assert entry["channels"] == {"precipitation": "known", "streamflow": "target"}
     side = sidecar.load(tmp_path, "toy_D")
     assert side["items"].tolist() == ["catchment_a", "catchment_b"]
@@ -67,7 +71,7 @@ def test_retail_rows_become_hourly_items_with_their_drivers():
     items = list(FD.fresh_items(pd.DataFrame(rows[::-1])))             # rows in any order
     assert [it["id"] for it in items] == ["store0_product7", "store1_product7"]
     first = dict((c[0], c) for c in items[0]["channels"])
-    assert items[0]["start"] == FD.seconds("2024-03-28") and len(first["sales"][1]) == 4 * 24
+    assert items[0]["start"] == CC.seconds("2024-03-28") and len(first["sales"][1]) == 4 * 24
     np.testing.assert_allclose(first["sales"][1][:24], np.arange(24))
     assert np.isnan(first["sales"][1][48:72]).all() and np.isnan(first["temperature"][1][48:72]).all()   # the missing day
     np.testing.assert_allclose(first["sales"][1][72:], np.arange(24) + 2)
@@ -94,7 +98,25 @@ def test_a_building_comes_with_the_weather_of_its_county():
     assert sorted(it["id"] for it in items) == ["comstock_amy2018_G0100_11", "comstock_amy2018_G0100_22"]
     it = [i for i in items if i["id"].endswith("_22")][0]
     names = [c[0] for c in it["channels"]]
-    assert names == ["load", "temperature", "humidity", "wind_speed", "ghi"] and it["start"] == FD.seconds(hours[0])
+    assert names == ["load", "temperature", "humidity", "wind_speed", "ghi"] and it["start"] == CC.seconds(hours[0])
     np.testing.assert_allclose(it["channels"][0][1], np.arange(48.0) * 2)       # sorted in time
     np.testing.assert_allclose(it["channels"][4][1], np.arange(48.0) + 3)
     assert [c[3] for c in it["channels"]] == ["target", "known", "known", "known", "known"]
+    # Two clocks stored differently still meet (microseconds with a zone against strings)...
+    zoned = load.assign(timestamp=load["timestamp"].astype("datetime64[us]").dt.tz_localize("UTC"))
+    again = list(FD.building_items("comstock_amy2018", "G0100", zoned, weather, np.random.default_rng(0)))
+    np.testing.assert_allclose([i for i in again if i["id"].endswith("_22")][0]["channels"][4][1], np.arange(48.0) + 3)
+    # ...and a weather table of another year is an error, not a building without weather.
+    import pytest
+    late = weather.assign(date_time=(hours + pd.Timedelta(days=400)).astype(str))
+    with pytest.raises(ValueError, match="covers 0%"):
+        list(FD.building_items("comstock_amy2018", "G0100", load, late, np.random.default_rng(0)))
+
+
+def test_the_runner_finds_every_collector_and_plain_series_get_an_identity_too(tmp_path):
+    assert {"freshretail", "quito", "buildings_weather"} <= set(RUN.FETCHERS)
+    rng = np.random.default_rng(0)
+    entry = CC.emit_series(tmp_path, "plain_H", [rng.normal(size=50), np.full(50, 3.0), rng.normal(size=40)],
+                           "H", "test", "CC0-1.0", "https://example.org", names=["a", "flat", "c"])
+    assert entry["n_series"] == 2 and entry["n_items"] == 2
+    assert sidecar.load(tmp_path, "plain_H")["items"].tolist() == ["a", "c"]
