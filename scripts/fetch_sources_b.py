@@ -12,6 +12,7 @@ alone. Licences and transformations are listed in docs/DATA_b.md.
 import argparse
 import concurrent.futures as cf
 import fcntl
+import http.client
 import io
 import json
 import re
@@ -41,16 +42,36 @@ def get(url: str, retries: int = 4) -> bytes:
             time.sleep(2 ** attempt)
 
 
+def download(url: str, path: Path, headers: dict = UA, tries: int = 3, wait: float = 5.0) -> Path:
+    """url -> path, whole or not at all. A server that closes the connection early leaves
+    fewer bytes than the Content-Length it announced: that response is tried again and never
+    takes the final name (a truncated archive would be read as the source from then on)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".part")
+    for attempt in range(tries):
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=600) as r, \
+                tmp.open("wb") as f:
+            announced, written = r.headers.get("Content-Length"), 0
+            try:
+                while chunk := r.read(1 << 20):
+                    f.write(chunk)
+                    written += len(chunk)
+            except http.client.IncompleteRead as e:
+                written += len(e.partial)
+        if announced is None or written == int(announced):
+            tmp.rename(path)
+            return path
+        if attempt < tries - 1:
+            time.sleep(wait * (attempt + 1))
+    raise IOError(f"{url}: {written} bytes received of {announced} announced, {tries} times")
+
+
 def cached(url: str, name: str = None) -> Path:
     path = RAW / (name or url.rsplit("/", 1)[-1].split("?")[0])
+    if path.exists() and path.suffix == ".zip" and not zipfile.is_zipfile(path):
+        path.rename(path.with_suffix(".zip.bad"))      # a truncated download of an earlier run
     if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(path.suffix + ".part")
-        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=600) as r, \
-                tmp.open("wb") as f:
-            while chunk := r.read(1 << 20):
-                f.write(chunk)
-        tmp.rename(path)
+        download(url, path)
     return path
 
 

@@ -30,3 +30,47 @@ def test_noaa_year_without_data_leaves_the_other_years_dated(tmp_path):
     hours = (df.t - pd.Timestamp("2015-01-01")).dt.total_seconds().to_numpy() // 3600
     assert hours.tolist() == [0, 2]
     np.testing.assert_allclose(df.v.to_numpy(np.float32), [1.207, 0.862], rtol=1e-6)
+
+
+def test_a_download_cut_short_is_tried_again_and_never_kept(tmp_path):
+    import http.server
+    import threading
+    import zipfile
+    fb = _load("fetch_sources_b")
+    body = b"x" * 5000
+    calls = {"n": 0}
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            calls["n"] += 1
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            # /flaky is cut short the first time; /dead every time.
+            short = self.path == "/dead" or (self.path == "/flaky" and calls["n"] == 1)
+            self.wfile.write(body[:1000] if short else body)
+
+        def log_message(self, *a):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        path = fb.download(f"{base}/flaky", tmp_path / "a.bin", wait=0.0)
+        assert path.read_bytes() == body and calls["n"] == 2
+        try:
+            fb.download(f"{base}/dead", tmp_path / "b.bin", tries=2, wait=0.0)
+            raise AssertionError("a truncated response was accepted")
+        except IOError as e:
+            assert "1000 bytes received of 5000" in str(e)
+        assert not (tmp_path / "b.bin").exists()
+        # An archive truncated by an earlier run is set aside and fetched again.
+        fb.RAW = tmp_path
+        (tmp_path / "flaky.zip").write_bytes(b"PK\x03\x04 not a whole archive")
+        calls["n"] = 5
+        got = fb.cached(f"{base}/flaky.zip")
+        assert got.read_bytes() == body and (tmp_path / "flaky.zip.bad").exists()
+        assert not zipfile.is_zipfile(tmp_path / "flaky.zip.bad")
+    finally:
+        server.shutdown()

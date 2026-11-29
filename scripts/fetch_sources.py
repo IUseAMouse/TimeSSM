@@ -13,7 +13,6 @@ import argparse
 import gzip
 import json
 import re
-import shutil
 import subprocess
 import urllib.request
 import zipfile
@@ -22,6 +21,8 @@ from typing import Iterable, Iterator, List
 
 import numpy as np
 import pandas as pd
+
+from fetch_sources_b import download
 
 MIN_LENGTH = 16
 SEED = 0
@@ -33,13 +34,7 @@ FEV_INDICATORS = ("EN.ATM.CO2", "EN.GHG.CO2", "SP.DYN.LE00", "ST.INT")
 def get(url: str, path: Path) -> Path:
     if path.exists() and path.stat().st_size > 0:
         return path
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".part")
-    with urllib.request.urlopen(urllib.request.Request(url, headers=USER_AGENT), timeout=600) as r:
-        with open(tmp, "wb") as f:
-            shutil.copyfileobj(r, f, 1 << 20)
-    tmp.rename(path)
-    return path
+    return download(url, path, USER_AGENT)          # whole or not at all
 
 
 def text(url: str) -> str:
