@@ -1,0 +1,100 @@
+"""
+fetch_sources_d.emit_items: a subset written from items keeps, for every stored series, its
+item, channel, name, unit, role and where it starts on the item's time axis; the items come
+back as multivariate groups; older identity files, without roles, still read.
+"""
+
+import importlib.util
+import json
+from pathlib import Path
+
+import numpy as np
+
+from timessm import sidecar
+
+SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
+spec = importlib.util.spec_from_file_location("fetch_sources_d", SCRIPTS / "fetch_sources_d.py")
+FD = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(FD)
+
+
+def test_items_keep_their_structure(tmp_path):
+    rng = np.random.default_rng(0)
+    T = 200
+    flow, rain = rng.gamma(2.0, size=T), rng.gamma(1.0, size=T)
+    flow[:7] = np.nan                                  # the gauge starts a week late
+    temp = np.full(T, 12.0)                            # constant: dropped
+    items = [
+        {"id": "catchment_a", "start": 1_000_000, "channels": [
+            ("streamflow", flow, "mm/d", "target"), ("precipitation", rain, "mm/d", "known"),
+            ("temperature", temp, "degC", "known")]},
+        {"id": "catchment_empty", "start": None, "channels": [("streamflow", np.full(T, np.nan), "", "target")]},
+        {"id": "catchment_b", "start": None, "channels": [
+            ("streamflow", rng.gamma(2.0, size=T), "mm/d", "target"), ("precipitation", rain + 1, "mm/d", "known")]},
+    ]
+    entry = FD.emit_items(tmp_path, "toy_D", items, "D", "hydrology", "CC-BY-4.0", "https://example.org")
+    assert entry["n_series"] == 4 and entry["n_items"] == 2
+    assert entry["channels"] == {"precipitation": "known", "streamflow": "target"}
+    side = sidecar.load(tmp_path, "toy_D")
+    assert side["items"].tolist() == ["catchment_a", "catchment_b"]
+    assert side["start"].tolist() == [1_000_000, sidecar.NO_DATE] and side["width"].tolist() == [3, 2]
+    assert side["item"].tolist() == [0, 0, 1, 1] and side["channel"].tolist() == [0, 1, 0, 1]
+    assert side["shift"].tolist() == [7, 0, 0, 0]
+    assert side["role"].tolist() == ["target", "known", "target", "known"]
+    assert side["unit"].tolist() == ["mm/d"] * 4
+    values = np.load(tmp_path / "toy_D.values.npy")
+    offsets = np.load(tmp_path / "toy_D.offsets.npy")
+    np.testing.assert_allclose(values[offsets[0]:offsets[1]], flow[7:].astype(np.float32))
+    # The items come back as groups of series sharing a time axis.
+    assert sidecar.groups(side) == [[(0, 7), (1, 0)], [(2, 0), (3, 0)]]
+    assert json.loads((tmp_path / "manifest.json").read_text())["toy_D"]["license"] == "CC-BY-4.0"
+    # A selection of series keeps their roles; an identity file written before roles existed reads.
+    assert sidecar.kept(side, np.array([1, 3]))["role"].tolist() == ["known", "known"]
+    sidecar.save(tmp_path, "old", items=["x"], start=[0], freq=["H"], width=[1], item=[0], channel=[0], shift=[0])
+    old = sidecar.load(tmp_path, "old")
+    assert "role" not in old and "role" not in sidecar.kept(old, np.array([0]))
+
+
+def test_retail_rows_become_hourly_items_with_their_drivers():
+    import pandas as pd
+    rows = []
+    for store, product, days in ((0, 7, ["2024-03-28", "2024-03-29", "2024-03-31"]), (1, 7, ["2024-03-28", "2024-03-29"])):
+        for k, day in enumerate(days):
+            rows.append({"store_id": store, "product_id": product, "dt": day,
+                         "hours_sale": [float(h + k) for h in range(24)], "hours_stock_status": [h % 2 for h in range(24)],
+                         "discount": 1.0 - 0.1 * k, "holiday_flag": k % 2, "activity_flag": 0, "precpt": 2.0 * k,
+                         "avg_temperature": 20.0 + k, "avg_humidity": 60.0, "avg_wind_level": 1.5})
+    items = list(FD.fresh_items(pd.DataFrame(rows[::-1])))             # rows in any order
+    assert [it["id"] for it in items] == ["store0_product7", "store1_product7"]
+    first = dict((c[0], c) for c in items[0]["channels"])
+    assert items[0]["start"] == FD.seconds("2024-03-28") and len(first["sales"][1]) == 4 * 24
+    np.testing.assert_allclose(first["sales"][1][:24], np.arange(24))
+    assert np.isnan(first["sales"][1][48:72]).all() and np.isnan(first["temperature"][1][48:72]).all()   # the missing day
+    np.testing.assert_allclose(first["sales"][1][72:], np.arange(24) + 2)
+    np.testing.assert_allclose(first["discount"][1][24:48], 0.9)
+    assert first["sales"][3] == "target" and first["stock_status"][3] == "past" and first["promotion"][3] == "known"
+
+
+def test_long_rows_become_items_on_a_regular_grid():
+    codes = np.array([1, 0, 1, 0, 1])
+    when = np.array([7200, 0, 0, 3600, 14400])                         # item 1 misses its hour 3
+    values = np.arange(10, dtype=np.float32).reshape(5, 2)
+    items = list(FD.quito_items(codes, ["a", "b"], when, values, 3600))
+    assert [it["id"] for it in items] == ["a", "b"] and items[1]["start"] == 0
+    b = items[1]["channels"][0][1]
+    assert len(b) == 5 and b[0] == 4 and b[2] == 0 and b[4] == 8 and np.isnan(b[1]) and np.isnan(b[3])
+
+
+def test_a_building_comes_with_the_weather_of_its_county():
+    import pandas as pd
+    hours = pd.date_range("2018-01-01 01:00", periods=48, freq="h")
+    load = pd.DataFrame({"timestamp": hours[::-1], "11": np.arange(48.0)[::-1], "22": np.arange(48.0)[::-1] * 2})
+    weather = pd.DataFrame({"date_time": hours.astype(str), **{col: np.arange(48.0) + k for k, (col, _, _) in enumerate(FD.WEATHER)}})
+    items = list(FD.building_items("comstock_amy2018", "G0100", load, weather, np.random.default_rng(0)))
+    assert sorted(it["id"] for it in items) == ["comstock_amy2018_G0100_11", "comstock_amy2018_G0100_22"]
+    it = [i for i in items if i["id"].endswith("_22")][0]
+    names = [c[0] for c in it["channels"]]
+    assert names == ["load", "temperature", "humidity", "wind_speed", "ghi"] and it["start"] == FD.seconds(hours[0])
+    np.testing.assert_allclose(it["channels"][0][1], np.arange(48.0) * 2)       # sorted in time
+    np.testing.assert_allclose(it["channels"][4][1], np.arange(48.0) + 3)
+    assert [c[3] for c in it["channels"]] == ["target", "known", "known", "known", "known"]
