@@ -6,7 +6,7 @@ Search the corpus for series of the GIFT-Eval datasets, by value.
 Names cannot catch an anonymized dataset such as M4. A window of 8 consecutive
 growth ratios, rounded, is unchanged by a rescaling, so a shared stretch of
 history gives the same hash whatever the units. Windows with repeated ratios
-are skipped, they match by chance. Reports, per corpus subset and GIFT dataset,
+are skipped, they match by chance; so are windows that lie on a straight line. Reports, per corpus subset and GIFT dataset,
 the corpus series sharing at least `--min-hits` windows.
 """
 
@@ -20,6 +20,7 @@ import datasets
 import numpy as np
 
 K = 8
+RAMP = 0.05      # a window is a straight ramp when no step departs from its neighbour by more than this share of the mean step
 
 
 def hashes(x: np.ndarray, positions: bool = False):
@@ -37,6 +38,17 @@ def hashes(x: np.ndarray, positions: bool = False):
     w, pos = w[keep], pos[keep]
     if len(w):
         keep = np.array([len(set(row)) >= K - 1 for row in w])
+        w, pos = w[keep], pos[keep]
+    if len(w):
+        # A straight ramp (1.0, 1.1, 1.2, ... or 550, 575, 600, ...) has the growth ratios of
+        # every other ramp that starts at the same number of steps from zero: two unrelated
+        # series share it by chance (a thermometer warming by a tenth every ten minutes, a
+        # linearly interpolated stretch of a test series). It says nothing of where a series
+        # comes from, so a window whose K + 1 values lie on one line is not hashed.
+        v = np.lib.stride_tricks.sliding_window_view(x, K + 1)[pos]
+        step = np.diff(v, axis=1)
+        bend = np.abs(np.diff(step, axis=1)).max(1)
+        keep = bend > RAMP * np.abs(step).mean(1)
         w, pos = w[keep], pos[keep]
     if len(w) == 0:
         return (empty, np.empty(0, np.int64)) if positions else empty

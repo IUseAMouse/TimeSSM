@@ -68,3 +68,24 @@ def test_merge_drops_listed_series_and_keeps_the_source(tmp_path):
     np.testing.assert_array_equal(np.load(src / "a.values.npy"), values)
     with pytest.raises(SystemExit):
         merge.main()
+
+
+def test_straight_ramps_are_not_evidence_and_a_real_stretch_inside_one_still_is():
+    """The four coincidences read on the fourth batch (2026-11-29): a temperature warming by a
+    tenth per step against an interpolated stretch of a test series, a setpoint raised by 25,
+    a count falling by one. Each pair shared every window; none shares any now."""
+    pairs = [(1.0 + 0.1 * np.arange(40), 3.89 + 0.389 * np.arange(40)),
+             (550.0 + 25 * np.arange(40), np.round(1.112 + 0.05055 * np.arange(40), 3)),
+             (32.0 - np.arange(30), np.round(-1.611 + 0.05035 * np.arange(30), 3)),
+             (5.0 + np.arange(40), np.round(0.517 + 0.1033 * np.arange(40), 3))]
+    for ours, theirs in pairs:
+        assert len(audit.hashes(ours)) == 0 and len(audit.hashes(theirs)) == 0
+    # A series that is not a line is hashed as before, ramps on both sides or not...
+    x = walk(600, 3)
+    padded = np.concatenate([np.linspace(1, 5, 50), x, np.linspace(7, 9, 50)])
+    h1, p1 = audit.hashes(x, positions=True)
+    h2, p2 = audit.hashes(2.5 * padded, positions=True)
+    shared = np.isin(h1, h2)
+    assert shared.mean() > 0.95
+    # ...and a curve that only looks straight from afar (steps that drift) is kept.
+    assert len(audit.hashes(np.cumsum(1.0 + 0.2 * np.sin(np.arange(200))) + 50)) > 0
