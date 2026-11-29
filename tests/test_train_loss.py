@@ -93,3 +93,25 @@ def test_decay_rule_linear_spares_everything_but_layer_weights():
     assert all(n.endswith(".weight") for n in decayed)
     with pytest.raises(ValueError, match="decay_rule"):
         tp.decay_groups(model, model.parameters(), 0.02, "none")
+
+
+def test_s4d_decay_gives_the_spectral_tensors_a_group_of_their_own():
+    """training.s4d_decay: the [H, N] tensors of the S4D layers leave the two groups for a
+    third with its own weight decay; nothing else moves, and without it the groups are the
+    two of the rule."""
+    from timessm.patched import PatchedSSM
+    torch.manual_seed(0)
+    model = PatchedSSM(input_length=64, patch=16, d_model=16, n_layers=2, d_state=4, n_heads=2,
+                       causal=True)
+    two = tp.decay_groups(model, model.parameters(), 0.02)
+    three = tp.decay_groups(model, model.parameters(), 0.02, s4d=0.2)
+    assert [g["weight_decay"] for g in three] == [0.02, 0.0, 0.2]
+    spectral = {f"ssm.{i}.ssm.{p}" for i in range(2)
+                for p in ("log_a_re", "a_im", "B_re", "B_im", "C_re", "C_im")}
+    decayed, spared, own = _names(model, three)
+    assert set(own) == spectral
+    before, after = _names(model, two)
+    assert decayed == [n for n in before if n not in spectral] and spared == after
+    assert sum(len(g["params"]) for g in three) == len(list(model.parameters()))
+    zero = tp.decay_groups(model, model.parameters(), 0.02, s4d=0.0)
+    assert [g["weight_decay"] for g in zero] == [0.02, 0.0, 0.0]

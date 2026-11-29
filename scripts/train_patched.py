@@ -72,9 +72,13 @@ def schedule(step: int, warmup: int, total: int, kind: str = "cosine", decay: fl
     return 0.5 * (1 + math.cos(math.pi * t)) * (1 - 1e-3) + 1e-3
 
 
-def decay_groups(model, params, weight_decay: float, rule: str = "matrices", **group) -> list:
+def decay_groups(model, params, weight_decay: float, rule: str = "matrices", s4d=None, **group) -> list:
     """The two AdamW groups of `params` (parameters of `model`, their order kept): those under
     weight decay, then the others; `group` is added to both (a learning rate of their own).
+    `s4d` is training.s4d_decay: null leaves the [H, N] tensors of the S4D layers where the
+    rule puts them; a number gives them a third group with that weight decay (0 spares them
+    and nothing else; ten times the run's value makes a 20k control end where the spectrum
+    of a 200k run does).
     `rule` is training.decay_rule:
       "matrices"  every tensor of two dimensions or more: the rule of the published runs, and
                   the default. Besides the Linear weights it takes in what the S4D layers
@@ -93,9 +97,19 @@ def decay_groups(model, params, weight_decay: float, rule: str = "matrices", **g
         decayed = {id(m.weight) for m in model.modules() if isinstance(m, layers)}
     else:
         raise ValueError(f"training.decay_rule is 'matrices' or 'linear', not {rule!r}")
-    return [{"params": [p for p in params if id(p) in decayed], "weight_decay": weight_decay,
-             **group},
-            {"params": [p for p in params if id(p) not in decayed], "weight_decay": 0.0, **group}]
+    spectral = set()
+    if s4d is not None:
+        from timessm.ssm import S4DLayer
+        spectral = {id(p) for m in model.modules() if isinstance(m, S4DLayer)
+                    for p in m.parameters(recurse=False) if p.dim() >= 2}
+    groups = [{"params": [p for p in params if id(p) in decayed - spectral],
+               "weight_decay": weight_decay, **group},
+              {"params": [p for p in params if id(p) not in decayed | spectral],
+               "weight_decay": 0.0, **group}]
+    if s4d is not None:
+        groups.append({"params": [p for p in params if id(p) in spectral],
+                       "weight_decay": float(s4d), **group})
+    return groups
 
 
 def step_loss(model, x, y, w, levels, t, patch: int, passes=None, roles=None,
@@ -184,7 +198,8 @@ def main():
         raise SystemExit("data.p_multi needs a model with variate_layers")
     t = cfg.training
     opt = torch.optim.AdamW(decay_groups(model, model.parameters(), t.weight_decay,
-                                         t.get("decay_rule", "matrices")), lr=t.lr, fused=True)
+                                         t.get("decay_rule", "matrices"), t.get("s4d_decay")),
+                            lr=t.lr, fused=True)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: schedule(s, t.warmup, t.steps, t.get("schedule", "cosine"), t.get("decay", 0.2)))
     start = 0
     if cfg.run.resume:
