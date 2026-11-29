@@ -103,11 +103,13 @@ def saugeen(gauge: str, name: str = "", lat=None, lon=None) -> bool:
 
 
 # ---------------------------------------------------------------- Caravan: daily streamflow
-# Record, file, and the parts kept with the licence their own licence file states. Left out:
-# `lamah` (its licence file keeps CC BY-SA 4.0), the Iceland and Czech extensions (non-commercial).
+# Record, file, and the parts kept with the licence their own licence file states (`lamah`
+# keeps CC BY-SA 4.0: share-alike sources are accepted, the manifest says which they are).
+# Left out: the Iceland and Czech extensions (non-commercial).
 CARAVAN_ARCHIVES = (
     ("15530022", "Caravan-csv.tar.gz", {"camels": "CC-BY-4.0", "camelsaus": "CC-BY-4.0", "camelsbr": "CC-BY-4.0",
-                                        "camelscl": "CC-BY-4.0", "camelsgb": "OGL-UK-3.0", "hysets": "CC-BY-4.0"}),
+                                        "camelscl": "CC-BY-4.0", "camelsgb": "OGL-UK-3.0", "hysets": "CC-BY-4.0",
+                                        "lamah": "CC-BY-SA-4.0"}),
     ("15349031", "GRDC_Caravan_extension_csv.zip", {"grdc": "CC-BY-4.0"}),
     ("14755229", "caravan_de.zip", {"camelsde": "CC-BY-4.0"}),
     ("15200118", "Caravan_extension_DK.zip", {"camelsdk": "CC-BY-4.0"}),
