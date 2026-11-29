@@ -63,7 +63,11 @@ collecteur avec moins de 250 Go libres si un entraînement écrit sur le même d
 
 - Toute série qui partage 5 fenêtres alignées avec un jeu de GIFT-Eval (les 28, y compris ceux rangés par
   fréquence) ou avec une série de fev-bench est retirée. À ce seuil, quelques coïncidences sont retirées aussi
-  (rampes d'interpolation, séries quantifiées) : c'est voulu.
+  (séries quantifiées) : c'est voulu. Une fenêtre dont les valeurs sont sur une droite n'est pas comparée : deux
+  rampes ont toujours les mêmes rapports de croissance (une température qui monte d'un dixième par pas contre un
+  tronçon interpolé d'un jeu de test). Avant cette règle, 46 % des séries d'une archive météo à 10 minutes étaient
+  signalées à tort ; avec elle, les copies connues du lot b sont toutes retrouvées (15 sur 15 pour `walmart`,
+  39 et 54 sur 39 et 54 pour les indicateurs de la Banque mondiale).
 - `weather` est retiré en entier (ses stations sont dans `temperature_rain_with_missing`), `wdi_A` aussi
   (doublon de `worldbank_wdi_a`).
 - Les sous-ensembles du dev (`DEV_SUBSETS`, `DEV_MULTI` dans `src/timessm/corpus.py`) restent dans le corpus et
