@@ -119,21 +119,105 @@ def bucket_list(prefix: str):
         token = more.group(1)
 
 
-def building_items(stock: str, puma: str, load, weather, rng):
-    """One load table of a zone (a timestamp column and one column per building) and the
-    weather table of its county -> items: the load of a building and the weather it was
-    simulated under, hour by hour."""
+# Hours by which the load's departures follow the temperature's once both are on one clock,
+# median over the zones (measured on 2026-11-29: 500 zones of the commercial stock, 59 of the
+# residential one). A stock that leaves this window by more than CLOCK_SLACK is not written.
+RESPONSE_LAG = {"comstock_amy2018": -0.25, "resstock_amy2018": -1.0}
+CLOCK_SLACK = 0.6
+
+
+def county_clock() -> dict:
+    """County (G, state code, 0, county code, 0) -> hours its standard time is behind Eastern
+    standard time: scripts/us_county_clock.csv, written by make_county_clock.py."""
+    import csv
+    with open(Path(__file__).with_name("us_county_clock.csv")) as f:
+        return {r["county"]: int(r["hours_behind_eastern"]) for r in csv.DictReader(f)}
+
+
+def on_one_clock(stock: str, puma: str, load, weather, behind: int):
+    """The load table of a zone (a timestamp column and one column per building) and the
+    weather table of its county -> both on the load's clock, the load sorted in time.
+
+    The holder keeps the loads in Eastern standard time for the whole country, each row
+    stamped with the start of its hour, and the weather in the local standard time of the
+    county, each row stamped with the end of its hour ("Weather timestamps are local standard
+    time. Convert before joining weather to results.", README of the end-use load profiles).
+    `behind` is the hours the county's standard time is behind Eastern: the weather row
+    stamped s is the weather of the load row stamped s + behind - 1 hours. Joined stamp for
+    stamp, a building of the Pacific coast would be given the weather of two hours later."""
     import pandas as pd
     # Both clocks as naive seconds, whatever each file stores (a Parquet timestamp, a CSV
     # string): a join across two resolutions or a stray time zone finds nothing, and the
     # weather would then be dropped as empty channels without a word.
     clock = lambda col: pd.to_datetime(col).dt.tz_localize(None).astype("datetime64[s]")
     load = load.assign(timestamp=clock(load["timestamp"])).sort_values("timestamp").set_index("timestamp")
-    weather = weather.assign(date_time=clock(weather["date_time"])).set_index("date_time")
+    weather = weather.assign(date_time=clock(weather["date_time"]) + pd.Timedelta(hours=behind - 1))
+    weather = weather.set_index("date_time")
     weather = weather[~weather.index.duplicated()].reindex(load.index)
     found = float(weather[WEATHER[0][0]].notna().mean())
     if found < 0.9:
         raise ValueError(f"{stock} {puma}: the weather table covers {found:.0%} of the load's hours")
+    return load, weather
+
+
+def response_lag(load, temperature, reach: int = 8) -> float:
+    """Hours L in [-reach, reach] at which load[t] goes best with temperature[t + L], June to
+    September, both hourly series on one index. Each is first taken against its own mean of
+    the (month, hour, weekend) cell: what a schedule repeats is gone, what the weather did is
+    left. Negative: the load follows the temperature. A parabola through the three
+    correlations around the best one gives the fraction of an hour."""
+    import pandas as pd
+    summer = (load.index.month >= 6) & (load.index.month <= 9)
+    cell = lambda v: v - v.groupby([v.index.month, v.index.hour, v.index.day_of_week >= 5]).transform("mean")
+    y = cell(load[summer].astype(np.float64)).to_numpy()
+    lags = np.arange(-reach, reach + 1)
+    corr = []
+    for lag in lags:
+        x = pd.Series(temperature.reindex(load.index[summer] + pd.Timedelta(hours=int(lag))).to_numpy(np.float64),
+                      index=load.index[summer])
+        x = cell(x).to_numpy()
+        ok = np.isfinite(x) & np.isfinite(y)
+        corr.append(np.corrcoef(x[ok], y[ok])[0, 1] if ok.sum() > 48 else np.nan)
+    corr = np.array(corr)
+    if not np.isfinite(corr).any():
+        return float("nan")
+    i = int(np.nanargmax(corr))
+    peak = float(lags[i])
+    if 0 < i < len(lags) - 1 and np.isfinite(corr[i - 1]) and np.isfinite(corr[i + 1]):
+        a, b, c = corr[i - 1], corr[i], corr[i + 1]
+        if a - 2 * b + c < 0:
+            peak += float(0.5 * (a - c) / (a - 2 * b + c))
+    return peak
+
+
+def clock_verdict(stock: str, lags, behind) -> str:
+    """One line on the clocks of a stock from the response lag of each of its zones, or an
+    error: the median must sit where it was measured, and the zones three hours behind
+    Eastern must not answer their weather at another lag than the Eastern ones (a conversion
+    left out, or made the wrong way, shows there whatever the buildings are)."""
+    lags, behind = np.asarray(lags, dtype=np.float64), np.asarray(behind)
+    ok = np.isfinite(lags)
+    if ok.sum() < 5:
+        return f"{stock}: {int(ok.sum())} zones with a response lag, clocks not checked"
+    median = float(np.median(lags[ok]))
+    if abs(median - RESPONSE_LAG[stock]) > CLOCK_SLACK:
+        raise ValueError(f"{stock}: the load answers the temperature at {median:+.2f} h (median of "
+                         f"{int(ok.sum())} zones), {RESPONSE_LAG[stock]:+.2f} h expected: the load and "
+                         "the weather are not on one clock")
+    east, west = lags[ok & (behind == 0)], lags[ok & (behind >= 2)]
+    said = f"{stock}: the load answers the temperature at {median:+.2f} h (median of {int(ok.sum())} zones)"
+    if len(east) >= 5 and len(west) >= 5:
+        gap = float(np.median(west) - np.median(east))
+        if abs(gap) > CLOCK_SLACK:
+            raise ValueError(f"{stock}: zones two hours or more behind Eastern answer their weather "
+                             f"{gap:+.2f} h away from the Eastern ones: the time zones are not converted")
+        said += f", {gap:+.2f} h apart between the West and the East"
+    return said
+
+
+def building_items(stock: str, puma: str, load, weather, rng):
+    """The tables of a zone on one clock (on_one_clock) -> items: the load of a building and
+    the weather it was simulated under, hour by hour."""
     picks = sorted(rng.choice(len(load.columns), min(BUILDINGS_PER_PUMA, len(load.columns)), replace=False))
     drivers = [(name, weather[col].to_numpy(np.float32), unit, "known") for col, name, unit in WEATHER]
     for j in picks:
@@ -150,6 +234,7 @@ def buildings_weather(raw: Path, out: Path) -> None:
     import pandas as pd
     lookup = pd.read_csv(io.BytesIO(get(OEDI + BUILDINGS + "metadata/puma_county_lookup_weather_only.csv")))
     county = dict(zip(lookup.iloc[:, 0], lookup.iloc[:, 1]))
+    behind = county_clock()
     for stock in ("comstock_amy2018", "resstock_amy2018"):
         subset = f"buildings_weather_{stock.split('_')[0]}_H"
         if done(out, subset):
@@ -163,6 +248,7 @@ def buildings_weather(raw: Path, out: Path) -> None:
         chosen = [zones[i] for i in sorted(rng.choice(len(zones), min(PUMAS_PER_STOCK, len(zones)), replace=False))]
 
         def items():
+            lags, hours = [], []
             for zone in chosen:
                 puma = zone.rstrip("/").rsplit("=", 1)[1]
                 if puma not in county:
@@ -176,7 +262,17 @@ def buildings_weather(raw: Path, out: Path) -> None:
                     fetch(OEDI + files[0], lpath)
                 if not wpath.exists():
                     fetch(f"{OEDI}{base}weather/{county[puma]}.csv", wpath)
-                yield from building_items(stock, puma, pd.read_parquet(lpath), pd.read_csv(wpath), rng)
+                load, weather = on_one_clock(stock, puma, pd.read_parquet(lpath), pd.read_csv(wpath),
+                                             behind[county[puma]])
+                lags.append(response_lag(load.mean(axis=1), weather[WEATHER[0][0]]))
+                hours.append(behind[county[puma]])
+                yield from building_items(stock, puma, load, weather, rng)
+            # Said and checked before the subset is written: an error here leaves nothing behind.
+            print(f"{subset}: {len(lags)} zones of {len(chosen)} drawn", flush=True)
+            if len(lags) < 0.8 * len(chosen):
+                raise RuntimeError(f"{subset}: {len(chosen) - len(lags)} zones of {len(chosen)} have no "
+                                   "county in the lookup or no load table")
+            print(clock_verdict(stock, lags, hours), flush=True)
 
         emit_items(out, subset, items(), "H", "buildings", "CC-BY-4.0", "https://data.openei.org/submissions/5859")
 

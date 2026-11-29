@@ -91,26 +91,83 @@ def test_long_rows_become_items_on_a_regular_grid():
 
 def test_a_building_comes_with_the_weather_of_its_county():
     import pandas as pd
-    hours = pd.date_range("2018-01-01 01:00", periods=48, freq="h")
+    import pytest
+    # The load in Eastern time, stamped with the start of its hour; the weather in the local
+    # standard time of a county `behind` hours behind, stamped with the end of its hour.
+    first = pd.Timestamp("2018-01-01 00:00")
+    hours = pd.date_range(first, periods=48, freq="h")                       # Eastern, start of the hour
     load = pd.DataFrame({"timestamp": hours[::-1], "11": np.arange(48.0)[::-1], "22": np.arange(48.0)[::-1] * 2})
-    weather = pd.DataFrame({"date_time": hours.astype(str), **{col: np.arange(48.0) + k for k, (col, _, _) in enumerate(FD.WEATHER)}})
-    items = list(FD.building_items("comstock_amy2018", "G0100", load, weather, np.random.default_rng(0)))
-    assert sorted(it["id"] for it in items) == ["comstock_amy2018_G0100_11", "comstock_amy2018_G0100_22"]
-    it = [i for i in items if i["id"].endswith("_22")][0]
-    names = [c[0] for c in it["channels"]]
-    assert names == ["load", "temperature", "humidity", "wind_speed", "ghi"] and it["start"] == CC.seconds(hours[0])
-    np.testing.assert_allclose(it["channels"][0][1], np.arange(48.0) * 2)       # sorted in time
-    np.testing.assert_allclose(it["channels"][4][1], np.arange(48.0) + 3)
-    assert [c[3] for c in it["channels"]] == ["target", "known", "known", "known", "known"]
+
+    def weather_of(behind):                                                  # weather hour i = load hour i
+        local_end = hours + pd.Timedelta(hours=1) - pd.Timedelta(hours=behind)
+        return pd.DataFrame({"date_time": local_end.astype(str),
+                             **{col: np.arange(48.0) + k for k, (col, _, _) in enumerate(FD.WEATHER)}})
+
+    for behind in (0, 1, 3, 5):
+        on_load, on_weather = FD.on_one_clock("comstock_amy2018", "G0100", load, weather_of(behind), behind)
+        items = list(FD.building_items("comstock_amy2018", "G0100", on_load, on_weather, np.random.default_rng(0)))
+        assert sorted(it["id"] for it in items) == ["comstock_amy2018_G0100_11", "comstock_amy2018_G0100_22"]
+        it = [i for i in items if i["id"].endswith("_22")][0]
+        names = [c[0] for c in it["channels"]]
+        assert names == ["load", "temperature", "humidity", "wind_speed", "ghi"] and it["start"] == CC.seconds(first)
+        np.testing.assert_allclose(it["channels"][0][1], np.arange(48.0) * 2)       # sorted in time
+        np.testing.assert_allclose(it["channels"][4][1], np.arange(48.0) + 3)       # each hour with its own weather
+        assert [c[3] for c in it["channels"]] == ["target", "known", "known", "known", "known"]
+    # Joined stamp for stamp, a county three hours behind is given the weather of two hours later.
+    _, wrong = FD.on_one_clock("comstock_amy2018", "G0100", load, weather_of(3), 1)
+    np.testing.assert_allclose(wrong[FD.WEATHER[0][0]].to_numpy()[:40], np.arange(40.0) + 2)
     # Two clocks stored differently still meet (microseconds with a zone against strings)...
     zoned = load.assign(timestamp=load["timestamp"].astype("datetime64[us]").dt.tz_localize("UTC"))
-    again = list(FD.building_items("comstock_amy2018", "G0100", zoned, weather, np.random.default_rng(0)))
-    np.testing.assert_allclose([i for i in again if i["id"].endswith("_22")][0]["channels"][4][1], np.arange(48.0) + 3)
+    _, again = FD.on_one_clock("comstock_amy2018", "G0100", zoned, weather_of(0), 0)
+    np.testing.assert_allclose(again[FD.WEATHER[3][0]].to_numpy(), np.arange(48.0) + 3)
     # ...and a weather table of another year is an error, not a building without weather.
-    import pytest
-    late = weather.assign(date_time=(hours + pd.Timedelta(days=400)).astype(str))
+    late = weather_of(0).assign(date_time=(hours + pd.Timedelta(days=400)).astype(str))
     with pytest.raises(ValueError, match="covers 0%"):
-        list(FD.building_items("comstock_amy2018", "G0100", load, late, np.random.default_rng(0)))
+        FD.on_one_clock("comstock_amy2018", "G0100", load, late, 0)
+
+
+def test_every_county_of_the_weather_has_a_clock_and_known_ones_are_right():
+    clock = FD.county_clock()
+    assert len(clock) > 3100 and set(clock.values()) == {0, 1, 2, 3, 4, 5}
+    known = {"G3600610": 0,      # New York County
+             "G1700310": 1,      # Cook County, Illinois
+             "G1200330": 1,      # Escambia County: the Florida panhandle is on Central time
+             "G4701570": 1, "G4700930": 0,     # Tennessee: Memphis on Central time, Knoxville on Eastern
+             "G4801410": 2,      # El Paso County: the western tip of Texas is on Mountain time
+             "G0400130": 2,      # Maricopa County, Arizona
+             "G4100450": 2,      # Malheur County: Oregon's county on Mountain time
+             "G0600370": 3,      # Los Angeles County
+             "G1600550": 3, "G1600010": 2,     # Idaho: the north on Pacific time, Boise on Mountain
+             "G0200200": 4,      # Anchorage
+             "G1500030": 5}      # Honolulu
+    assert {c: clock[c] for c in known} == known
+
+
+def test_the_response_lag_finds_the_clock_and_a_stock_off_its_clock_is_refused():
+    import pandas as pd
+    import pytest
+    rng = np.random.default_rng(0)
+    index = pd.date_range("2018-01-01", periods=8759, freq="h")
+    weather_noise = np.convolve(rng.normal(size=8759 + 24), np.ones(24) / 24, mode="valid")[:8759]
+    temperature = pd.Series(15 + 10 * np.sin(2 * np.pi * (index.hour - 9) / 24) + 8 * weather_noise * 5, index=index)
+    schedule = np.where((index.hour >= 8) & (index.hour < 18) & (index.day_of_week < 5), 30.0, 5.0)
+
+    def load_after(hours):                       # a building that answers the temperature `hours` later
+        return pd.Series(schedule + 2.0 * np.roll(temperature.to_numpy(), hours) + rng.normal(0, 0.5, 8759), index=index)
+
+    assert abs(FD.response_lag(load_after(0), temperature)) < 0.3
+    assert abs(FD.response_lag(load_after(1), temperature) + 1) < 0.3
+    assert abs(FD.response_lag(load_after(3), temperature) + 3) < 0.3
+    # A stock whose zones sit where they were measured passes and says so...
+    behind = np.array([0] * 6 + [3] * 6)
+    said = FD.clock_verdict("comstock_amy2018", [-0.3, -0.2, -0.25, -0.2, -0.3, -0.25] * 2, behind)
+    assert "-0.25 h" in said and "apart between the West and the East" in said
+    # ...one whose western zones answer three hours away from the eastern ones does not...
+    with pytest.raises(ValueError, match="not converted|not on one clock"):
+        FD.clock_verdict("comstock_amy2018", [-0.25] * 6 + [-3.25] * 6, behind)
+    # ...nor one that is an hour off everywhere.
+    with pytest.raises(ValueError, match="not on one clock"):
+        FD.clock_verdict("comstock_amy2018", [0.8] * 12, behind)
 
 
 def test_the_runner_finds_every_collector_and_plain_series_get_an_identity_too(tmp_path):
