@@ -9,7 +9,9 @@ et l'empreinte du dernier corpus construit, dans `docs/corpus/`.
     DATA=/workspace/data bash scripts/build_corpus.sh
 
 Le script enchaîne neuf étapes. Chacune laisse un marqueur dans `$DATA/build_logs/` : relancer la commande
-reprend là où elle s'était arrêtée.
+reprend là où elle s'était arrêtée. Avant la première, il vérifie ce dont les étapes ont besoin sur la machine et
+s'arrête en le nommant s'il manque quelque chose : les modules Python `numpy`, `pandas`, `pyarrow`, `scipy`,
+`h5py`, `datasets`, `huggingface_hub`, `torch`, et les outils `git`, `tar`, `unrar`.
 
 | Étape | Ce qu'elle fait | Sortie |
 |---|---|---|
@@ -71,6 +73,19 @@ Le passage de 196 à 243 sous-ensembles entre v6 et v7 n'est documenté que par 
 donne la recette de v8. Aucune empreinte de v6 à v10 n'a été conservée : une reconstruction ne peut pas être
 comparée à l'original, seulement à ces totaux. Les règles d'exclusion d'aujourd'hui sont plus larges que celles
 de l'époque (14 jeux de GIFT-Eval n'étaient pas audités par valeur, fev-bench ne l'était pas du tout).
+
+## Ce que la première exécution réelle a appris (29 novembre 2026)
+
+- `noaa_water` : une année sans données revient en une ligne de texte ; sous pandas 3 elle changeait les dates de
+  la station en chaînes et arrêtait le collecteur à la septième station. Corrigé.
+- `epa` : une archive coupée par le serveur prenait son nom définitif et bloquait les trois sous-ensembles. Un
+  téléchargement est maintenant entier ou absent (taille annoncée vérifiée, nouvel essai), et une archive tronquée
+  par une exécution antérieure est mise de côté (`.bad`) puis redemandée.
+- `usgs_streamflow` : une station par minute, 300 stations ; le service peut se taire une demi-heure. Chaque
+  requête est abandonnée après trois minutes et tentée deux fois ; au-delà d'un cinquième de stations manquées le
+  sous-ensemble n'est pas écrit, et une relance ne redemande que ce qui manque.
+- `bosch` demande `h5py`, absent de la machine : d'où la vérification préalable ci-dessus.
+- Durée : le lot a prend environ sept heures, presque toutes dans `usgs_streamflow`.
 
 ## Ce qui manque encore
 
