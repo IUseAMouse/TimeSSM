@@ -8,7 +8,7 @@ et l'empreinte du dernier corpus construit, dans `docs/corpus/`.
 
     DATA=/workspace/data bash scripts/build_corpus.sh
 
-Le script enchaîne neuf étapes. Chacune laisse un marqueur dans `$DATA/build_logs/` : relancer la commande
+Le script enchaîne dix étapes. Chacune laisse un marqueur dans `$DATA/build_logs/` : relancer la commande
 reprend là où elle s'était arrêtée. Avant la première, il vérifie ce dont les étapes ont besoin sur la machine et
 s'arrête en le nommant s'il manque quelque chose : les modules Python `numpy`, `pandas`, `pyarrow`, `scipy`,
 `h5py`, `datasets`, `huggingface_hub`, `torch`, et les outils `git`, `tar`, `unrar`.
@@ -19,6 +19,7 @@ s'arrête en le nommant s'il manque quelque chose : les modules Python `numpy`, 
 | `ext_a` | sources collectées, premier lot (`fetch_sources.py`, [DATA.md](DATA.md)) | `$DATA/ext_a` |
 | `ext_b` | deuxième lot (`fetch_sources_b.py`, [DATA_b.md](DATA_b.md)) | `$DATA/ext_b` |
 | `ext_c` | troisième lot (`fetch_sources_c.py`, [DATA_c.md](DATA_c.md)) | `$DATA/ext_c` |
+| `ext_d` | quatrième lot, gardé en items avec noms, unités et rôles (`fetch_sources_d.py`, [DATA_d.md](DATA_d.md)) : les collecteurs de `scripts/collect_validated.txt` | `$DATA/ext_d` |
 | `synthetic` | les trois familles synthétiques, à graine fixe | `$DATA/syn_v4`, `syn_template`, `syn_v8` |
 | `references` | GIFT-Eval et les séries de fev-bench, sur lesquelles rien ne doit être entraîné | `$DATA/gift_eval`, `$DATA/fev_series` |
 | `audit` | chaque racine réelle contre chaque référence, par valeur, à 5 fenêtres alignées | `$DATA/audit/*_verified_5.json` |
@@ -30,6 +31,19 @@ nomme les sources en échec et ne pose pas de marqueur : on relance (les téléc
 accepte un corpus sans elles avec `ALLOW_FAILED=1`. Variables utiles : `STEPS` (un sous-ensemble des étapes),
 `BASE` (une conversion de GiftEvalPretrain déjà faite), `JEPA` (le dépôt d'évaluation, pour l'export de fev-bench),
 `PY`, `WORKERS`.
+
+## Le quatrième lot
+
+Le quatrième lot compte plus de cent collecteurs en dix familles. L'étape `ext_d` n'exécute que ceux de
+`scripts/collect_validated.txt` : un collecteur y entre après une exécution complète lue et auditée, selon la
+procédure de [DATA_d.md](DATA_d.md). Une reconstruction ne dépend donc jamais d'un collecteur que personne n'a vu
+finir. Pour collecter aussi les autres : `python scripts/fetch_sources_d.py --all --raw $DATA/raw_d2 --out
+$DATA/ext_d_stage`, dans un dossier d'attente.
+
+À prévoir pour le lot entier : plusieurs centaines de Go de téléchargements en cache sous `$DATA/raw_d2` (147 Go
+après une heure et demie, les plus grosses archives encore en cours), et une vingtaine d'heures pour les sources
+les plus lentes (hydrologie, API à débit limité). Les familles se lancent en parallèle ; ne pas démarrer un
+collecteur avec moins de 250 Go libres si un entraînement écrit sur le même disque.
 
 ## Ce qu'une reconstruction garantit
 
@@ -89,6 +103,9 @@ de l'époque (14 jeux de GIFT-Eval n'étaient pas audités par valeur, fev-bench
 
 ## Ce qui manque encore
 
-Les collecteurs n'écrivent pas de fichier d'identité : les séries des lots a, b et c n'ont ni date de début, ni
-nom de station, ni unité, et leurs items multivariés (stations météo, bouées, turbines) ne sont pas décrits.
-La base, elle, les a.
+- Les collecteurs des lots a, b et c n'écrivent pas de fichier d'identité : leurs séries n'ont ni date de début,
+  ni nom de station, ni unité, et leurs items multivariés (stations météo, bouées, turbines) ne sont pas décrits.
+  La base et le quatrième lot, eux, les ont.
+- `eia930_H` (lot b) contenait la demande horaire des zones du réseau du Texas, la grandeur que notent quatre
+  tâches de fev-bench ; le collecteur l'écarte depuis le 29 novembre 2026. Les corpus v8 à v11 la contenaient.
+- La plupart des collecteurs du quatrième lot ne sont pas encore dans la liste validée (état dans DATA_d.md).
