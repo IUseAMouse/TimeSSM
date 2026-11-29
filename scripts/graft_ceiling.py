@@ -15,6 +15,9 @@ the target in its own frame:
     alone     the trunk alone on y                       (the reference of the gain)
     graft     the conditioned model reading the item
     oracle    the trunk alone on y - known effects, plus the known effects of the horizon
+    regress   with --regress: the trunk alone plus the regression, inside the item, of its
+              context errors on the covariates given in advance (timessm.regress: nothing
+              trained, the covariates known up to the origin only are not used)
 
 `reached` = (alone - graft) / (alone - oracle): the share of the ceiling the graft takes.
 The oracle knows the coefficients exactly, a reader has to estimate them from the context:
@@ -34,6 +37,7 @@ import torch
 from omegaconf import OmegaConf
 
 import train_graft as TG
+from timessm import regress as RG
 from timessm.conditioned import KNOWN, build_from_config, trunk_weights
 from timessm.patched import PatchedSSM
 from train_patched import pinball
@@ -66,7 +70,30 @@ def per_item(q, target, mask, levels):
 
 
 @torch.no_grad()
-def losses(model, batch, records, levels, device, grafted: bool) -> dict:
+def regressed(model, x, y, w, roles):
+    """The trunk's forecast of row 0 of each item plus the in-context regression on its rows
+    given in advance: raw quantiles [B, H, Q] (the plain forecast where nothing is fitted)
+    and the number of items corrected."""
+    B, V, L = x.shape
+    H = y.shape[2]
+    rows = RG.backtest(model, x.reshape(B * V, L), w.repeat_interleave(V), n=H, flip=False)
+    fit, pad, fan = (rows[k].reshape(B, V, *rows[k].shape[1:]) for k in ("fit", "x", "quantiles"))
+    mid = fan.shape[-1] // 2
+    known = (roles == KNOWN).cpu().numpy()
+    ahead = y.double().cpu().numpy()
+    out, used = fan[:, 0].copy(), 0
+    for b in range(B):
+        covs = [(np.concatenate([pad[b, v], ahead[b, v]]), np.concatenate([fit[b, v], fan[b, v, :, mid]]))
+                for v in range(1, V) if known[b, v]]
+        shift, _ = RG.correction({"x": pad[b, 0], "fit": fit[b, 0]}, covs, pad.shape[-1], H)
+        if shift is not None:
+            out[b] += shift[:, None]
+            used += 1
+    return out, used
+
+
+@torch.no_grad()
+def losses(model, batch, records, levels, device, grafted: bool, regress: bool = False) -> dict:
     """Per item of a batch, {name: (pinball summed over the horizon, steps)}: alone, with
     the graft, of the oracle."""
     x, y, w, roles, valid = (v.to(device) for v in batch)
@@ -97,6 +124,11 @@ def losses(model, batch, records, levels, device, grafted: bool) -> dict:
             q = model.read(item, H)
         q = q.float().reshape(B, V, H, -1)[:, 0]          # row 0 of a synthetic item: its target
         out["graft"] = per_item(q, target, ymask, levels)
+    if regress:
+        raw, _ = regressed(model, x, y, w, roles)
+        raw = torch.tensor(raw, device=device)
+        q = torch.asinh((raw - alone.mean[:, None]) / alone.std[:, None]).float()
+        out["regress"] = per_item(q, target, ymask, levels)
     return out
 
 
@@ -109,7 +141,8 @@ def describe(record: dict, roles: np.ndarray, x: np.ndarray, steps: int) -> dict
             "share": [float(np.abs(p).mean()) for p in record["parts"]]}
 
 
-def ceilings(cfg, n: int = 16, weights: str = "cond", items: list = None) -> dict:
+def ceilings(cfg, n: int = 16, weights: str = "cond", items: list = None,
+             regress: bool = False) -> dict:
     device = torch.device(cfg.run.get("device", "cuda" if torch.cuda.is_available() else "cpu"))
     run = Path(cfg.run.out) / cfg.run.name
     model = build_from_config(cfg)
@@ -134,7 +167,7 @@ def ceilings(cfg, n: int = 16, weights: str = "cond", items: list = None) -> dic
         total, count = {}, 0
         for batch in stream:
             records, stream.record = stream.record, []
-            got = losses(model, batch, records, levels, device, grafted)
+            got = losses(model, batch, records, levels, device, grafted, regress)
             for k, (loss, steps) in got.items():       # the mean of a batch, as pinball() takes it
                 total[k] = total.get(k, 0.0) + loss.sum() / max(steps.sum(), 1)
             if items is not None:
@@ -151,6 +184,9 @@ def ceilings(cfg, n: int = 16, weights: str = "cond", items: list = None) -> dic
         if grafted:
             row["gain"] = 1.0 - row["graft"] / row["alone"]
             row["reached"] = (row["alone"] - row["graft"]) / max(row["alone"] - row["oracle"], 1e-12)
+        if regress:
+            row["gain_regress"] = 1.0 - row["regress"] / row["alone"]
+            row["reached_regress"] = (row["alone"] - row["regress"]) / max(row["alone"] - row["oracle"], 1e-12)
         out[kind] = row
     return out
 
@@ -160,18 +196,23 @@ def main():
     ap.add_argument("--run", type=Path, required=True, help="run directory of train_graft.py")
     ap.add_argument("--batches", type=int, default=16)
     ap.add_argument("--items", type=Path, default=None, help="write one row per item (JSON lines)")
+    ap.add_argument("--regress", action="store_true",
+                    help="also score the trunk plus the in-context regression (timessm.regress)")
+    ap.add_argument("--out", type=Path, default=None, help="summary JSON (default: <run>/ceiling.json)")
     ap.add_argument("overrides", nargs="*")
     a = ap.parse_args()
     cfg = OmegaConf.merge(OmegaConf.load(a.run / "config.yaml"), OmegaConf.from_dotlist(a.overrides))
     items = [] if a.items else None
-    out = ceilings(cfg, a.batches, items=items)
+    out = ceilings(cfg, a.batches, items=items, regress=a.regress)
     if a.items:
         a.items.write_text("".join(json.dumps(row) + "\n" for row in items))
     for kind, r in out.items():
         print(f"{kind:18s} alone {r['alone']:.4f}   oracle {r['oracle']:.4f}   ceiling {100 * r['ceiling']:6.2f} %"
               + (f"   graft {r['graft']:.4f}   gain {100 * r['gain']:6.2f} %   reached {100 * r['reached']:5.1f} %"
-                 if "graft" in r else ""))
-    (a.run / "ceiling.json").write_text(json.dumps(out, indent=1))
+                 if "graft" in r else "")
+              + (f"   regression {r['regress']:.4f}   gain {100 * r['gain_regress']:6.2f} %   reached "
+                 f"{100 * r['reached_regress']:5.1f} %" if "regress" in r else ""))
+    (a.out or a.run / "ceiling.json").write_text(json.dumps(out, indent=1))
 
 
 if __name__ == "__main__":

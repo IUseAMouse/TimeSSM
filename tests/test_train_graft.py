@@ -229,6 +229,11 @@ def test_the_ceiling_takes_out_exactly_the_known_additive_effects(tmp_path, monk
     for kind in GC.KINDS:
         assert abs(out[kind]["alone"] - ref[kind]["alone"]) < 1e-5
         assert abs(out[kind]["graft"] - ref[kind]["with_item"]) < 1e-5
+    # With the in-context regression: a fourth loss, never above the trunk alone by much
+    # (it corrects only where the left-out blocks of the context say it helps).
+    reg = GC.ceilings(OmegaConf.load(run / "config.yaml"), n=2, regress=True)
+    for kind in GC.KINDS:
+        assert np.isfinite(reg[kind]["regress"]) and abs(reg[kind]["alone"] - out[kind]["alone"]) < 1e-6
     monkeypatch.setattr(GC, "ADDITIVE", ())
     blank = GC.ceilings(OmegaConf.load(run / "config.yaml"), n=2)
     assert all(abs(blank[kind]["ceiling"]) < 1e-5 for kind in GC.KINDS)
