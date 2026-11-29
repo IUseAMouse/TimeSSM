@@ -14,6 +14,7 @@ import gzip
 import json
 import re
 import subprocess
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -347,12 +348,19 @@ def usgs_streamflow(raw: Path, out: Path) -> None:
             url = (f"{base}/iv/?format=rdb&parameterCd=00060&sites={site}"
                    "&startDT=2023-01-01&endDT=2024-12-31")
             asked += 1
+            path = raw / "usgs" / f"{site}.rdb"
+            mark = path.with_suffix(".missed")
+            if not path.exists() and mark.exists() and time.time() - mark.stat().st_mtime < 86400:
+                missed.append(site)             # did not answer within the day: not asked again
+                continue
             try:
-                # The service sometimes stops answering for minutes: a request is given up
-                # after 3 minutes, tried twice, and the station is counted as missed.
-                lines = get(url, raw / "usgs" / f"{site}.rdb", timeout=180,
-                            tries=2).read_text().splitlines()
+                # The service sometimes stops answering for minutes, and some stations never
+                # answer in time: a request is given up after 3 minutes, tried twice, and the
+                # station is counted as missed (a rerun within a day does not wait for it again).
+                lines = get(url, path, timeout=180, tries=2).read_text().splitlines()
             except Exception:
+                mark.parent.mkdir(parents=True, exist_ok=True)
+                mark.touch()
                 missed.append(site)
                 continue
             rows = [ln.split("\t") for ln in lines if ln.startswith("USGS\t")]
