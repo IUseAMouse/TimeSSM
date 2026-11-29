@@ -31,6 +31,7 @@ model:
     v: 176
     heads: 4
     code: 64
+    recall: false          # true: each site also looks back on the reader's own row (conditioned.py)
 
 run:
   name: null
@@ -40,6 +41,7 @@ run:
   log_every: 200
   eval_every: 2500
   dev_batches: 16
+  dev_batch: 256           # rows per held-out batch, whatever the training batch: same items for every run
   check_at: 5000           # stop there if the held-out gain is under min_gain
   min_gain: 0.01
 

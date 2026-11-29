@@ -28,6 +28,20 @@ Read rights (reader: a target; source: another row of the item; j a token index)
     reader's token j forecasts, so the next-patch loss trains the read on every context
     token), token j on the horizon (the known values of the patch being forecast).
 
+With `recall`, a site also looks back in time, on the reader's own row. The read above gives
+token j what its covariates say about the patch it forecasts; using it takes knowing what
+this target did the other times its covariates said something alike, and the trunk, frozen,
+never learnt to look for that. Each context token p is a memory: under the key of what was
+read there (and of the reader's state), what the reader had become one token later,
+
+    q_j = A_q m_j + B_q LN(h_j)        k_p = A_k m_p + B_k LN(h_p)        u_p = C LN(h_{p+1})
+    recall_j = softmax over p and a null key of <q_j, k_p>, applied to u_p    (null: 0)
+    h_j += W_r recall_j                                                  (W_r: no bias)
+
+m the message of the read at that token, p + 1 <= j on the context (what token j has seen
+of its own row), every context token for a token of the horizon. A regression in context,
+by resemblance: nothing is assumed linear. Only rows that read at least one row recall.
+
 Rows that are not targets are normalised for reading, not for forecasting. They keep the
 causal frame of the trunk (each token in the mean and spread of what precedes it, the
 horizon in the frame of the last context token), with two exceptions: a row whose context
@@ -53,11 +67,53 @@ N_ROLES = 4
 N_KIND = 4                          # two-valued, integer-valued, non-negative, constant
 
 
+class Recall(nn.Module):
+    """What a reader had become, one token later, the other times its read (and its own
+    state) looked like now: an attention over its own context tokens."""
+
+    def __init__(self, d_model: int, d_msg: int, d_qk: int = 64, d_v: int = 176,
+                 n_heads: int = 4):
+        super().__init__()
+        self.n_heads = n_heads
+        self.qm = nn.Linear(d_msg, d_qk, bias=False)
+        self.qx = nn.Linear(d_model, d_qk)
+        self.km = nn.Linear(d_msg, d_qk, bias=False)
+        self.kx = nn.Linear(d_model, d_qk)
+        self.v = nn.Linear(d_model, d_v)
+        self.null = nn.Parameter(torch.zeros(n_heads, d_qk // n_heads))
+        self.out = nn.Linear(d_v, d_model, bias=False)
+        nn.init.zeros_(self.out.weight)        # the graft starts as the published model
+
+    def forward(self, x: torch.Tensor, msg: torch.Tensor, seen: torch.Tensor,
+                n_past: int) -> torch.Tensor:
+        """x [R, N, D] the readers' normed states, msg [R, N, M] what they read, seen
+        [R, n_past] their observed context tokens -> what to add to their states [R, N, D]."""
+        R, N, _ = x.shape
+        P = n_past - 1                                         # memories: tokens 0 .. n_past - 2
+        if P < 1:
+            return x.new_zeros(R, N, self.out.out_features)
+        H = self.n_heads
+        heads = lambda t: t.reshape(R, t.shape[1], H, -1).transpose(1, 2)      # [R, H, T, .]
+        q = heads(self.qm(msg) + self.qx(x))
+        k = heads(self.km(msg[:, :P]) + self.kx(x[:, :P]))
+        u = heads(self.v(x[:, 1:n_past]))                      # the state one token later
+        scale = 1.0 / math.sqrt(q.shape[-1])
+        scores = torch.matmul(q, k.transpose(-1, -2)) * scale  # [R, H, N, P]
+        pos = torch.arange(N, device=x.device)[:, None]
+        mem = torch.arange(P, device=x.device)[None]
+        visible = mem + 1 <= pos                               # token j has seen its token p + 1
+        mask = visible[None, None] & (seen[:, :-1] & seen[:, 1:])[:, None, None]
+        scores = scores.masked_fill(~mask, float("-inf"))
+        null = (q * self.null[None, :, None]).sum(-1, keepdim=True) * scale
+        attn = torch.softmax(torch.cat([scores, null], dim=-1), dim=-1)[..., :P]
+        return self.out(torch.matmul(attn, u).transpose(1, 2).reshape(R, N, -1))
+
+
 class ReadSite(nn.Module):
     """One read of the other rows of an item, at one depth of the trunk."""
 
     def __init__(self, d_model: int, d_qk: int = 64, d_v: int = 176, n_heads: int = 4,
-                 d_code: int = 64):
+                 d_code: int = 64, recall: bool = False):
         super().__init__()
         if d_qk % n_heads or d_v % n_heads:
             raise ValueError(f"d_qk {d_qk} and d_v {d_v} must divide by {n_heads} heads")
@@ -72,6 +128,7 @@ class ReadSite(nn.Module):
         self.null = nn.Parameter(torch.zeros(n_heads, d_qk // n_heads))
         self.out = nn.Linear(d_v, d_model, bias=False)
         nn.init.zeros_(self.out.weight)        # the graft starts as the published model
+        self.recall = Recall(d_model, d_v, d_qk, d_v, n_heads) if recall else None
 
     def forward(self, h: torch.Tensor, code: torch.Tensor, allowed: torch.Tensor,
                 lead: torch.Tensor, token_ok: torch.Tensor, n_past: int) -> torch.Tensor:
@@ -101,7 +158,15 @@ class ReadSite(nn.Module):
         attn = torch.softmax(torch.cat([scores, null], dim=-1), dim=-1)[..., :V]
         msg = torch.einsum("bnhrs,bnhsd->bnhrd", attn, v)
         msg = msg.permute(0, 3, 1, 2, 4).reshape(B, V, N, -1)
-        return h + self.out(msg)
+        out = h + self.out(msg)
+        readers = allowed.any(-1).reshape(-1)                  # rows that read at least one row
+        if self.recall is not None and bool(readers.any()):
+            rows = readers.nonzero().squeeze(1)
+            flat = lambda t: t.reshape(B * V, *t.shape[2:])[rows]
+            back = self.recall(flat(x), flat(msg), flat(token_ok[:, :, :n_past]), n_past)
+            out = out.reshape(B * V, N, -1).index_add(0, rows, back.to(out.dtype))
+            out = out.reshape(B, V, N, -1)
+        return out
 
 
 @dataclass
@@ -124,7 +189,8 @@ class Item:
 
 class ConditionedSSM(PatchedSSM):
     def __init__(self, *args, sites: Sequence[int] = (0, 1, 2, 3), read_qk: int = 64,
-                 read_v: int = 176, read_heads: int = 4, d_code: int = 64, **kw):
+                 read_v: int = 176, read_heads: int = 4, d_code: int = 64,
+                 recall: bool = False, **kw):
         super().__init__(*args, **kw)
         if not self.causal:
             raise ValueError("the graft reads a causal trunk")
@@ -137,8 +203,8 @@ class ConditionedSSM(PatchedSSM):
         d = self.final_norm.normalized_shape[0]
         self.sites = tuple(sorted({int(i) for i in sites}))
         self.cond = nn.ModuleDict({
-            "read": nn.ModuleDict({str(i): ReadSite(d, read_qk, read_v, read_heads, d_code)
-                                   for i in self.sites}),
+            "read": nn.ModuleDict({str(i): ReadSite(d, read_qk, read_v, read_heads, d_code,
+                                                    recall) for i in self.sites}),
             "role": nn.Embedding(N_ROLES, d_code),
             "kind": nn.Linear(N_KIND, d_code, bias=False),
         })
@@ -315,4 +381,5 @@ def build_from_config(cfg) -> ConditionedSSM:
         head_levels=QUANTILES_21 if m.get("head_quantiles", 9) == 21 else None,
         causal_horizon=m.get("causal_horizon", False), name=m.name,
         sites=tuple(c.get("sites", (0, 1, 2, 3))), read_qk=c.get("qk", 64),
-        read_v=c.get("v", 176), read_heads=c.get("heads", 4), d_code=c.get("code", 64))
+        read_v=c.get("v", 176), read_heads=c.get("heads", 4), d_code=c.get("code", 64),
+        recall=bool(c.get("recall", False)))

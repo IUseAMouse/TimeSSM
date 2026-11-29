@@ -92,8 +92,15 @@ def batches(cfg, model, names, seed: int, **kw) -> WindowBatches:
                 p_null=d.get("p_null", 0.0), p_smooth=d.get("p_smooth", 0.0),
                 flip_targets_only=True)
     args.update(kw)
-    return WindowBatches(d.root, t.batch, model.input_length, max_horizon=t.max_horizon,
+    rows = args.pop("batch", t.batch)
+    return WindowBatches(d.root, rows, model.input_length, max_horizon=t.max_horizon,
                          patch=model.patch, **args)
+
+
+def dev_rows(cfg) -> int:
+    """Rows per held-out batch: `run.dev_batch`, the training batch by default. The items
+    drawn depend on it: runs to be compared on the same held-out items share it."""
+    return int(cfg.run.get("dev_batch", None) or cfg.training.batch)
 
 
 def dev_batches(cfg, model, n: int):
@@ -103,7 +110,7 @@ def dev_batches(cfg, model, n: int):
     if not names:
         return []
     out = []
-    for batch in batches(cfg, model, names, seed=10_007, p_flip=0.0):
+    for batch in batches(cfg, model, names, seed=10_007, p_flip=0.0, batch=dev_rows(cfg)):
         out.append(batch)
         if len(out) >= n:
             break
@@ -285,10 +292,13 @@ def main():
             with torch.no_grad():
                 here = item_losses(model, x, y, w, roles, valid, levels, 0.0)[1].item()
                 solo = item_losses(model, x, y, w, roles, valid, levels, 0.0, alone=True)[1].item()
-            out = [s.out.weight.detach().norm() for s in model.cond["read"].values()]
+            sites = list(model.cond["read"].values())
+            out = [s.out.weight.detach().norm() for s in sites]
+            back = [s.recall.out.weight.detach().norm() for s in sites if s.recall is not None]
             record({"step": step + 1, "loss": running / seen, "grad": float(grad),
                     "batch_gain": 1.0 - here / max(solo, 1e-12),
                     "out_norm": [round(float(v), 4) for v in out],
+                    **({"recall_norm": [round(float(v), 4) for v in back]} if back else {}),
                     "s_per_step": (time.time() - t0) / seen, "lr": sched.get_last_lr()[0]})
             t0, running, seen = time.time(), 0.0, 0
         if (step + 1) % cfg.run.eval_every == 0 or step + 1 == t.steps:

@@ -129,7 +129,7 @@ def ceilings(cfg, n: int = 16, weights: str = "cond", items: list = None) -> dic
     out = {}
     for kind, data in KINDS.items():
         stream = TG.batches(OmegaConf.merge(cfg, {"data": data}), model, names, seed=10_007,
-                            p_flip=0.0)                       # the batches of dev_batches
+                            p_flip=0.0, batch=TG.dev_rows(cfg))   # the batches of dev_batches
         stream.record = []
         total, count = {}, 0
         for batch in stream:

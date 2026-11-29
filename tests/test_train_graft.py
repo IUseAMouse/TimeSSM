@@ -232,3 +232,21 @@ def test_the_ceiling_takes_out_exactly_the_known_additive_effects(tmp_path, monk
     monkeypatch.setattr(GC, "ADDITIVE", ())
     blank = GC.ceilings(OmegaConf.load(run / "config.yaml"), n=2)
     assert all(abs(blank[kind]["ceiling"]) < 1e-5 for kind in GC.KINDS)
+
+
+def test_the_recall_trains_and_held_out_items_do_not_follow_the_training_batch(tmp_path, monkeypatch):
+    root = _corpus(tmp_path)
+    cfg, _ = _config(tmp_path, root, steps=6)
+    cfg.model.cond.recall = True
+    state, rows = _run(cfg, tmp_path, monkeypatch)
+    moved = [k for k, v in state["cond_live"].items() if ".recall.out.weight" in k and v.abs().sum() > 0]
+    assert moved, "the recall did not train"
+    assert all(len(r["recall_norm"]) == 2 for r in rows if "loss" in r)
+    # Same held-out items for two training batches once run.dev_batch is set.
+    model = TG.build_from_config(cfg)
+    a = TG.dev_batches(OmegaConf.merge(cfg, {"run": {"dev_batch": 12}, "training": {"batch": 12}}), model, 2)
+    b = TG.dev_batches(OmegaConf.merge(cfg, {"run": {"dev_batch": 12}, "training": {"batch": 6}}), model, 2)
+    c = TG.dev_batches(OmegaConf.merge(cfg, {"training": {"batch": 6}}), model, 2)
+    assert all(torch.equal(u[0], v[0], ) or (torch.isnan(u[0]) == torch.isnan(v[0])).all() for u, v in zip(a, b))
+    assert all(torch.allclose(u[0].nan_to_num(), v[0].nan_to_num()) for u, v in zip(a, b))
+    assert a[0][0].shape != c[0][0].shape or not torch.allclose(a[0][0].nan_to_num(), c[0][0].nan_to_num())
