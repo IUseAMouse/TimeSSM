@@ -33,3 +33,63 @@ def test_score_losses_are_scale_invariant():
 def test_schedule_is_continuous_and_ends_low():
     assert tp.schedule(0, 10, 100) == pytest.approx(0.1)
     assert tp.schedule(99, 10, 100) < 0.01
+
+
+def _names(model, groups):
+    name = {id(p): n for n, p in model.named_parameters()}
+    return [[name[id(p)] for p in g["params"]] for g in groups]
+
+
+def test_decay_rule_matrices_is_the_rule_of_the_published_runs():
+    """The default: every tensor of two dimensions or more, in the order of the model, the
+    spectral parameters of the S4D layers, the embeddings and the null keys among them."""
+    from timessm.conditioned import ConditionedSSM
+    torch.manual_seed(0)
+    model = ConditionedSSM(input_length=64, patch=16, d_model=16, n_layers=1, d_state=4,
+                           n_heads=2, causal=True, sites=(0,), read_qk=8, read_v=8, d_code=4)
+    params = list(model.parameters())
+    groups = tp.decay_groups(model, model.parameters(), 0.02)
+    assert [g["weight_decay"] for g in groups] == [0.02, 0.0]
+    for group, then in zip(groups, ([p for p in params if p.dim() >= 2],
+                                    [p for p in params if p.dim() < 2])):
+        assert len(group["params"]) == len(then)
+        assert all(a is b for a, b in zip(group["params"], then))
+    decayed, spared = _names(model, groups)
+    assert {"ssm.0.ssm.log_a_re", "ssm.0.ssm.a_im", "ssm.0.ssm.B_re", "ssm.0.ssm.B_im",
+            "ssm.0.ssm.C_re", "ssm.0.ssm.C_im", "cond.role.weight", "cond.read.0.null",
+            "embed.weight", "cond.read.0.out.weight"} <= set(decayed)
+    assert {"ssm.0.ssm.log_dt", "ssm.0.ssm.D", "future_token", "final_norm.weight",
+            "embed.bias"} <= set(spared)
+    # A part of the model with a rate of its own, as train_graft groups it.
+    graft = tp.decay_groups(model, model.graft_parameters(), 0.02, lr=1e-3)
+    assert all(g["lr"] == 1e-3 for g in graft)
+    assert all(n.startswith("cond.") for names in _names(model, graft) for n in names)
+    assert sum(len(g["params"]) for g in graft) == len(model.graft_parameters())
+
+
+def test_decay_rule_linear_spares_everything_but_layer_weights():
+    from timessm.conditioned import ConditionedSSM
+    from timessm.patched import PatchedSSM
+    model = ConditionedSSM(input_length=64, patch=16, d_model=16, n_layers=1, d_state=4,
+                           n_heads=2, causal=True, sites=(0,), read_qk=8, read_v=8, d_code=4)
+    decayed, spared = _names(model, tp.decay_groups(model, model.parameters(), 0.02, "linear"))
+    assert decayed == [
+        "embed.weight", "embed_mix.1.weight", "ssm.0.in_proj.weight", "ssm.0.out_proj.weight",
+        "att.0.qkv.weight", "att.0.out.weight", "att.0.ff.0.weight", "att.0.ff.2.weight",
+        "head.0.weight", "head.2.weight", "cond.read.0.q.weight", "cond.read.0.k.weight",
+        "cond.read.0.v.weight", "cond.read.0.cq.weight", "cond.read.0.ck.weight",
+        "cond.read.0.cv.weight", "cond.read.0.out.weight", "cond.kind.weight"]
+    assert sorted(decayed + spared) == sorted(n for n, _ in model.named_parameters())
+    assert {"ssm.0.ssm.log_a_re", "ssm.0.ssm.a_im", "ssm.0.ssm.B_re", "ssm.0.ssm.B_im",
+            "ssm.0.ssm.C_re", "ssm.0.ssm.C_im", "ssm.0.ssm.log_dt", "ssm.0.ssm.D",
+            "future_token", "cond.role.weight", "cond.read.0.null", "ssm.0.norm.weight",
+            "final_norm.bias", "head.2.bias"} <= set(spared)
+    # The other mixers and the multivariate model: role vectors spared, convolutions decayed.
+    other = PatchedSSM(input_length=64, patch=16, d_model=32, n_layers=2, d_state=4, n_heads=2,
+                       causal=True, mixers=("delta", "selective"), variate_layers=(0,))
+    decayed, spared = _names(other, tp.decay_groups(other, other.parameters(), 0.02, "linear"))
+    assert "ssm.0.conv.weight" in decayed and "var_att.0.q.weight" in decayed
+    assert {"role_embed.weight", "ssm.1.a_log", "ssm.1.dt_bias"} <= set(spared)
+    assert all(n.endswith(".weight") for n in decayed)
+    with pytest.raises(ValueError, match="decay_rule"):
+        tp.decay_groups(model, model.parameters(), 0.02, "none")

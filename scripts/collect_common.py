@@ -38,6 +38,11 @@ def emit_items(out: Path, subset: str, items: Iterable[dict], freq: str, domain:
     observed point (holes stay NaN); a constant channel or one with fewer than 16
     observations is dropped; the identity file says where each stored series sits in its
     item. Roles are those of timessm.sidecar.ROLES."""
+    try:                                       # a frequency the corpus cannot read stops here, not
+        from timessm.corpus import subset_scale    # days later when a training run loads the subset
+        subset_scale(subset, freq)
+    except ImportError:
+        pass
     values, lengths, dropped = [], [], {}
     side = {k: [] for k in ("items", "start", "freq", "width", "item", "channel", "shift",
                             "name", "unit", "role")}

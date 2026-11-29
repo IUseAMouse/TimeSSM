@@ -120,3 +120,11 @@ def test_the_runner_finds_every_collector_and_plain_series_get_an_identity_too(t
                            "H", "test", "CC0-1.0", "https://example.org", names=["a", "flat", "c"])
     assert entry["n_series"] == 2 and entry["n_items"] == 2
     assert sidecar.load(tmp_path, "plain_H")["items"].tolist() == ["a", "c"]
+
+
+def test_a_frequency_the_corpus_cannot_read_is_refused_when_the_subset_is_written(tmp_path):
+    import pytest
+    item = [{"id": "a", "start": None, "channels": [("x", np.arange(40.0), "", "")]}]
+    with pytest.raises(ValueError, match="not recognised"):
+        CC.emit_items(tmp_path, "odd", item, "fortnight", "test", "CC0-1.0", "https://example.org")
+    assert CC.emit_items(tmp_path, "fine_10T", item, "10T", "test", "CC0-1.0", "https://example.org")["n_series"] == 1

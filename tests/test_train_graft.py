@@ -111,6 +111,44 @@ def test_a_few_steps_train_the_graft_only_and_resume(tmp_path, monkeypatch):
     assert state["step"] == 8 and [r["step"] for r in rows if "loss" in r][-1] == 8
 
 
+def test_the_decay_rule_of_the_config_groups_the_optimizer(tmp_path, monkeypatch):
+    """Per site 7 Linear weights and the null keys, plus the role vectors and the kind map:
+    all 18 tensors of two dimensions under decay by default (the rule of the first grafts),
+    the 15 Linear weights alone under training.decay_rule=linear."""
+    root = _corpus(tmp_path)
+    cfg, _ = _config(tmp_path, root, steps=1)
+    cfg.training.weight_decay = 0.02
+    state, _ = _run(cfg, tmp_path, monkeypatch)
+    sizes = lambda st: [(g["weight_decay"], len(g["params"])) for g in st["opt"]["param_groups"]]
+    assert sizes(state) == [(0.02, 18), (0.0, 10)]
+    cfg.run.name = "g_linear"
+    cfg.training.decay_rule = "linear"
+    path = tmp_path / "cfg.yaml"
+    OmegaConf.save(cfg, path)
+    monkeypatch.setattr(sys, "argv", ["train_graft.py", "--config", str(path)])
+    TG.main()
+    linear = torch.load(Path(cfg.run.out) / "g_linear" / "g_linear.ckpt", weights_only=False)
+    assert sizes(linear) == [(0.02, 15), (0.0, 13)]
+
+
+def test_a_causal_kind_trains_and_comes_back_with_its_checkpoint(tmp_path, monkeypatch):
+    """model.cond.kind=causal: the same weights, a code per token; the checkpoint carries the
+    setting, and a checkpoint without the key is read with the indicators of the whole context."""
+    from timessm.conditioned import load_grafted
+    root = _corpus(tmp_path)
+    cfg, _ = _config(tmp_path, root, steps=4)
+    cfg.model.cond.kind = "causal"
+    state, rows = _run(cfg, tmp_path, monkeypatch)
+    assert state["config"]["model"]["cond"]["kind"] == "causal"
+    assert all(np.isfinite(r["loss"]) for r in rows if "loss" in r)
+    assert any(v.abs().sum() > 0 for k, v in state["cond_live"].items() if k.endswith("out.weight"))
+    run = Path(cfg.run.out) / cfg.run.name
+    assert load_grafted(cfg.run.trunk, run / "g.ckpt").kind == "causal"
+    del state["config"]["model"]["cond"]["kind"]                  # a checkpoint of before
+    torch.save(state, run / "g.ckpt")
+    assert load_grafted(cfg.run.trunk, run / "g.ckpt").kind == "context"
+
+
 def test_wandb_is_optional_and_rows_flatten(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location("train_graft_wb", ROOT / "scripts" / "train_graft.py")
     tg = importlib.util.module_from_spec(spec)

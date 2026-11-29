@@ -72,6 +72,32 @@ def schedule(step: int, warmup: int, total: int, kind: str = "cosine", decay: fl
     return 0.5 * (1 + math.cos(math.pi * t)) * (1 - 1e-3) + 1e-3
 
 
+def decay_groups(model, params, weight_decay: float, rule: str = "matrices", **group) -> list:
+    """The two AdamW groups of `params` (parameters of `model`, their order kept): those under
+    weight decay, then the others; `group` is added to both (a learning rate of their own).
+    `rule` is training.decay_rule:
+      "matrices"  every tensor of two dimensions or more: the rule of the published runs, and
+                  the default. Besides the Linear weights it takes in what the S4D layers
+                  hold as [H, N] (log_a_re, a_im, B_re, B_im, C_re, C_im), the embeddings and
+                  the null keys of the read sites. The eigen-frequencies then follow the
+                  length of the run, not the data: a_im of the published 10M sits at 0.167
+                  of its initial value (median), where the decay alone over its schedule
+                  gives 0.166;
+      "linear"    the weights of the Linear and convolution layers, nothing else: no decay on
+                  the S4D parameters, embeddings, norms, biases, learned tokens and keys."""
+    params = list(params)
+    if rule == "matrices":
+        decayed = {id(p) for p in params if p.dim() >= 2}
+    elif rule == "linear":
+        layers = (torch.nn.Linear, torch.nn.modules.conv._ConvNd)
+        decayed = {id(m.weight) for m in model.modules() if isinstance(m, layers)}
+    else:
+        raise ValueError(f"training.decay_rule is 'matrices' or 'linear', not {rule!r}")
+    return [{"params": [p for p in params if id(p) in decayed], "weight_decay": weight_decay,
+             **group},
+            {"params": [p for p in params if id(p) not in decayed], "weight_decay": 0.0, **group}]
+
+
 def step_loss(model, x, y, w, levels, t, patch: int, passes=None, roles=None,
               valid=None) -> torch.Tensor:
     """One training loss: x [B, L] context, y [B, H] target, raw units, w [B] Delta scales.
@@ -156,11 +182,9 @@ def main():
     p_multi = cfg.data.get("p_multi", 0.0)
     if p_multi > 0 and not model.variate_layers:
         raise SystemExit("data.p_multi needs a model with variate_layers")
-    decay = [p for p in model.parameters() if p.dim() >= 2]
-    other = [p for p in model.parameters() if p.dim() < 2]
     t = cfg.training
-    opt = torch.optim.AdamW([{"params": decay, "weight_decay": t.weight_decay},
-                             {"params": other, "weight_decay": 0.0}], lr=t.lr, fused=True)
+    opt = torch.optim.AdamW(decay_groups(model, model.parameters(), t.weight_decay,
+                                         t.get("decay_rule", "matrices")), lr=t.lr, fused=True)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: schedule(s, t.warmup, t.steps, t.get("schedule", "cosine"), t.get("decay", 0.2)))
     start = 0
     if cfg.run.resume:

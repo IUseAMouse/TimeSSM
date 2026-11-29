@@ -46,7 +46,7 @@ from timessm.conditioned import (TARGET, ConditionedSSM, build_from_config,
 from timessm.corpus import DEV_MULTI, WindowBatches, train_subsets
 from timessm.patched import PatchedSSM, next_patch_targets
 
-from train_patched import pinball, schedule
+from train_patched import decay_groups, pinball, schedule
 
 # Held-out subsets the graft is watched on: those of the corpus' dev sets whose dataset is
 # not a task of fev-bench (favorita, fred_md, the GEFCom loads, kdd2022 and m5 are), so that
@@ -216,8 +216,7 @@ def main():
           + (f", trunk trained at {trunk_lr:g}" if trunk else ""), flush=True)
 
     def groups(ps, lr):
-        return [{"params": [p for p in ps if p.dim() >= 2], "weight_decay": t.weight_decay, "lr": lr},
-                {"params": [p for p in ps if p.dim() < 2], "weight_decay": 0.0, "lr": lr}]
+        return decay_groups(model, ps, t.weight_decay, t.get("decay_rule", "matrices"), lr=lr)
     opt = torch.optim.AdamW(groups(params, t.lr) + (groups(trunk, trunk_lr) if trunk else []), lr=t.lr)
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda s: schedule(s, t.warmup, t.steps, t.get("schedule", "wsd"), t.get("decay", 0.2)))

@@ -45,10 +45,34 @@ by resemblance: nothing is assumed linear. Only rows that read at least one row 
 Rows that are not targets are normalised for reading, not for forecasting. They keep the
 causal frame of the trunk (each token in the mean and spread of what precedes it, the
 horizon in the frame of the last context token), with two exceptions: a row whose context
-holds only 0 and 1 (a flag) enters as it is, and a row constant so far is read against a
-tenth of its level instead of against no spread at all (asinh of a first pulse over an
-all-zero past would otherwise enter at 12). No frame depends on the values given for the
-horizon: the encoding of a context does not move with the plan it is asked about.
+holds only 0 and 1 (a flag) is read in the frame of a flag, and a row constant so far is
+read against a tenth of its level instead of against no spread at all (asinh of a first
+pulse over an all-zero past would otherwise enter at 12).
+
+In the frame of a flag a value enters as it is while it stays within [-1, 1] (0 and 1, the
+fraction a block mean leaves of them, a three-way switch), and as 1 + asinh(|v| - 1) with
+its sign beyond: the same slope at the joint, a logarithm after. A context cannot tell a
+flag that never fired from a quantity that stayed at 0 (rain, irradiance at night), and the
+plan is not asked: the first still fires as 1, the second enters bounded like every other
+value given to the trunk (800 as 8.4, not as 800). The rule is applied value by value: no
+value of a plan changes how another one is read.
+
+With its role, a row carries four indicators of what it has shown: two-valued (only 0 and
+1), integer-valued, non-negative, constant. A row at 0 so far is two-valued and constant:
+one value of {0, 1} and nothing else yet, flag or not. `kind` says over what they are taken:
+  * "context" (the default, as the first grafts were trained): the whole context, the same
+    indicators on every token, and the frame of a flag for the whole row or not at all. A
+    context token then knows something of the rest of its context (that no negative value
+    comes, that a row stays a flag): the next-patch loss of the context tokens is trained
+    with that knowledge; a token of the horizon knows nothing it should not;
+  * "causal": token by token, what has been observed up to the end of that token, the
+    indicators and the frame of a flag alike (a row leaves the frame of a flag at the token
+    that brings its first other value); the horizon keeps those of the last context token,
+    which are those of "context". The outputs of a context token then ignore everything
+    after the patch it forecasts.
+
+No frame and no indicator depends on the values given for the horizon: the encoding of a
+context does not move with the plan it is asked about.
 """
 
 import math
@@ -65,6 +89,12 @@ KNOWN = FUTURE_COVARIATE            # known over the horizon as well
 ACTION = 3                          # decided: read like a known row, trained on independent plans
 N_ROLES = 4
 N_KIND = 4                          # two-valued, integer-valued, non-negative, constant
+
+
+def flag_frame(v: torch.Tensor) -> torch.Tensor:
+    """The frame of a flag: v as it is on [-1, 1], 1 + asinh(|v| - 1) with its sign beyond."""
+    a = v.abs()
+    return torch.where(a > 1, torch.sign(v) * (1 + torch.asinh(a - 1)), v)
 
 
 class Recall(nn.Module):
@@ -132,15 +162,17 @@ class ReadSite(nn.Module):
 
     def forward(self, h: torch.Tensor, code: torch.Tensor, allowed: torch.Tensor,
                 lead: torch.Tensor, token_ok: torch.Tensor, n_past: int) -> torch.Tensor:
-        """h [B, V, N, D]; code [B, V, C]; allowed [B, V, V] (reader, source); lead [B, V]:
-        sources read one token ahead on the context; token_ok [B, V, N]: tokens a source
-        may be read at. Returns h with the messages added to the readers."""
+        """h [B, V, N, D]; code [B, V, C], or [B, V, N, C] when each token has its own;
+        allowed [B, V, V] (reader, source); lead [B, V]: sources read one token ahead on the
+        context (their code with them); token_ok [B, V, N]: tokens a source may be read at.
+        Returns h with the messages added to the readers."""
         B, V, N, _ = h.shape
         H = self.n_heads
         x = self.norm(h)
-        q = self.q(x) + self.cq(code)[:, :, None]
-        k = self.k(x) + self.ck(code)[:, :, None]
-        v = self.v(x) + self.cv(code)[:, :, None]
+        tokens = (lambda c: c) if code.dim() == 4 else (lambda c: c[:, :, None])
+        q = self.q(x) + tokens(self.cq(code))
+        k = self.k(x) + tokens(self.ck(code))
+        v = self.v(x) + tokens(self.cv(code))
         pos = torch.arange(N, device=h.device)
         ahead = torch.where(pos < n_past, pos + 1, pos).clamp(max=N - 1)
         led = lead[:, :, None, None]
@@ -183,17 +215,22 @@ class Item:
     w: Scale
     roles: torch.Tensor                 # [B, V]
     valid: torch.Tensor                 # [B, V]
-    kind: torch.Tensor                  # [B, V, N_KIND]
+    kind: torch.Tensor                  # [B, V, N_KIND]; [B, V, n_tokens, N_KIND] token by token
     future: Optional[tuple]             # (values, mask) [R, n] in the frame of each row
 
 
 class ConditionedSSM(PatchedSSM):
     def __init__(self, *args, sites: Sequence[int] = (0, 1, 2, 3), read_qk: int = 64,
                  read_v: int = 176, read_heads: int = 4, d_code: int = 64,
-                 recall: bool = False, **kw):
+                 recall: bool = False, kind: str = "context", **kw):
         super().__init__(*args, **kw)
         if not self.causal:
             raise ValueError("the graft reads a causal trunk")
+        if kind not in ("context", "causal"):
+            raise ValueError(f"kind is 'context' or 'causal', not {kind!r}")
+        # Over what a row is said to be a flag, integer-valued...: its whole context, or for
+        # each token what has been observed up to it (see the module docstring).
+        self.kind = kind
         if self.variate_layers or self.halt or len(self.patches) > 1:
             raise ValueError("the graft does not combine with variate_layers, halting or "
                              "several patch sizes")
@@ -257,26 +294,35 @@ class ConditionedSSM(PatchedSSM):
         else:
             fm = torch.zeros(B * V, 0, dtype=torch.bool, device=dev)
             f0 = torch.zeros(B * V, 0, dtype=torch.double, device=dev)
-        # What kind of quantity a row is, from its context.
-        two = ((x0 == 0) | (x0 == 1) | ~mask).all(1)
-        lo = torch.where(mask, x.double(), torch.full_like(x0, float("inf"))).min(1).values
-        hi = torch.where(mask, x.double(), torch.full_like(x0, float("-inf"))).max(1).values
-        kind = torch.stack([two, (x0 == x0.round()).all(1), lo >= 0, hi <= lo], dim=1)
-        kind = kind.float().reshape(B, V, N_KIND)
-        # Frames for reading (targets keep the trunk's, untouched).
+        # What kind of quantity a row is, from what has been observed up to the end of each
+        # token [R, n_tokens]: at the last token, from its whole context.
+        p = self.patch
+        tokens = lambda t: t.reshape(B * V, -1, p)
+        so_far = lambda ok: (~tokens(ok).all(-1)).cumsum(1) == 0
+        inf = torch.full_like(x0, float("inf"))
+        lo = tokens(torch.where(mask, x.double(), inf)).amin(-1).cummin(1).values
+        hi = tokens(torch.where(mask, x.double(), -inf)).amax(-1).cummax(1).values
+        two = so_far((x0 == 0) | (x0 == 1) | ~mask)
+        kind = torch.stack([two, so_far(x0 == x0.round()), lo >= 0, hi <= lo], dim=-1).float()
         cov = role != TARGET
-        flag = cov & two
+        flag = cov & two[:, -1]                                  # a flag over its whole context
+        if self.kind == "causal":
+            kind = kind.reshape(B, V, -1, N_KIND)
+            on = (cov[:, None] & two).repeat_interleave(p, dim=1)    # steps still in its frame
+        else:
+            kind = kind[:, -1].reshape(B, V, N_KIND)
+            on = flag[:, None]
+        # Frames for reading (targets keep the trunk's, untouched).
         flat = scale < 1e-3 * center.abs() + 1e-9                # no spread so far
         floor = torch.where(center.abs() > 0, 0.1 * center.abs(), torch.ones_like(center))
         scale_r = torch.where(flat, floor, scale)
-        p = self.patch
-        zr = torch.asinh((x0.reshape(B * V, -1, p) - center[..., None]) / scale_r[..., None])
+        zr = torch.asinh((tokens(x0) - center[..., None]) / scale_r[..., None])
         zr = (zr.reshape(B * V, -1) * mask).float()
-        z = torch.where((cov & ~flag)[:, None], zr, z)
-        z = torch.where(flag[:, None], x0.float(), z)
+        z = torch.where(cov[:, None] & ~on, zr, z)
+        z = torch.where(on, x0.float(), z)                       # only 0 and 1 there: as they are
         if future is not None:
             fz = torch.asinh((f0 - center[:, -1:]) / scale_r[:, -1:])
-            fz = torch.where(flag[:, None], f0, fz)
+            fz = torch.where(flag[:, None], flag_frame(f0), fz)  # never raw beyond [-1, 1]
             fut = (fz.float() * fm, fm)
         w = 1.0 if w is None else w
         if isinstance(w, torch.Tensor) and w.dim() > 0:
@@ -298,7 +344,11 @@ class ConditionedSSM(PatchedSSM):
         allowed = ((roles == TARGET) & valid)[:, :, None] & valid[:, None, :] & ~eye[None]
         hook = None
         if bool(allowed.any()) and self.sites:
-            code = self.cond["role"](roles) + self.cond["kind"](item.kind)
+            code, kind = self.cond["role"](roles), item.kind
+            if kind.dim() == 4:            # a code per token: the horizon keeps the last one
+                last = kind[:, :, -1:].expand(-1, -1, n_future, -1)
+                code, kind = code[:, :, None], torch.cat([kind, last], dim=2)
+            code = code + self.cond["kind"](kind)
             lead = (roles == KNOWN) | (roles == ACTION)
             seen = item.mask.reshape(B, V, n_past, p).any(-1)
             if item.future is not None:
@@ -369,7 +419,8 @@ def load_grafted(trunk, graft, live: bool = False) -> "ConditionedSSM":
 
 
 def build_from_config(cfg) -> ConditionedSSM:
-    """Config -> model: the keys of timessm.patched.build_from_config plus model.cond."""
+    """Config -> model: the keys of timessm.patched.build_from_config plus model.cond
+    (sites, qk, v, heads, code, recall, kind: "context" by default, or "causal")."""
     m = cfg.model
     c = m.get("cond", None) or {}
     return ConditionedSSM(
@@ -382,4 +433,4 @@ def build_from_config(cfg) -> ConditionedSSM:
         causal_horizon=m.get("causal_horizon", False), name=m.name,
         sites=tuple(c.get("sites", (0, 1, 2, 3))), read_qk=c.get("qk", 64),
         read_v=c.get("v", 176), read_heads=c.get("heads", 4), d_code=c.get("code", 64),
-        recall=bool(c.get("recall", False)))
+        recall=bool(c.get("recall", False)), kind=c.get("kind", "context"))

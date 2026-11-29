@@ -32,6 +32,7 @@ model:
     heads: 4
     code: 64
     recall: false          # true: each site also looks back on the reader's own row (conditioned.py)
+    kind: "context"        # "causal": what a row is (two-valued, whole, non-negative, constant) is told token by token
 
 run:
   name: null
@@ -50,6 +51,7 @@ training:
   batch: 256               # rows per batch: an item of V rows counts V
   lr: 5.0e-4
   weight_decay: 0.02
+  decay_rule: "matrices"   # which tensors decay (train_patched.decay_groups); "linear" spares the S4D parameters
   warmup: 500
   max_horizon: 720
   ema: 0.999

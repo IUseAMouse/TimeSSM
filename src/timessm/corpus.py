@@ -69,17 +69,31 @@ def item_family(members) -> str:
     return os.path.commonprefix(names).rstrip("_") or family(names[0])
 
 
+def _parsed(freq, name: str = ""):
+    """(unit, n) of a declared frequency. One that is missing or not recognised is an error
+    that names the subset: there is no default rate."""
+    parsed = parse_frequency(freq) if freq else None
+    if parsed is None or parsed[1] < 1:
+        raise ValueError((f"subset {name}: " if name else "") + f"frequency {freq!r} is not "
+                         "recognised (S, T or min, H, D or B, W, M, Q, A or Y, after a whole "
+                         "number of them): declare it in the manifest of the corpus")
+    return parsed
+
+
 def rate_class(freq) -> str:
-    unit, n = parse_frequency(freq)
+    unit, n = _parsed(freq)
     if unit == "T":
         return "5T" if n <= 5 else "15T"
     return unit
 
 
 def subset_scale(name: str, freq) -> float:
-    """w = 24 / season; 0.0 when the subset has no declared frequency."""
-    season = season_length(freq, weekly=any(name.startswith(p) for p in WEEKLY))
-    return BASE_SEASON / season if season else 0.0
+    """w = 24 / season, always > 0. A subset without a recognised frequency is refused when
+    the corpus is loaded: at w = 0 it would train with Delta = 0 (the S4D state frozen, every
+    token at position 0) and nothing in the loss would say so; at a default rate it would
+    teach the rate knob a cadence nobody declared."""
+    _parsed(freq, name)
+    return BASE_SEASON / season_length(freq, weekly=any(name.startswith(p) for p in WEEKLY))
 
 
 class Subset:
@@ -217,6 +231,12 @@ class WindowBatches(IterableDataset):
         self.record = None
         self.names = (list(names) if names is not None
                       else train_subsets(root, multivariate=p_multi > 0))
+        # Checked here, before any worker starts: a subset whose frequency is not recognised
+        # stops the run at once, by name, instead of in the first batch of a worker.
+        manifest = json.loads((Path(root) / "manifest.json").read_text())
+        for n in self.names:
+            if n in manifest and manifest[n]["n_obs"]:
+                subset_scale(n, manifest[n]["freq"])
 
     def _setup(self):
         self.subsets = load_subsets(self.root, self.names)
