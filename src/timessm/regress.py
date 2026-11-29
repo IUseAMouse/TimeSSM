@@ -22,8 +22,10 @@ out, Robinson 1988). Features of one covariate:
 
 On the horizon d is the given value minus the trunk's plain forecast of the covariate, the
 filters run on from the context. Coefficients: ridge, the penalty chosen by leaving blocks
-of the context out, "no correction" among the candidates (a covariate that explains none of
-the past errors is not used). Nothing is extrapolated: features are read inside the range
+of the context out, "no correction" among the candidates: a correction is kept only when it
+cuts the left-out error by 2 % overall and in at least four of the five blocks (a fit that
+helps in one stretch of the context and not in the others is chance; one item in twelve
+with idle covariates passed the first condition alone). Nothing is extrapolated: features are read inside the range
 they had on the context, a correction never exceeds the largest innovation seen there. The
 correction is a shift of every quantile, in the units of the series.
 
@@ -42,6 +44,7 @@ TAUS = (2.0, 8.0, 32.0)
 PENALTIES = (1e-3, 1e-2, 1e-1, 1.0, 10.0)
 BLOCKS = 5
 MARGIN = 0.02                   # the left-out error must drop by this share
+MIN_BLOCKS = 4                  # and drop in at least this many of the left-out blocks
 MIN_POINTS = 48                 # scored context steps under which nothing is fitted
 SKIP = 2                        # first context tokens whose forecasts are not trusted
 
@@ -131,12 +134,14 @@ def fit(feats: np.ndarray, error: np.ndarray) -> Optional[dict]:
     base = np.abs(r).mean()
     best, best_err = None, base * (1.0 - MARGIN)
     for penalty in PENALTIES:
-        err = 0.0
+        err, better = 0.0, 0
         for (zb, rb), g, c in zip(parts, gram, cross):
             beta = np.linalg.solve(gram_all - g + penalty * (len(r) - len(rb)) * eye, cross_all - c)
-            err += np.abs(rb - zb @ beta).sum()
+            left_out = np.abs(rb - zb @ beta).sum()
+            err += left_out
+            better += left_out < np.abs(rb).sum()
         err /= len(r)
-        if err < best_err:
+        if err < best_err and better >= MIN_BLOCKS:
             best, best_err = penalty, err
     if best is None:
         return None

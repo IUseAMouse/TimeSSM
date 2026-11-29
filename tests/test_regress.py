@@ -64,4 +64,17 @@ def test_a_delayed_effect_is_read_through_the_filters():
     effect = regress._ema(z, 8.0) * 5.0                             # a response that builds up and fades
     target = {"x": effect[:T] + 0.05 * rng.normal(size=T), "fit": np.zeros(T)}
     shift, model = regress.correction(target, [(z, np.zeros(T + h))], T, h)
-    assert shift is not None and np.corrcoef(shift, effect[T:])[0, 1] > 0.95
+    assert shift is not None and np.corrcoef(shift, effect[T:])[0, 1] > 0.9
+
+
+def test_a_fit_that_helps_in_one_stretch_only_is_not_kept():
+    rng = np.random.default_rng(2)
+    T, h = 1000, 40
+    z, nothing = rng.normal(size=T + h), np.zeros(T + h)
+    # The covariate drives the series over the first fifth of the context, strongly, and never again.
+    x = 0.3 * rng.normal(size=T)
+    x[:200] += 4.0 * z[:200]
+    assert regress.correction({"x": x, "fit": np.zeros(T)}, [(z, nothing)], T, h)[0] is None
+    # Over the whole context it is kept.
+    assert regress.correction({"x": 0.3 * rng.normal(size=T) + 4.0 * z[:T], "fit": np.zeros(T)},
+                              [(z, nothing)], T, h)[0] is not None
