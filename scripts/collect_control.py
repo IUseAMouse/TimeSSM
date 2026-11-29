@@ -301,7 +301,11 @@ def esa_anomaly(raw: Path, out: Path) -> None:
                 raise IOError(f"ESA-Mission{mission}.zip: {len(wanted) - len(present)} channels missing")
             groups = {step: {} for step in ESA_STEPS}
             for name in present:
-                seconds, values = series(name)
+                try:
+                    seconds, values = series(name)
+                except ValueError as e:        # a channel whose frame holds no numeric column
+                    print(f"esa_ad mission {mission}: {name} left out: {e}", flush=True)
+                    continue
                 step = rate_step(seconds)
                 if step is None:
                     print(f"esa_ad mission {mission}: {name} is sampled too slowly, left out", flush=True)

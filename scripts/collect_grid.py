@@ -28,7 +28,11 @@ def utc_seconds(col) -> np.ndarray:
     """A column of stamps (strings, naive or zoned datetimes; naive ones are UTC) -> int64
     seconds since 1970, whatever unit the frame stores; NO_STAMP where there is none."""
     import pandas as pd
-    stamps = pd.to_datetime(pd.Series(col).reset_index(drop=True), utc=True)
+    said = pd.Series(col).reset_index(drop=True)
+    try:
+        stamps = pd.to_datetime(said, utc=True)
+    except ValueError:      # one column written several ways ("2019-12-2" among full ISO stamps): each on its own
+        stamps = pd.to_datetime(said, utc=True, format="mixed", yearfirst=True)
     return stamps.dt.tz_localize(None).astype("datetime64[s]").astype("int64").to_numpy()
 
 
