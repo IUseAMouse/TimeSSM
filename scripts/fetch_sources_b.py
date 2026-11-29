@@ -18,6 +18,7 @@ import json
 import re
 import tarfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
@@ -46,25 +47,35 @@ def download(url: str, path: Path, headers: dict = UA, tries: int = 3, wait: flo
              timeout: float = 600.0) -> Path:
     """url -> path, whole or not at all. A server that closes the connection early leaves
     fewer bytes than the Content-Length it announced: that response is tried again and never
-    takes the final name (a truncated archive would be read as the source from then on)."""
+    takes the final name (a truncated archive would be read as the source from then on). A
+    connection refused, reset or silent past `timeout` is tried again as well; the last
+    failure is the one raised."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".part")
+    failure = None
     for attempt in range(tries):
-        with urllib.request.urlopen(urllib.request.Request(url, headers=headers),
-                                    timeout=timeout) as r, tmp.open("wb") as f:
-            announced, written = r.headers.get("Content-Length"), 0
-            try:
-                while chunk := r.read(1 << 20):
-                    f.write(chunk)
-                    written += len(chunk)
-            except http.client.IncompleteRead as e:
-                written += len(e.partial)
+        if attempt:
+            time.sleep(wait * attempt)
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers),
+                                        timeout=timeout) as r, tmp.open("wb") as f:
+                announced, written = r.headers.get("Content-Length"), 0
+                try:
+                    while chunk := r.read(1 << 20):
+                        f.write(chunk)
+                        written += len(chunk)
+                except http.client.IncompleteRead as e:
+                    written += len(e.partial)
+        except urllib.error.HTTPError:
+            raise                               # the server answered: asking again changes nothing
+        except (OSError, http.client.HTTPException) as e:
+            failure = e
+            continue
         if announced is None or written == int(announced):
             tmp.rename(path)
             return path
-        if attempt < tries - 1:
-            time.sleep(wait * (attempt + 1))
-    raise IOError(f"{url}: {written} bytes received of {announced} announced, {tries} times")
+        failure = IOError(f"{url}: {written} bytes received of {announced} announced")
+    raise IOError(f"{url}: {tries} tries, last failure: {failure!r}")
 
 
 def cached(url: str, name: str = None) -> Path:

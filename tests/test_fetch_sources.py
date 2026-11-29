@@ -74,3 +74,40 @@ def test_a_download_cut_short_is_tried_again_and_never_kept(tmp_path):
         assert not zipfile.is_zipfile(tmp_path / "flaky.zip.bad")
     finally:
         server.shutdown()
+
+
+def test_a_connection_dropped_is_tried_again_and_a_site_list_is_kept(tmp_path, monkeypatch):
+    import http.server
+    import threading
+    fb, fs = _load("fetch_sources_b"), _load("fetch_sources")
+    listing = b"# comment\nagency_cd\tsite_no\nUSGS\t0101\nUSGS\t0202\n"
+    calls = {"n": 0}
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            calls["n"] += 1
+            if calls["n"] == 1:                      # the first connection is dropped without an answer
+                self.connection.close()
+                return
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(listing)))
+            self.end_headers()
+            self.wfile.write(listing)
+
+        def log_message(self, *a):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        got = fb.download(f"{base}/x", tmp_path / "x.rdb", wait=0.0)
+        assert got.read_bytes() == listing and calls["n"] == 2
+        # The list of a state is asked once and read from the cache afterwards.
+        real = fs.download
+        monkeypatch.setattr(fs, "download", lambda url, path, *a, **k: real(f"{base}/sites", path, wait=0.0))
+        assert fs.usgs_sites(tmp_path, "co") == ["0101", "0202"]
+        before = calls["n"]
+        assert fs.usgs_sites(tmp_path, "co") == ["0101", "0202"] and calls["n"] == before
+    finally:
+        server.shutdown()

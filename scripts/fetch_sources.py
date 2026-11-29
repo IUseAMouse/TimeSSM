@@ -335,15 +335,8 @@ def usgs_streamflow(raw: Path, out: Path) -> None:
     base = "https://waterservices.usgs.gov/nwis"
     rng = np.random.default_rng(SEED)
     series, asked, missed = [], 0, []
-    for state in ("co", "wa", "tx", "ny", "ca", "fl", "mt", "pa", "or", "az", "mn", "ga"):
-        try:
-            sites = [ln.split("\t")[1] for ln in text(
-                f"{base}/site/?format=rdb&stateCd={state}&parameterCd=00060&siteType=ST"
-                "&siteStatus=active&hasDataTypeCd=iv").splitlines()
-                if ln.startswith("USGS\t")]
-        except Exception as e:
-            print(state, e, flush=True)
-            continue
+    for state in USGS_STATES:
+        sites = usgs_sites(raw, state)
         for site in rng.choice(sites, min(25, len(sites)), replace=False):
             url = (f"{base}/iv/?format=rdb&parameterCd=00060&sites={site}"
                    "&startDT=2023-01-01&endDT=2024-12-31")
@@ -374,6 +367,22 @@ def usgs_streamflow(raw: Path, out: Path) -> None:
     write(out, "usgs_streamflow", series,
           {"freq": "15T", "domain": "Nature", "license": "Public domain (US Government work)",
            "origin": "https://waterservices.usgs.gov/"})
+
+
+USGS_STATES = ("co", "wa", "tx", "ny", "ca", "fl", "mt", "pa", "or", "az", "mn", "ga")
+
+
+def usgs_sites(raw: Path, state: str) -> List[str]:
+    """The active stream gauges of a state, as the service listed them the first time. The
+    list is kept: the stations are drawn from it in a fixed order, and a list that came back
+    different, or not at all, on a later day would silently change every draw after it. A
+    list that cannot be had fails the collector."""
+    path = raw / "usgs" / f"sites_{state}.rdb"
+    if not (path.exists() and path.stat().st_size > 0):
+        download("https://waterservices.usgs.gov/nwis/site/?format=rdb"
+                 f"&stateCd={state}&parameterCd=00060&siteType=ST&siteStatus=active&hasDataTypeCd=iv",
+                 path, USER_AGENT, tries=5, wait=20.0, timeout=120.0)
+    return [ln.split("\t")[1] for ln in path.read_text().splitlines() if ln.startswith("USGS\t")]
 
 
 def _usgs_grid(rows) -> np.ndarray:
