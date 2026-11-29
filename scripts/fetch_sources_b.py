@@ -42,15 +42,16 @@ def get(url: str, retries: int = 4) -> bytes:
             time.sleep(2 ** attempt)
 
 
-def download(url: str, path: Path, headers: dict = UA, tries: int = 3, wait: float = 5.0) -> Path:
+def download(url: str, path: Path, headers: dict = UA, tries: int = 3, wait: float = 5.0,
+             timeout: float = 600.0) -> Path:
     """url -> path, whole or not at all. A server that closes the connection early leaves
     fewer bytes than the Content-Length it announced: that response is tried again and never
     takes the final name (a truncated archive would be read as the source from then on)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".part")
     for attempt in range(tries):
-        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=600) as r, \
-                tmp.open("wb") as f:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers),
+                                    timeout=timeout) as r, tmp.open("wb") as f:
             announced, written = r.headers.get("Content-Length"), 0
             try:
                 while chunk := r.read(1 << 20):

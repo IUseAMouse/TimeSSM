@@ -31,10 +31,10 @@ USER_AGENT = {"User-Agent": "corpus-builder/1.0"}
 FEV_INDICATORS = ("EN.ATM.CO2", "EN.GHG.CO2", "SP.DYN.LE00", "ST.INT")
 
 
-def get(url: str, path: Path) -> Path:
+def get(url: str, path: Path, **kw) -> Path:
     if path.exists() and path.stat().st_size > 0:
         return path
-    return download(url, path, USER_AGENT)          # whole or not at all
+    return download(url, path, USER_AGENT, **kw)    # whole or not at all
 
 
 def text(url: str) -> str:
@@ -333,7 +333,7 @@ def usgs_streamflow(raw: Path, out: Path) -> None:
     """Instantaneous discharge at 15 minutes, 2023-2024, stations of 12 states."""
     base = "https://waterservices.usgs.gov/nwis"
     rng = np.random.default_rng(SEED)
-    series = []
+    series, asked, missed = [], 0, []
     for state in ("co", "wa", "tx", "ny", "ca", "fl", "mt", "pa", "or", "az", "mn", "ga"):
         try:
             sites = [ln.split("\t")[1] for ln in text(
@@ -346,13 +346,23 @@ def usgs_streamflow(raw: Path, out: Path) -> None:
         for site in rng.choice(sites, min(25, len(sites)), replace=False):
             url = (f"{base}/iv/?format=rdb&parameterCd=00060&sites={site}"
                    "&startDT=2023-01-01&endDT=2024-12-31")
+            asked += 1
             try:
-                lines = get(url, raw / "usgs" / f"{site}.rdb").read_text().splitlines()
+                # The service sometimes stops answering for minutes: a request is given up
+                # after 3 minutes, tried twice, and the station is counted as missed.
+                lines = get(url, raw / "usgs" / f"{site}.rdb", timeout=180,
+                            tries=2).read_text().splitlines()
             except Exception:
+                missed.append(site)
                 continue
             rows = [ln.split("\t") for ln in lines if ln.startswith("USGS\t")]
             if rows:
                 series.append(_usgs_grid([(r[2], r[4]) for r in rows if len(r) >= 5]))
+    print(f"usgs_streamflow: {asked - len(missed)} of {asked} stations answered", flush=True)
+    if len(missed) > 0.2 * max(asked, 1):
+        # Not a subset to build on a bad day of the service: the downloads are cached, a
+        # rerun asks only for the stations that are missing.
+        raise IOError(f"{len(missed)} of {asked} stations did not answer: {missed[:5]}...")
     write(out, "usgs_streamflow", series,
           {"freq": "15T", "domain": "Nature", "license": "Public domain (US Government work)",
            "origin": "https://waterservices.usgs.gov/"})
