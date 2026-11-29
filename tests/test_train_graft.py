@@ -213,10 +213,22 @@ def test_the_ceiling_takes_out_exactly_the_known_additive_effects(tmp_path, monk
     cfg, _ = _config(tmp_path, root, steps=4)
     _run(cfg, tmp_path, monkeypatch)
     run = Path(cfg.run.out) / cfg.run.name
-    out = GC.ceilings(OmegaConf.load(run / "config.yaml"), n=2)
+    items = []
+    out = GC.ceilings(OmegaConf.load(run / "config.yaml"), n=2, items=items)
     for kind in GC.KINDS:
         assert {"alone", "oracle", "graft", "ceiling", "gain", "reached"} <= set(out[kind])
         assert all(np.isfinite(v) for v in out[kind].values())
+    # One row per item, with what it is made of; the batch means are those of the gain.
+    assert items and all(len(r["kinds"]) == len(r["known"]) == len(r["lags"]) == len(r["pulses"])
+                         for r in items)
+    assert {"alone", "oracle", "graft", "context", "horizon", "share"} <= set(items[0])
+    spec2 = importlib.util.spec_from_file_location("graft_gain3", ROOT / "scripts" / "graft_gain.py")
+    GG = importlib.util.module_from_spec(spec2)
+    spec2.loader.exec_module(GG)
+    ref = GG.gains(OmegaConf.load(run / "config.yaml"), n=2)
+    for kind in GC.KINDS:
+        assert abs(out[kind]["alone"] - ref[kind]["alone"]) < 1e-5
+        assert abs(out[kind]["graft"] - ref[kind]["with_item"]) < 1e-5
     monkeypatch.setattr(GC, "ADDITIVE", ())
     blank = GC.ceilings(OmegaConf.load(run / "config.yaml"), n=2)
     assert all(abs(blank[kind]["ceiling"]) < 1e-5 for kind in GC.KINDS)

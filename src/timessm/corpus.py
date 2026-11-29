@@ -379,7 +379,9 @@ class WindowBatches(IterableDataset):
                                    self.p_null, self.p_smooth, parts)
         if parts is not None:
             self.record.append({"n_context": n_ctx, "base": base, "parts": np.stack(parts),
-                                "kinds": [k for k, _, _ in spec]})
+                                "kinds": [k for k, _, _ in spec],
+                                "lags": [lag for _, lag, _ in spec],
+                                "pulses": [bool(np.isin(c, (0.0, 1.0)).all()) for c in covs]})
         vals = np.concatenate([y[None], np.stack(covs)])
         return vals[:, :n_ctx], vals[:, n_ctx:], np.ones(V, bool)
 

@@ -19,6 +19,10 @@ the target in its own frame:
 `reached` = (alone - graft) / (alone - oracle): the share of the ceiling the graft takes.
 The oracle knows the coefficients exactly, a reader has to estimate them from the context:
 the ceiling is a little above what can be done, never below.
+
+`--items out.jsonl` also writes one row per item (its three losses, the length of its
+context and horizon, and for each covariate its role, form, delay and whether it is a
+pulse train): where the gain of a graft is, and where the ceiling is left untouched.
 """
 
 import argparse
@@ -54,9 +58,17 @@ def known_effect(record: dict, roles: np.ndarray, length: int, horizon: int):
     return ctx, ahead
 
 
+def per_item(q, target, mask, levels):
+    """Pinball of each row (sum over its observed steps, count): q [R, H, Q]."""
+    e = (target[..., None] - q) * mask[..., None]
+    loss = torch.maximum(levels * e, (levels - 1) * e).sum((1, 2)) / len(levels)
+    return loss.double().cpu().numpy(), mask.sum(1).cpu().numpy()
+
+
 @torch.no_grad()
 def losses(model, batch, records, levels, device, grafted: bool) -> dict:
-    """Sums over the items of a batch: pinball alone, with the graft, of the oracle."""
+    """Per item of a batch, {name: (pinball summed over the horizon, steps)}: alone, with
+    the graft, of the oracle."""
     x, y, w, roles, valid = (v.to(device) for v in batch)
     B, V, L = x.shape
     H = y.shape[2]
@@ -77,14 +89,27 @@ def losses(model, batch, records, levels, device, grafted: bool) -> dict:
         q_left = PatchedSSM.forward_normalized(model, left.z, left.mask, H, left.w)
     raw = torch.sinh(q_left.float().clamp(-15, 15).double()) * left.std[:, None] + left.mean[:, None]
     q_oracle = torch.asinh((raw + e_h[..., None] - alone.mean[:, None]) / alone.std[:, None]).float()
-    out = {"alone": pinball(q_alone.float(), target, ymask, levels).item(),
-           "oracle": pinball(q_oracle, target, ymask, levels).item()}
+    out = {"alone": per_item(q_alone.float(), target, ymask, levels),
+           "oracle": per_item(q_oracle, target, ymask, levels)}
     if grafted:
-        out["graft"] = TG.item_losses(model, x, y, w, roles, valid, levels, 0.0)[1].item()
+        item = model.prepare_items(x, w, roles, y, valid)
+        with torch.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
+            q = model.read(item, H)
+        q = q.float().reshape(B, V, H, -1)[:, 0]          # row 0 of a synthetic item: its target
+        out["graft"] = per_item(q, target, ymask, levels)
     return out
 
 
-def ceilings(cfg, n: int = 16, weights: str = "cond") -> dict:
+def describe(record: dict, roles: np.ndarray, x: np.ndarray, steps: int) -> dict:
+    """What an item is made of, for the table of --items."""
+    return {"context": int(np.isfinite(x).sum()), "horizon": int(steps),
+            "known": [bool(r == KNOWN) for r in roles[1:1 + len(record["kinds"])]],
+            "kinds": [int(k) for k in record["kinds"]], "lags": [int(v) for v in record["lags"]],
+            "pulses": [bool(v) for v in record["pulses"]],
+            "share": [float(np.abs(p).mean()) for p in record["parts"]]}
+
+
+def ceilings(cfg, n: int = 16, weights: str = "cond", items: list = None) -> dict:
     device = torch.device(cfg.run.get("device", "cuda" if torch.cuda.is_available() else "cpu"))
     run = Path(cfg.run.out) / cfg.run.name
     model = build_from_config(cfg)
@@ -109,8 +134,15 @@ def ceilings(cfg, n: int = 16, weights: str = "cond") -> dict:
         total, count = {}, 0
         for batch in stream:
             records, stream.record = stream.record, []
-            for k, v in losses(model, batch, records, levels, device, grafted).items():
-                total[k] = total.get(k, 0.0) + v
+            got = losses(model, batch, records, levels, device, grafted)
+            for k, (loss, steps) in got.items():       # the mean of a batch, as pinball() takes it
+                total[k] = total.get(k, 0.0) + loss.sum() / max(steps.sum(), 1)
+            if items is not None:
+                for b, record in enumerate(records):
+                    row = describe(record, batch[3][b].numpy(), batch[0][b, 0].numpy(),
+                                   got["alone"][1][b])
+                    row.update(kind=kind, **{k: float(loss[b]) for k, (loss, _) in got.items()})
+                    items.append(row)
             count += 1
             if count >= n:
                 break
@@ -127,10 +159,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--run", type=Path, required=True, help="run directory of train_graft.py")
     ap.add_argument("--batches", type=int, default=16)
+    ap.add_argument("--items", type=Path, default=None, help="write one row per item (JSON lines)")
     ap.add_argument("overrides", nargs="*")
     a = ap.parse_args()
     cfg = OmegaConf.merge(OmegaConf.load(a.run / "config.yaml"), OmegaConf.from_dotlist(a.overrides))
-    out = ceilings(cfg, a.batches)
+    items = [] if a.items else None
+    out = ceilings(cfg, a.batches, items=items)
+    if a.items:
+        a.items.write_text("".join(json.dumps(row) + "\n" for row in items))
     for kind, r in out.items():
         print(f"{kind:18s} alone {r['alone']:.4f}   oracle {r['oracle']:.4f}   ceiling {100 * r['ceiling']:6.2f} %"
               + (f"   graft {r['graft']:.4f}   gain {100 * r['gain']:6.2f} %   reached {100 * r['reached']:5.1f} %"
