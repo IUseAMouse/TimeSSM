@@ -79,6 +79,7 @@ data:
   max_variates: 32
   p_declared: 0.7          # an item keeps the roles its source declares; otherwise they are drawn
   p_cov_synth: 0.0         # synthetic items are those stored in the corpus (build_synthetic_items.py)
+  p_synth_items: 0.4       # their share of the items (five families); single windows are half synthetic
 
 wandb:
   project: "TimeSSM"       # logged only when the machine holds a W&B key

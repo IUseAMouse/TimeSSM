@@ -22,6 +22,8 @@ the other variates of a real item are targets, past covariates or future covaria
 (their known horizon is y); synthetic covariates are future (p 0.7) or past ones. With
 `p_declared`, an item whose source says what its variates are (the `role` of its sidecar)
 keeps those roles with that probability, a variate without one drawing its own as before.
+With `p_synth_items`, that share of the corpus' items comes from its synthetic families
+(the subsets named synth*), whatever their size beside the real ones.
 
 A series its source declares known in advance or decided is never drawn as a window of its
 own: one does not forecast a calendar or a setting.
@@ -233,7 +235,7 @@ class WindowBatches(IterableDataset):
                  series_frac: float = 1.0, p_multi: float = 0.0, max_variates: int = 16,
                  p_cov_synth: float = 0.5, balance_rates: float = 0.0,
                  p_null: float = 0.0, p_smooth: float = 0.0, flip_targets_only: bool = False,
-                 p_declared: float = 0.0):
+                 p_declared: float = 0.0, p_synth_items: Optional[float] = None):
         self.root, self.batch_size, self.context = root, batch_size, context
         self.max_horizon, self.patch = max_horizon, patch
         self.p_decimate, self.p_flip, self.seed = p_decimate, p_flip, seed
@@ -261,6 +263,9 @@ class WindowBatches(IterableDataset):
         self.p_null, self.p_smooth = float(p_null), float(p_smooth)
         self.flip_targets_only = bool(flip_targets_only)
         self.p_declared = float(p_declared)
+        # Share of the corpus' items drawn among the synthetic families (None: families of
+        # both kinds are drawn together, by their span).
+        self.p_synth_items = p_synth_items
         # A list here receives, for each synthetic covariate item drawn, its base series and
         # the effect of each covariate (scripts/graft_ceiling.py); None: nothing is kept.
         self.record = None
@@ -307,7 +312,12 @@ class WindowBatches(IterableDataset):
             self.item_families = sorted(self.item_pools)
             obs = np.array([sum(span(it)[1] - span(it)[0] for it in self.item_pools[f])
                             for f in self.item_families], float)
-            self.item_family_p = obs ** self.temperature / (obs ** self.temperature).sum()
+            p = obs ** self.temperature / (obs ** self.temperature).sum()
+            synth = np.array([f.startswith("synth") for f in self.item_families])
+            if self.p_synth_items is not None and synth.any() and not synth.all():
+                p = np.where(synth, self.p_synth_items * p / p[synth].sum(),
+                             (1 - self.p_synth_items) * p / p[~synth].sum())
+            self.item_family_p = p
             self.item_rate_p = np.zeros(len(self.rates))
             for f, p in zip(self.item_families, self.item_family_p):
                 self.item_rate_p[self.rates.index(self.item_pools[f][0][0][0].rate)] += p
