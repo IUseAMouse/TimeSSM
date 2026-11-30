@@ -77,9 +77,7 @@ data:
   p_multi: 0.5
   max_variates: 32
   p_declared: 0.7          # an item keeps the roles its source declares; otherwise they are drawn
-  p_cov_synth: 0.25
-  p_null: 0.4
-  p_smooth: 0.5
+  p_cov_synth: 0.0         # synthetic items are those stored in the corpus (build_synthetic_items.py)
 
 wandb:
   project: "TimeSSM"       # logged only when the machine holds a W&B key

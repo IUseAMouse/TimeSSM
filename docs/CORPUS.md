@@ -20,7 +20,7 @@ s'arrête en le nommant s'il manque quelque chose : les modules Python `numpy`, 
 | `ext_b` | deuxième lot (`fetch_sources_b.py`, [DATA_b.md](DATA_b.md)) | `$DATA/ext_b` |
 | `ext_c` | troisième lot (`fetch_sources_c.py`, [DATA_c.md](DATA_c.md)) | `$DATA/ext_c` |
 | `ext_d` | quatrième lot, gardé en items avec noms, unités et rôles (`fetch_sources_d.py`, [DATA_d.md](DATA_d.md)) : les collecteurs de `scripts/collect_validated.txt` | `$DATA/ext_d` |
-| `synthetic` | les trois familles synthétiques, à graine fixe | `$DATA/syn_v4`, `syn_template`, `syn_v8` |
+| `synthetic` | les quatre familles synthétiques, à graine fixe : trois de séries seules, une d'items à rôles | `$DATA/syn_v4`, `syn_template`, `syn_v8`, `syn_items` |
 | `references` | GIFT-Eval et les séries de fev-bench, sur lesquelles rien ne doit être entraîné | `$DATA/gift_eval`, `$DATA/fev_series` |
 | `audit` | chaque racine réelle contre chaque référence, par valeur, à 5 fenêtres alignées | `$DATA/audit/*_verified_5.json` |
 | `merge` | toutes les racines réunies, sans les séries signalées, sans `weather` ni `wdi_A` | `$OUT` (défaut `$DATA/corpus`) |
@@ -45,6 +45,39 @@ Mesuré à la première collecte (29 et 30 novembre 2026, 91 collecteurs) : 505 
 pour les sources les plus lentes (hydrologie, API à débit limité), les familles lancées en parallèle. Sur un
 disque de 1 To le cache brut ne tient pas avec le reste : il est supprimé source par source une fois le
 sous-ensemble écrit, lu et audité (`$DATA/raw_d2/<source>`), et une reconstruction le retélécharge.
+
+## Les données synthétiques
+
+Quatre familles, toutes reconstruites à l'identique (graines fixes), un sous-ensemble par cadence et par générateur :
+
+| Famille | Script | Contenu | Séries | Points |
+|---|---|---|---|---|
+| v4 | `build_synthetic_v4.py` | sommes de cycles, bruit lisse, séries en rafales et intermittentes | 774 000 | 2.05 milliards |
+| formes répétées | `build_synthetic_template.py` | profils à angles répétés (palier de semaine, heure de pointe), tendance, saut de niveau | 193 500 | 0.51 milliard |
+| v8 | `build_synthetic_v8.py` | ARIMA avec GARCH et terme saisonnier, régimes de Markov, calendrier, croissance | 583 500 | 1.51 milliard |
+| items | `build_synthetic_items.py` | petits systèmes à rôles : pilotes, cibles, canaux qui répondent | 211 043 (32 250 items) | 0.56 milliard |
+
+Un item synthétique est fait de pilotes (une série des familles ci-dessus, connue d'avance ou seulement jusqu'à
+maintenant ; un train d'impulsions comme une promotion, connu ; un réglage tenu entre deux changements, une
+action), d'une à quatre cibles qui écoutent chacune une partie des pilotes (retard, mémoire éventuelle, une
+réponse parmi quatre : linéaire, saturée, à seuil, multiplicative ; un gain propre ; ou aucun effet), d'un facteur
+caché que plusieurs cibles peuvent partager, et de canaux qui répondent à une cible, aussitôt ou avec mémoire.
+Les rôles sont écrits avec les séries, comme pour les sources collectées.
+
+Les retards et la force des effets sont réglés sur les items réels du quatrième lot, mesurés item par item par
+`scripts/audit_alignment.py` (décalage du meilleur accord entre une cible et un canal, cycle journalier retiré) :
+
+| Covariables connues d'avance | Items réels (5 003 paires) | Items synthétiques (756 paires) |
+|---|---|---|
+| corrélation absolue : quartile bas, médiane, quartile haut, neuvième décile | 0.11, 0.25, 0.44, 0.68 | 0.05, 0.13, 0.32, 0.58 |
+| paires liées (corrélation ≥ 0.3) | 42 % | 27 % |
+| parmi elles, à moins d'un pas | 55 % | 48 % |
+| parmi elles, cible en retard de deux pas ou plus | 27 % | 34 % |
+| parmi elles, cible en avance de deux pas ou plus | 19 % | 18 % |
+
+Les retards sont proches du réel ; les liens synthétiques restent plus faibles au sens de cette mesure, qui est
+linéaire, alors qu'une partie des réponses synthétiques ne l'est pas. Le générateur d'avant (items fabriqués à
+la volée pendant l'entraînement) retardait l'effet de 0 à 24 pas à parts égales, soit 4 % d'effets au même pas.
 
 ## Ce qu'une reconstruction garantit
 
