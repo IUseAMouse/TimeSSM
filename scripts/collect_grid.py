@@ -936,7 +936,7 @@ def eds_csv(dataset: str, raw: Path, year: int = None) -> Path:
 
 
 def energinet(raw: Path, out: Path) -> None:
-    """Danish hourly consumption: the two price areas with production by type and day-ahead wind and solar forecasts, 33 industry groups, grid areas, households of 98 municipalities by housing and heating."""
+    """Danish hourly consumption: the two price areas with production by type and day-ahead wind and solar forecasts, 33 industry groups, grid areas."""
     emit = lambda subset, items: emit_items(out, subset, items, "H", "energy", EDS_LICENCE, EDS_ORIGIN)
     if not done(out, "energinet_area_H"):
         emit("energinet_area_H", area_items(danish_csv(eds_csv("ProductionConsumptionSettlement", raw)),
@@ -948,24 +948,29 @@ def energinet(raw: Path, out: Path) -> None:
         frame = danish_csv(eds_csv("ConsumptionGridAreaHour", raw), usecols=["TimeUTC", "GridArea", "ConsumptionkWh"],
                            dtype={"GridArea": str})
         emit("energinet_gridarea_H", consumption_items(frame, "GridArea", "ConsumptionkWh", "kWh", "gridarea-"))
-    if not done(out, "energinet_municipality_H"):
-        years = range(MUNICIPAL_FROM, time.gmtime().tm_year + 1)
-        grid = Scatter(seconds(f"{years[0]}-01-01") - 7200, seconds(f"{years[-1] + 1}-01-01"), 3600)
-        came = 0
-        for year in years:
-            try:
-                path = eds_csv("PrivateConsumptionHeatingHour", raw, year)
-            except Exception as e:
-                print(f"energinet municipalities {year}: {e!r}", flush=True)
-                continue
-            for chunk in danish_csv(path, chunksize=2_000_000, usecols=[
-                    "TimeUTC", "MunicipalityCode", "HousingCategory", "HeatingCategory", "ConsumptionkWh"]):
-                grid.add(*municipal_rows(chunk))
-            came += 1
-        print(f"energinet municipalities: {came} of {len(years)} yearly files", flush=True)
-        if came < 0.8 * len(years):
-            raise IOError(f"energinet municipalities: {came} of {len(years)} yearly files")
-        emit("energinet_municipality_H", municipal_items(grid))
+
+
+def energinet_municipalities(raw: Path, out: Path) -> None:
+    """Danish hourly consumption of the households of 98 municipalities by housing and heating (a collector of its own: the service has answered 504 for this table at every run so far)."""
+    if done(out, "energinet_municipality_H"):
+        return
+    years = range(MUNICIPAL_FROM, time.gmtime().tm_year + 1)
+    grid = Scatter(seconds(f"{years[0]}-01-01") - 7200, seconds(f"{years[-1] + 1}-01-01"), 3600)
+    came = 0
+    for year in years:
+        try:
+            path = eds_csv("PrivateConsumptionHeatingHour", raw, year)
+        except Exception as e:
+            print(f"energinet municipalities {year}: {e!r}", flush=True)
+            continue
+        for chunk in danish_csv(path, chunksize=2_000_000, usecols=[
+                "TimeUTC", "MunicipalityCode", "HousingCategory", "HeatingCategory", "ConsumptionkWh"]):
+            grid.add(*municipal_rows(chunk))
+        came += 1
+    print(f"energinet municipalities: {came} of {len(years)} yearly files", flush=True)
+    if came < 0.8 * len(years):
+        raise IOError(f"energinet municipalities: {came} of {len(years)} yearly files")
+    emit_items(out, "energinet_municipality_H", municipal_items(grid), "H", "energy", EDS_LICENCE, EDS_ORIGIN)
 
 
 # ---------------------------------------------------------------- Brazil: ONS
@@ -1534,5 +1539,5 @@ def emi_hydro(raw: Path, out: Path) -> None:
                "https://www.emi.ea.govt.nz/Environment/Datasets/HydrologicalModellingDataset")
 
 
-FETCHERS = {f.__name__: f for f in (rte_eco2mix, neso_gb, neso_frequency, elexon_units, energinet, ons_subsystems,
-                                    ons_plants, ons_reservoirs, aemo_regions, aemo_units, emi_nodes, emi_hydro)}
+FETCHERS = {f.__name__: f for f in (rte_eco2mix, neso_gb, neso_frequency, elexon_units, energinet, energinet_municipalities,
+                                    ons_subsystems, ons_plants, ons_reservoirs, aemo_regions, aemo_units, emi_nodes, emi_hydro)}

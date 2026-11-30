@@ -437,7 +437,7 @@ def test_attack_labels_are_not_channels_and_their_seconds_are_cut():
     assert cut == 1 and item["start"] == CC.seconds("2020-07-07 15:00:00") and not [n for n in c if n.lower().startswith("attack")]
     np.testing.assert_array_equal(c["P1_FCV01D"][1], [100, np.nan, np.nan, 90])            # the attack, then a second without a row
     assert c["P1_B2004"][2:] == ("bar", "action") and c["P1_FCV01D"][2:] == ("%", "action")   # a setpoint, a position command
-    assert c["P1_FCV01Z"][3] == "past" and c["P1_PIT01"][2:] == ("bar", "past")            # a current position, a measured pressure
+    assert c["P1_FCV01Z"][3] == "target" and c["P1_PIT01"][2:] == ("bar", "target")           # a current position, a measured pressure
     assert c["P2_ASD"][3] == "" and c["P4_LD"][2:] == ("MW", "")                           # not in the manual; a demand of the simulator
 
 
@@ -458,4 +458,4 @@ def test_the_labels_of_the_last_release_come_from_their_own_table():
     assert cut == 1 and np.isnan(channels(item)["P1_FCV01D"][1][0])
     old = read("time;P2_SD01;P3_LH;P3_LT01;attack\n2019-10-29 11:00:00;0;70;32.4689;0\n", ";")      # names of release 20.07
     c = channels(S.hai_item("hai-20.07/test1", old)[0])
-    assert c["P2_SD01"][3] == "action" and c["P3_LH"][3] == "action" and c["P3_LT01"][2:] == ("%", "past")
+    assert c["P2_SD01"][3] == "action" and c["P3_LH"][3] == "action" and c["P3_LT01"][2:] == ("%", "target")

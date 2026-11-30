@@ -321,7 +321,7 @@ def test_a_danish_area_has_its_wind_and_solar_forecasts_and_no_price(tmp_path):
     for item in (west, east):
         assert not any("price" in name.lower() for name in channels(item))
     import inspect
-    asked = set(re.findall(r'eds_csv\("(\w+)"', inspect.getsource(G.energinet)))
+    asked = set(re.findall(r'eds_csv\("(\w+)"', inspect.getsource(G.energinet) + inspect.getsource(G.energinet_municipalities)))
     assert asked == {"ProductionConsumptionSettlement", "Forecasts_Hour", "ConsumptionDK3619IndustryHour",
                      "ConsumptionGridAreaHour", "PrivateConsumptionHeatingHour"}
     assert np.isnan(channels(east)["exchange_norway"][0]).all() and len(channels(east)["load"][0]) == 1
@@ -572,7 +572,7 @@ def test_new_zealand_hydro_sites_gather_their_flows_storage_and_spill():
 
 # ---------------------------------------------------------------- the family as a whole
 def test_the_runner_finds_the_grid_collectors_and_they_ask_only_the_seven_operators():
-    names = {"rte_eco2mix", "neso_gb", "neso_frequency", "elexon_units", "energinet", "ons_subsystems", "ons_plants", "ons_reservoirs",
+    names = {"rte_eco2mix", "neso_gb", "neso_frequency", "elexon_units", "energinet", "energinet_municipalities", "ons_subsystems", "ons_plants", "ons_reservoirs",
              "aemo_regions", "aemo_units", "emi_nodes", "emi_hydro"}
     assert names <= set(RUN.FETCHERS) and set(G.FETCHERS) == names
     for name in names:

@@ -1034,7 +1034,7 @@ def _points(text: str, role: str) -> dict:
 
 # The data points of the technical manual of the dataset (table "HAI data points"): name -> unit, role.
 # "action": the points the manual describes as a setpoint, a set-point, a setpoint command, a
-# control output or a position, speed, start, open or start/stop command. "past": the points it
+# control output or a position, speed, start, open or start/stop command. "target": the points it
 # describes as measured, current or running. "" for the rest (buttons, lamps, preset limits,
 # trip rates, load and power demands of the simulator) and for any column the manual does not list.
 HAI_POINTS = {
@@ -1046,7 +1046,7 @@ HAI_POINTS = {
               "P1_FT03Z:l/h P1_LCV01Z:% P1_LIT01:mm P1_PCV01Z:% P1_PCV02Z:% P1_PIT01:bar P1_PIT02:bar P1_PP01AR: "
               "P1_PP01BR: P1_PP02R: P1_TIT01:degC P1_TIT02:degC P1_TIT03:degC P2_24VDC:V P2_SIT01:RPM P2_VIBTR01:um "
               "P2_VIBTR02:um P2_VIBTR03:um P2_VIBTR04:um P2_VT01:rad/s P3_FIT01: P3_LIT01:% P3_PIT01: P4_HT_FD:mHz "
-              "P4_HT_PO:MW P4_ST_FD:Hz P4_ST_GOV: P4_ST_PO:MW P4_ST_PT01: P4_ST_TT01:", "past"),
+              "P4_HT_PO:MW P4_ST_FD:Hz P4_ST_GOV: P4_ST_PO:MW P4_ST_PT01: P4_ST_TT01:", "target"),
     **_points("P1_PIT01_HH:bar P2_MANUALSD:RPM P2_RTR:RPM P2_SCST:RPM P2_VTR01:um P2_VTR02:um P2_VTR03:um P2_VTR04:um "
               "P4_HT_LD:MW P4_HT_PS:MW P4_LD:MW P4_ST_LD:MW P4_ST_PS:MW", ""),
 }
