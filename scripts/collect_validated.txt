@@ -96,3 +96,11 @@ vitaldb
 wfp_prices
 wiki_daily_100k
 wikipedia_dumps
+# promoted on 2026-11-30, second pass
+agtransport
+agtransport_trucks
+care
+cdip_waves
+energinet
+ntd_ridership
+uscrn
