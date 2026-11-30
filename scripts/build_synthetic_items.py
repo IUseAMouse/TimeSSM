@@ -36,9 +36,11 @@ from build_synthetic_v8 import kinds, sample
 from collect_common import emit_items
 
 ITEMS = 24                      # one item per this many series of a v4 generator, at each rate
-# Probability of the delay of an effect, in steps: 0, 1, 2 to 6, 7 to 24.
-LAGS = np.r_[0.55, 0.15, np.full(5, 0.04), np.full(18, 0.1 / 18)]
-P_NULL, P_SMOOTH = 0.35, 0.3
+# Probability of the delay of an effect, in steps (0, 1, 2 to 6, 7 to 24), and of a memory:
+# for a driver, and for a setting, which acts after a while and gradually.
+LAGS, P_SMOOTH = np.r_[0.65, 0.15, np.full(5, 0.024), np.full(18, 0.08 / 18)], 0.25
+SLOW, P_SLOW = np.r_[0.15, 0.15, np.full(5, 0.08), np.full(18, 0.3 / 18)], 0.6
+P_NULL = 0.2
 
 
 def series(n: int, freq: str, season: float, rng) -> np.ndarray:
@@ -66,7 +68,7 @@ def driver(n: int, freq: str, season: float, rng):
 def item(name: str, n: int, freq: str, season: float, rng) -> dict:
     standard = lambda x: (x - x.mean()) / (x.std() or 1.0)
     n_targets = int(rng.choice(4, p=[0.6, 0.2, 0.1, 0.1])) + 1
-    widest = 29 if rng.random() < 0.1 else 9
+    widest = 29 if rng.random() < 0.1 else 7
     drivers = [driver(n, freq, season, rng) for _ in range(rng.integers(n_targets == 1, widest))]
     hidden = standard(series(n, freq, season, rng)) if n_targets > 1 and rng.random() < 0.5 else None
     channels = []
@@ -74,10 +76,12 @@ def item(name: str, n: int, freq: str, season: float, rng) -> dict:
         y = series(n, freq, season, rng).astype(np.float64)
         if hidden is not None:
             y = y + rng.normal() * y.std() * hidden
-        heard = [d for d, _ in drivers if rng.random() < 0.7]
-        if heard:
-            y, _ = covariate_target(rng, y, np.stack(heard), n, len(LAGS) - 1, P_NULL, P_SMOOTH,
-                                    lag_p=LAGS)
+        heard = [(d, role == "action") for d, role in drivers if rng.random() < 0.6]
+        for lags, smooth, plan in ((LAGS, P_SMOOTH, False), (SLOW, P_SLOW, True)):
+            picked = [d for d, setting in heard if setting == plan]
+            if picked:
+                y, _ = covariate_target(rng, y, np.stack(picked), n, len(lags) - 1, P_NULL, smooth,
+                                        lag_p=lags)
         channels.append((f"target_{k}", y, "", "target"))
         if rng.random() < 0.3:
             r = math.exp(-1.0 / math.exp(rng.uniform(0.0, math.log(32.0))))
