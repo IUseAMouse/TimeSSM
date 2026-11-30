@@ -1,0 +1,87 @@
+# @package _global_
+# TimeSSM trunk that reads items: the published recipe (causal S4D + attention, two shared
+# passes, WSD), narrower and deeper (8 layers of 224), with a read of the other rows of an
+# item before every layer (timessm.conditioned). Trained whole from random weights, on windows
+# and on items whose roles are those their sources declare.
+#
+#   python scripts/train_trunk.py --config configs/patched/trunk.yaml run.name=trunk
+model:
+  name: "timessm_trunk"
+  builder: "timessm.conditioned:build_from_config"
+  seq_length: 4096
+  prediction_length: 256
+  patch: 16
+  d_model: 224
+  n_layers: 8
+  d_state: 32
+  expand: 2
+  n_heads: 8
+  attention: true
+  dropout: 0.0
+  causal: true
+  causal_horizon: true
+  loops: 2
+  head_quantiles: 9
+  checkpoint: true         # layers recomputed in the backward pass: 16 of them at 256 rows exceed 40 GB
+  cond:
+    sites: [0, 1, 2, 3, 4, 5, 6, 7]
+    qk: 112
+    v: 224
+    heads: 8
+    code: 64
+    recall: false
+    kind: "causal"
+  max_params: 9999999      # under 10M or the run does not start
+
+run:
+  name: null
+  out: "/workspace/runs"
+  seed: 0
+  resume: null             # a checkpoint; by default the run's own when it exists
+  log_every: 200
+  eval_every: 5000
+  keep_every: 20000
+  dev_batches: 16
+  dev_batch: 256
+
+trainer:
+  accelerator: "auto"
+  devices: 1
+  strategy: "auto"         # several GPUs: ddp_find_unused_parameters_true (a batch of windows leaves the read sites unused)
+
+training:
+  steps: 200000
+  batch: 256               # rows per step, all processes together; an item of V rows counts V
+  lr: 5.0e-4
+  weight_decay: 0.02
+  decay_rule: "matrices"
+  warmup: 1000
+  max_horizon: 720
+  loss: "asinh"
+  ema: 0.999
+  context_loss: 1.0
+  context_skip: 2
+  schedule: "wsd"
+  decay: 0.2
+
+data:
+  root: "/workspace/data/corpus"
+  workers: 16
+  p_decimate: 0.5
+  p_flip: 0.5
+  flip_targets_only: true  # a flag stays 0/1
+  p_synth: 0.5
+  p_full: 0.5
+  temperature: 0.3
+  groups: 12
+  p_multi: 0.5
+  max_variates: 32
+  p_declared: 0.7          # an item keeps the roles its source declares; otherwise they are drawn
+  p_cov_synth: 0.25
+  p_null: 0.4
+  p_smooth: 0.5
+
+wandb:
+  project: "TimeSSM"       # logged only when the machine holds a W&B key
+  entity: iuseamouse
+  tags: ["v3", "trunk"]

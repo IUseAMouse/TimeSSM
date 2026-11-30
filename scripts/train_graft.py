@@ -43,7 +43,7 @@ from torch.utils.data import DataLoader
 
 from timessm.conditioned import (TARGET, ConditionedSSM, build_from_config,
                                  trunk_weights)
-from timessm.corpus import DEV_MULTI, WindowBatches, train_subsets
+from timessm.corpus import DEV_MULTI, WindowBatches, data_kwargs, train_subsets
 from timessm.patched import PatchedSSM, next_patch_targets
 
 from train_patched import decay_groups, pinball, schedule
@@ -84,17 +84,12 @@ def item_losses(model: ConditionedSSM, x, y, w, roles, valid, levels, context_lo
 
 
 def batches(cfg, model, names, seed: int, **kw) -> WindowBatches:
-    d, t = cfg.data, cfg.training
-    args = dict(p_decimate=d.p_decimate, p_flip=d.p_flip, p_synth=0.0,
-                temperature=d.temperature, groups=d.groups, seed=seed, names=names,
-                p_full=d.get("p_full", 0.0), p_multi=1.0,
-                max_variates=d.get("max_variates", 16), p_cov_synth=d.get("p_cov_synth", 0.5),
-                p_null=d.get("p_null", 0.0), p_smooth=d.get("p_smooth", 0.0),
-                flip_targets_only=True)
-    args.update(kw)
-    rows = args.pop("batch", t.batch)
-    return WindowBatches(d.root, rows, model.input_length, max_horizon=t.max_horizon,
-                         patch=model.patch, **args)
+    """Batches of items only: the windows of the config's data block are not drawn."""
+    args = {**data_kwargs(cfg.data), "p_synth": 0.0, "p_multi": 1.0, "flip_targets_only": True,
+            "seed": seed, "names": names, **kw}
+    rows = args.pop("batch", cfg.training.batch)
+    return WindowBatches(cfg.data.root, rows, model.input_length,
+                         max_horizon=cfg.training.max_horizon, patch=model.patch, **args)
 
 
 def dev_rows(cfg) -> int:
@@ -152,6 +147,14 @@ def has_wandb_key() -> bool:
         return False
 
 
+def wandb_id(run: Path) -> str:
+    """The W&B id of a run directory, the same after a restart."""
+    id_file = run / "wandb_id.txt"
+    run_id = id_file.read_text().strip() if id_file.exists() else uuid.uuid4().hex[:12]
+    id_file.write_text(run_id)
+    return run_id
+
+
 def wandb_run(cfg, run: Path):
     """The W&B run of a run directory, None when the config names no project or the machine
     holds no key: an unattended run must never wait for a login."""
@@ -162,11 +165,8 @@ def wandb_run(cfg, run: Path):
               flush=True)
         return None
     import wandb
-    id_file = run / "wandb_id.txt"
-    run_id = id_file.read_text().strip() if id_file.exists() else uuid.uuid4().hex[:12]
-    id_file.write_text(run_id)
     return wandb.init(project=cfg.wandb.project, entity=cfg.wandb.get("entity"),
-                      name=cfg.run.name, id=run_id, resume="allow",
+                      name=cfg.run.name, id=wandb_id(run), resume="allow",
                       tags=list(cfg.wandb.get("tags", [])),
                       config=OmegaConf.to_container(cfg, resolve=True))
 

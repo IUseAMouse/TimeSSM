@@ -1,0 +1,147 @@
+"""
+Train a TimeSSM trunk on windows and items, on one GPU or several.
+
+    python scripts/train_trunk.py --config configs/patched/trunk.yaml run.name=trunk
+    python scripts/train_trunk.py --config ... run.name=trunk trainer.devices=3 trainer.strategy=ddp
+
+The model is whatever `model.builder` builds. A batch of windows is scored as train_patched
+scores it, a batch of items as train_graft does; `training.batch` rows are shared between the
+processes of a distributed run, each drawing its own batches.
+
+Writes <run.out>/<run.name>/{config.yaml, metrics.csv, <run.name>.ckpt}; a run whose
+checkpoint exists resumes from it. The checkpoint is Lightning's: `state_dict` holds the
+averaged weights under `model.` (what the evaluation harness loads), `current_model_state`
+the last ones. Every `run.eval_every` steps the averaged weights are scored on the held-out
+subsets, by the first process only.
+"""
+
+import argparse
+from pathlib import Path
+
+import pytorch_lightning as pl
+import torch
+from omegaconf import OmegaConf
+from pytorch_lightning.callbacks import LearningRateMonitor, ModelCheckpoint, WeightAveraging
+from pytorch_lightning.loggers import CSVLogger, WandbLogger
+from pytorch_lightning.utilities import grad_norm
+from torch.optim.swa_utils import get_ema_multi_avg_fn
+from torch.utils.data import DataLoader
+
+from timessm.conditioned import ConditionedSSM
+from timessm.corpus import WindowBatches, data_kwargs, train_subsets
+from timessm.hub import _builder
+
+from dev_eval import dev_score
+from train_graft import dev_batches, gain, has_wandb_key, item_losses, wandb_id
+from train_patched import decay_groups, schedule, step_loss
+
+
+class Trunk(pl.LightningModule):
+    def __init__(self, cfg):
+        super().__init__()
+        self.cfg = cfg
+        self.save_hyperparameters({"config": OmegaConf.to_container(cfg, resolve=True)})
+        self.model = _builder(cfg.model)(cfg)
+        self.register_buffer("levels", torch.tensor(self.model.levels), persistent=False)
+        self.held = None
+
+    def training_step(self, batch, _):
+        x, y, w, *item = batch
+        t = self.cfg.training
+        if item and isinstance(self.model, ConditionedSSM):
+            loss = item_losses(self.model, x, y, w, *item, self.levels, t.context_loss,
+                               t.get("context_skip", 2))[0]
+        else:
+            loss = step_loss(self.model, x, y, w, self.levels, t, self.model.patch, None, *item)
+        self.log("train/items" if item else "train/windows", loss)
+        return loss
+
+    def on_before_optimizer_step(self, optimizer):
+        self.log("train/grad", grad_norm(self.model, 2)["grad_2.0_norm_total"])
+
+    def validation_step(self, batch, _):
+        if not self.trainer.is_global_zero:
+            return
+        cfg = self.cfg
+        scores = {f"dev/{k}": v for k, v in dev_score(self.model, cfg.data.root).items()}
+        if isinstance(self.model, ConditionedSSM):
+            if self.held is None:
+                self.held = dev_batches(cfg, self.model, cfg.run.get("dev_batches", 16))
+            if self.held:
+                read = gain(self.model, self.held, self.levels, self.device)
+                scores.update({f"dev_items/{k}": v for k, v in read.items()})
+        self.log_dict(scores, rank_zero_only=True, batch_size=1)
+
+    def configure_optimizers(self):
+        t = self.cfg.training
+        groups = decay_groups(self.model, self.model.parameters(), t.weight_decay,
+                              t.get("decay_rule", "matrices"), t.get("s4d_decay"))
+        opt = torch.optim.AdamW(groups, lr=t.lr)
+        lr = lambda s: schedule(s, t.warmup, t.steps, t.get("schedule", "cosine"), t.get("decay", 0.2))
+        return {"optimizer": opt, "lr_scheduler": {
+            "scheduler": torch.optim.lr_scheduler.LambdaLR(opt, lr), "interval": "step"}}
+
+    def train_dataloader(self):
+        cfg, t, tr = self.cfg, self.cfg.training, self.trainer
+        seed = cfg.run.seed + self.global_step
+        data = WindowBatches(
+            cfg.data.root, t.batch // tr.world_size, self.model.input_length,
+            max_horizon=t.max_horizon, patch=self.model.patch,
+            seed=(seed, tr.global_rank) if tr.global_rank else seed,
+            names=train_subsets(cfg.data.root, multivariate=cfg.data.get("p_multi", 0) > 0),
+            **data_kwargs(cfg.data))
+        workers = cfg.data.workers // tr.world_size
+        return DataLoader(data, batch_size=None, num_workers=workers, pin_memory=True,
+                          prefetch_factor=4 if workers else None, persistent_workers=workers > 0)
+
+    def val_dataloader(self):
+        return [0]              # the held-out subsets are read in validation_step
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--config", required=True)
+    ap.add_argument("overrides", nargs="*")
+    a = ap.parse_args()
+    cfg = OmegaConf.merge(OmegaConf.load(a.config), OmegaConf.from_dotlist(a.overrides))
+    pl.seed_everything(cfg.run.seed)
+    torch.backends.cuda.matmul.allow_tf32 = True
+    run = Path(cfg.run.out) / cfg.run.name
+    run.mkdir(parents=True, exist_ok=True)
+    OmegaConf.save(cfg, run / "config.yaml")
+
+    module = Trunk(cfg)
+    n_params = sum(p.numel() for p in module.model.parameters())
+    pl.utilities.rank_zero_info(f"{cfg.run.name}: {n_params:,} parameters")
+    if cfg.model.get("max_params") and n_params > cfg.model.max_params:
+        raise SystemExit(f"{n_params} parameters, above model.max_params {cfg.model.max_params}")
+
+    t, tr, name = cfg.training, cfg.get("trainer") or {}, cfg.run.name
+    loggers = [CSVLogger(run, name=None, version="")]
+    if cfg.get("wandb") and cfg.wandb.get("project") and has_wandb_key():
+        loggers.append(WandbLogger(
+            project=cfg.wandb.project, entity=cfg.wandb.get("entity"), name=name, save_dir=run,
+            id=wandb_id(run), resume="allow", tags=list(cfg.wandb.get("tags", []))))
+    callbacks = [LearningRateMonitor("step"),
+                 ModelCheckpoint(run, name, every_n_train_steps=cfg.run.eval_every,
+                                 enable_version_counter=False)]
+    if cfg.run.get("keep_every"):
+        callbacks.append(ModelCheckpoint(run, name + "_{step}", save_top_k=-1,
+                                         auto_insert_metric_name=False,
+                                         every_n_train_steps=cfg.run.keep_every))
+    if t.ema > 0:
+        callbacks.append(WeightAveraging(multi_avg_fn=get_ema_multi_avg_fn(t.ema)))
+    trainer = pl.Trainer(
+        max_steps=t.steps, accelerator=tr.get("accelerator", "auto"),
+        devices=tr.get("devices", 1), strategy=tr.get("strategy", "auto"),
+        gradient_clip_val=1.0, logger=loggers, callbacks=callbacks,
+        log_every_n_steps=cfg.run.get("log_every", 200), val_check_interval=cfg.run.eval_every,
+        check_val_every_n_epoch=None, num_sanity_val_steps=0, use_distributed_sampler=False,
+        enable_progress_bar=False, default_root_dir=run)
+    last = run / f"{name}.ckpt"
+    trainer.fit(module, ckpt_path=cfg.run.get("resume") or (last if last.exists() else None),
+                weights_only=False)
+
+
+if __name__ == "__main__":
+    main()

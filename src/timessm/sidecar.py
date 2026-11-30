@@ -73,6 +73,15 @@ def load(root, subset: str) -> Optional[Dict[str, np.ndarray]]:
                 if k in f.files or k not in OPTIONAL}
 
 
+def roles(root, subset: str) -> Optional[np.ndarray]:
+    """The role of each stored series, None for a subset that declares none."""
+    path = path_of(root, subset)
+    if not path.exists():
+        return None
+    with np.load(path, allow_pickle=False) as f:
+        return f["role"] if "role" in f.files else None
+
+
 def kept(side: Dict[str, np.ndarray], keep: np.ndarray) -> Dict[str, np.ndarray]:
     """The sidecar of the series `keep` (indices, in the order they are stored again)."""
     out = {k: side[k] for k in PER_ITEM}

@@ -19,9 +19,15 @@ multivariate item of the corpus (its variates on one time axis, one origin, one
 decimation, one sign) or, with probability `p_cov_synth`, a synthetic target built from
 a real window and 1-4 covariates (see covariate_target). Roles: at least one target;
 the other variates of a real item are targets, past covariates or future covariates
-(their known horizon is y); synthetic covariates are future (p 0.7) or past ones.
+(their known horizon is y); synthetic covariates are future (p 0.7) or past ones. With
+`p_declared`, an item whose source says what its variates are (the `role` of its sidecar)
+keeps those roles with that probability, a variate without one drawing its own as before.
+
+A series its source declares known in advance or decided is never drawn as a window of its
+own: one does not forecast a calendar or a setting.
 """
 
+import inspect
 import json
 import math
 import os
@@ -35,8 +41,9 @@ from torch.utils.data import IterableDataset
 
 from timejepa.data.frequency import BASE_SEASON, parse_frequency, season_length
 
+from . import sidecar
 from .groups import aligned, load_groups, span
-from .patched import FUTURE_COVARIATE, PAST_COVARIATE, TARGET
+from .patched import ACTION, FUTURE_COVARIATE, PAST_COVARIATE, TARGET
 
 # Daily subsets with a human weekly rhythm (FlowState's rule).
 WEEKLY = ("favorita", "m5", "nn5", "uber", "rideshare", "vehicle_trips", "covid_mobility",
@@ -53,6 +60,8 @@ DECIMATION = (2, 3, 4, 6, 8, 12)
 # Draw weight of each rate class.
 RATE_WEIGHT = {"S": 2.5, "5T": 3.5, "15T": 4.5, "H": 5.5, "D": 3.9, "W": 2.8, "M": 2.2,
                "Q": 1.0, "A": 1.0}
+# Roles a sidecar declares -> rows of an item; -1 for a series without one.
+ROLE = {"target": TARGET, "past": PAST_COVARIATE, "known": FUTURE_COVARIATE, "action": ACTION}
 
 
 def family(subset: str) -> str:
@@ -104,9 +113,23 @@ class Subset:
         self.values = np.load(root / f"{name}.values.npy", mmap_mode="r")
         self.offsets = np.load(root / f"{name}.offsets.npy")
         self.lengths = np.diff(self.offsets)
+        said = sidecar.roles(root, name)
+        self.roles = None if said is None else np.select([said == r for r in ROLE],
+                                                         list(ROLE.values()), -1)
 
     def series(self, i: int) -> np.ndarray:
         return self.values[self.offsets[i]:self.offsets[i + 1]]
+
+
+def declared(members) -> np.ndarray:
+    """The declared role of each member of an item, -1 without one."""
+    return np.array([-1 if s.roles is None else s.roles[i] for s, i, _ in members])
+
+
+def data_kwargs(data) -> dict:
+    """The arguments of WindowBatches that the `data` block of a config sets."""
+    args = inspect.signature(WindowBatches.__init__).parameters
+    return {k: v for k, v in data.items() if k in args and k not in ("root", "seed", "names")}
 
 
 def load_subsets(root, names: Sequence[str]) -> Dict[str, Subset]:
@@ -199,7 +222,8 @@ class WindowBatches(IterableDataset):
                  names: Sequence[str] = None, p_full: float = 0.0, p_mix: float = 0.0,
                  series_frac: float = 1.0, p_multi: float = 0.0, max_variates: int = 16,
                  p_cov_synth: float = 0.5, balance_rates: float = 0.0,
-                 p_null: float = 0.0, p_smooth: float = 0.0, flip_targets_only: bool = False):
+                 p_null: float = 0.0, p_smooth: float = 0.0, flip_targets_only: bool = False,
+                 p_declared: float = 0.0):
         self.root, self.batch_size, self.context = root, batch_size, context
         self.max_horizon, self.patch = max_horizon, patch
         self.p_decimate, self.p_flip, self.seed = p_decimate, p_flip, seed
@@ -226,6 +250,7 @@ class WindowBatches(IterableDataset):
         # that are not targets (a flag stays 0/1 under the flip).
         self.p_null, self.p_smooth = float(p_null), float(p_smooth)
         self.flip_targets_only = bool(flip_targets_only)
+        self.p_declared = float(p_declared)
         # A list here receives, for each synthetic covariate item drawn, its base series and
         # the effect of each covariate (scripts/graft_ceiling.py); None: nothing is kept.
         self.record = None
@@ -254,6 +279,9 @@ class WindowBatches(IterableDataset):
         self.series_p = {}
         for j, s in enumerate(sorted(self.subsets.values(), key=lambda s: s.name)):
             w = s.lengths.astype(float)
+            if s.roles is not None:
+                drivers = np.isin(s.roles, (FUTURE_COVARIATE, ACTION))
+                w = w if drivers.all() else w * ~drivers
             if self.series_frac < 1:
                 keep = np.random.default_rng(j).random(len(w)) < self.series_frac
                 keep[np.argmax(w * keep) if keep.any() else 0] = True
@@ -353,12 +381,16 @@ class WindowBatches(IterableDataset):
     def _item(self, rng, fam: str, k: int, V: int, horizon: int):
         """A real item of family `fam`: up to V of its variates (padded to V), one window
         on their common span decimated by k (1 when the span or the scale does not allow
-        it) -> context [V, c], target [V, h], valid [V], w."""
+        it) -> context [V, c], target [V, h], valid [V], w, declared roles [V]. With
+        `p_declared`, a cut item keeps one of its declared targets."""
         pool = self.item_pools[fam]
         for _ in range(100):
-            members = pool[rng.integers(len(pool))]
-            if len(members) > V:
-                members = [members[j] for j in sorted(rng.choice(len(members), V, replace=False))]
+            whole = members = pool[rng.integers(len(pool))]
+            if len(whole) > V:
+                members = [whole[j] for j in sorted(rng.choice(len(whole), V, replace=False))]
+                targets = np.flatnonzero(declared(whole) == TARGET) if self.p_declared else []
+                if len(targets) and TARGET not in declared(members):
+                    members[0] = whole[rng.choice(targets)]
             start, end = span(members)
             if (end - start) // k >= 2 * self.patch:
                 break
@@ -372,7 +404,7 @@ class WindowBatches(IterableDataset):
         pad = V - len(members)
         valid = np.array([True] * len(members) + [False] * pad)
         vals = np.concatenate([vals, np.full((pad, vals.shape[1]), np.nan, np.float32)])
-        return vals[:, :-h], vals[:, -h:], valid, scale * k
+        return vals[:, :-h], vals[:, -h:], valid, scale * k, declared(members)
 
     def _covariate_item(self, rng, s: Subset, k: int, V: int, horizon: int):
         """A synthetic item: row 0 the target built by covariate_target from a window of s,
@@ -434,11 +466,15 @@ class WindowBatches(IterableDataset):
                 w[b] = s.scale * k
                 roles[b, 1:] = np.where(rng.random(V - 1) < 0.7, FUTURE_COVARIATE, PAST_COVARIATE)
             else:
-                c, t, ok, w[b] = self._item(rng, fam, k, V, H)
+                c, t, ok, w[b], said = self._item(rng, fam, k, V, H)
                 n = int(ok.sum())
                 r = rng.choice([TARGET, PAST_COVARIATE, FUTURE_COVARIATE], size=n,
                                p=[0.5, 0.25, 0.25])
                 r[rng.integers(n)] = TARGET
+                if self.p_declared and (said >= 0).any() and rng.random() < self.p_declared:
+                    r = np.where(said >= 0, said, r)
+                    if TARGET not in r:
+                        r[rng.integers(n)] = TARGET
                 roles[b, :n] = r
             sign = -1.0 if rng.random() < self.p_flip else 1.0
             c = c[:, -L:]
@@ -451,7 +487,8 @@ class WindowBatches(IterableDataset):
 
     def __iter__(self):
         info = torch.utils.data.get_worker_info()
-        rng = np.random.default_rng([self.seed, info.id if info else 0])
+        # `seed`: an integer, or (seed, rank) for the processes of a distributed run.
+        rng = np.random.default_rng([*np.atleast_1d(self.seed), info.id if info else 0])
         self._setup()
         L = self.context
         log_max = math.log(self.max_horizon)

@@ -1,6 +1,8 @@
 """
 A published TimeSSM, frozen, that reads the other rows of an item: covariates known up to
-the forecast origin, covariates known over the horizon, actions, other targets.
+the forecast origin, covariates known over the horizon, actions, other targets. Trained whole
+from random weights instead (scripts/train_trunk.py), the same model is a trunk that reads
+items at every site.
 
 Every row of an item goes through the trunk as a univariate series. Before chosen layers
 of the trunk (the read sites, the same weights in every pass), each TARGET row reads the
@@ -82,12 +84,11 @@ from typing import Dict, Optional, Sequence
 import torch
 import torch.nn as nn
 
-from .patched import (FUTURE_COVARIATE, PAST_COVARIATE, QUANTILES_21, TARGET, PatchedSSM,
-                      Scale)
+from .patched import (ACTION, FUTURE_COVARIATE, PAST_COVARIATE, TARGET, PatchedSSM, Scale,
+                      model_kwargs)
 
 KNOWN = FUTURE_COVARIATE            # known over the horizon as well
-ACTION = 3                          # decided: read like a known row, trained on independent plans
-N_ROLES = 4
+N_ROLES = 4                         # ACTION: decided, read like a known row
 N_KIND = 4                          # two-valued, integer-valued, non-negative, constant
 
 
@@ -421,16 +422,9 @@ def load_grafted(trunk, graft, live: bool = False) -> "ConditionedSSM":
 def build_from_config(cfg) -> ConditionedSSM:
     """Config -> model: the keys of timessm.patched.build_from_config plus model.cond
     (sites, qk, v, heads, code, recall, kind: "context" by default, or "causal")."""
-    m = cfg.model
-    c = m.get("cond", None) or {}
+    c = cfg.model.get("cond", None) or {}
     return ConditionedSSM(
-        input_length=m.seq_length, prediction_length=m.prediction_length, patch=m.patch,
-        d_model=m.d_model, n_layers=m.n_layers, d_state=m.d_state, expand=m.expand,
-        n_heads=m.n_heads, attention=m.attention, dropout=m.dropout,
-        robust_norm=m.get("robust_norm", False), stats=m.get("stats", False),
-        causal=m.get("causal", False), loops=m.get("loops", 1), mixers=m.get("mixers", None),
-        head_levels=QUANTILES_21 if m.get("head_quantiles", 9) == 21 else None,
-        causal_horizon=m.get("causal_horizon", False), name=m.name,
+        **model_kwargs(cfg.model),
         sites=tuple(c.get("sites", (0, 1, 2, 3))), read_qk=c.get("qk", 64),
         read_v=c.get("v", 176), read_heads=c.get("heads", 4), d_code=c.get("code", 64),
         recall=bool(c.get("recall", False)), kind=c.get("kind", "context"))

@@ -27,6 +27,7 @@ from typing import Dict, Optional, Sequence, Union
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint
 
 from .block import GatedSSMBlock
 from .components.quantile_head import monotone_fan
@@ -38,8 +39,8 @@ QUANTILES = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
 # 21 levels: the 9 above, the midpoints between them and 0.01, 0.05, 0.95, 0.99.
 QUANTILES_21 = (0.01, 0.05) + tuple(round(0.05 * i, 2) for i in range(2, 19)) + (0.95, 0.99)
 N_STATS = 5
-# Row roles of a multivariate item.
-TARGET, PAST_COVARIATE, FUTURE_COVARIATE = 0, 1, 2
+# Row roles of an item; ACTION is read by timessm.conditioned only.
+TARGET, PAST_COVARIATE, FUTURE_COVARIATE, ACTION = 0, 1, 2, 3
 
 
 def rotate(x: torch.Tensor, pos: torch.Tensor, inv_freq: torch.Tensor) -> torch.Tensor:
@@ -154,10 +155,13 @@ class PatchedSSM(nn.Module):
         variate_layers: Sequence[int] = (),
         variate_qk: Optional[int] = None,
         causal_horizon: bool = False,
+        checkpoint: bool = False,
         name: str = "timessm_patched",
     ):
         super().__init__()
         self.name = name
+        # Recompute each layer in the backward pass instead of keeping its activations.
+        self.checkpoint = bool(checkpoint)
         # The block stack is run `loops` times with the same weights: depth without parameters.
         # With `halt` (causal models), the number of passes is chosen per series at forecast
         # time from the in-context next-patch loss (see _halted).
@@ -345,18 +349,24 @@ class PatchedSSM(nn.Module):
             w = w * (p / self.patch)
         scale = torch.as_tensor(w, dtype=h.dtype, device=h.device).reshape(-1, 1)
         pos = torch.arange(N, device=h.device, dtype=h.dtype)[None] * scale
+        def layer(i, h):
+            if before_layer is not None:
+                h = before_layer(i, h)
+            h = self.ssm[i](h, delta_scale=w)
+            if isinstance(self.att[i], AttentionBlock):
+                h = self.att[i](h, pos, valid, allowed)
+            if str(i) in self.var_att:
+                V = layout.n_variates
+                h = self.var_att[str(i)](h.reshape(-1, V, N, h.shape[-1]), layout.valid)
+                h = h.reshape(B, N, -1)
+            return h
+
+        save = self.checkpoint and torch.is_grad_enabled()
         k_max = int(passes or self.loops)
         outs = []
         for k in range(k_max):
-            for i, (ssm, att) in enumerate(zip(self.ssm, self.att)):
-                if before_layer is not None:
-                    h = before_layer(i, h)
-                h = ssm(h, delta_scale=w)
-                h = att(h, pos, valid, allowed) if isinstance(att, AttentionBlock) else h
-                if str(i) in self.var_att:
-                    V = layout.n_variates
-                    h = self.var_att[str(i)](h.reshape(-1, V, N, h.shape[-1]), layout.valid)
-                    h = h.reshape(B, N, -1)
+            for i in range(len(self.ssm)):
+                h = checkpoint(layer, i, h, use_reentrant=False) if save else layer(i, h)
             if every_pass or k == k_max - 1:
                 outs.append(self._read(h, n, n_past, n_future, p, return_context))
         return outs if every_pass else outs[0]
@@ -550,19 +560,24 @@ def next_patch_targets(x, mask, center, scale, patch: int, skip: int):
     return target.nan_to_num().flatten(1), m.flatten(1)
 
 
+def model_kwargs(m) -> dict:
+    """The `model` block of a config -> the arguments of PatchedSSM."""
+    return dict(input_length=m.seq_length, prediction_length=m.prediction_length,
+                patch=m.patch, d_model=m.d_model, n_layers=m.n_layers, d_state=m.d_state,
+                expand=m.expand, n_heads=m.n_heads, attention=m.attention,
+                dropout=m.dropout, robust_norm=m.get("robust_norm", False),
+                stats=m.get("stats", False), patches=m.get("patches", None),
+                causal=m.get("causal", False), loops=m.get("loops", 1),
+                mixers=m.get("mixers", None), halt=m.get("halt", False),
+                halt_window=m.get("halt_window", 16),
+                head_levels=QUANTILES_21 if m.get("head_quantiles", 9) == 21 else None,
+                variate_layers=tuple(m.get("variate_layers", None) or ()),
+                variate_qk=m.get("variate_qk", None),
+                causal_horizon=m.get("causal_horizon", False),
+                checkpoint=m.get("checkpoint", False), name=m.name)
+
+
 def build_from_config(cfg) -> PatchedSSM:
-    """Config -> model; read by scripts/train_patched.py and, through `model.builder`,
-    by the evaluation harness."""
-    m = cfg.model
-    return PatchedSSM(input_length=m.seq_length, prediction_length=m.prediction_length,
-                      patch=m.patch, d_model=m.d_model, n_layers=m.n_layers, d_state=m.d_state,
-                      expand=m.expand, n_heads=m.n_heads, attention=m.attention,
-                      dropout=m.dropout, robust_norm=m.get("robust_norm", False),
-                      stats=m.get("stats", False), patches=m.get("patches", None),
-                      causal=m.get("causal", False), loops=m.get("loops", 1),
-                      mixers=m.get("mixers", None), halt=m.get("halt", False),
-                      halt_window=m.get("halt_window", 16),
-                      head_levels=QUANTILES_21 if m.get("head_quantiles", 9) == 21 else None,
-                      variate_layers=tuple(m.get("variate_layers", None) or ()),
-                      variate_qk=m.get("variate_qk", None),
-                      causal_horizon=m.get("causal_horizon", False), name=m.name)
+    """Config -> model; read by the training scripts and, through `model.builder`, by the
+    evaluation harness."""
+    return PatchedSSM(**model_kwargs(cfg.model))

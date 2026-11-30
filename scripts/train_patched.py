@@ -21,7 +21,7 @@ from omegaconf import OmegaConf
 from torch.optim.swa_utils import AveragedModel, get_ema_multi_avg_fn
 from torch.utils.data import DataLoader
 
-from timessm.corpus import DEV_SUBSETS, WindowBatches, train_subsets
+from timessm.corpus import DEV_SUBSETS, WindowBatches, data_kwargs, train_subsets
 from timessm.patched import TARGET, build_from_config, next_patch_targets
 
 from dev_eval import dev_multi_score, dev_score
@@ -213,16 +213,8 @@ def main():
     # Windows at the longest context the model reads; each step cuts them to the
     # `max_tokens` tokens of the patch size drawn for it.
     data = WindowBatches(cfg.data.root, t.batch, model.input_length, max_horizon=t.max_horizon,
-                         patch=model.patches[0], p_decimate=cfg.data.p_decimate,
-                         p_flip=cfg.data.p_flip, p_synth=cfg.data.p_synth,
-                         temperature=cfg.data.temperature, groups=cfg.data.groups,
-                         seed=cfg.run.seed + start, names=names,
-                         p_full=cfg.data.get("p_full", 0.0),
-                         p_mix=cfg.data.get("p_mix", 0.0),
-                         series_frac=cfg.data.get("series_frac", 1.0),
-                         p_multi=p_multi, max_variates=cfg.data.get("max_variates", 16),
-                         p_cov_synth=cfg.data.get("p_cov_synth", 0.5),
-                         balance_rates=cfg.data.get("balance_rates", 0.0))
+                         patch=model.patches[0], seed=cfg.run.seed + start, names=names,
+                         **data_kwargs(cfg.data))
     loader = DataLoader(data, batch_size=None, num_workers=cfg.data.workers, prefetch_factor=4,
                         pin_memory=True, persistent_workers=True)
     levels = torch.tensor(model.levels, device=device)
