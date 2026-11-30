@@ -40,7 +40,7 @@ ITEMS = 24                      # one item per this many series of a v4 generato
 # for a driver, and for a setting, which acts after a while and gradually.
 LAGS, P_SMOOTH = np.r_[0.65, 0.15, np.full(5, 0.024), np.full(18, 0.08 / 18)], 0.25
 SLOW, P_SLOW = np.r_[0.15, 0.15, np.full(5, 0.08), np.full(18, 0.3 / 18)], 0.6
-P_NULL = 0.2
+P_NULL, GAIN = 0.2, (1.0, 4.0)
 
 
 def series(n: int, freq: str, season: float, rng) -> np.ndarray:
@@ -81,7 +81,7 @@ def item(name: str, n: int, freq: str, season: float, rng) -> dict:
             picked = [d for d, setting in heard if setting == plan]
             if picked:
                 y, _ = covariate_target(rng, y, np.stack(picked), n, len(lags) - 1, P_NULL, smooth,
-                                        lag_p=lags)
+                                        lag_p=lags, gain=GAIN)
         channels.append((f"target_{k}", y, "", "target"))
         if rng.random() < 0.3:
             r = math.exp(-1.0 / math.exp(rng.uniform(0.0, math.log(32.0))))

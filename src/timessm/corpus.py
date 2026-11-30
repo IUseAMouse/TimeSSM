@@ -148,13 +148,14 @@ def train_subsets(root, multivariate: bool = False) -> List[str]:
 
 def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: int,
                      max_lag: int, p_null: float = 0.0, p_smooth: float = 0.0,
-                     parts: Optional[list] = None, lag_p: Optional[Sequence[float]] = None):
+                     parts: Optional[list] = None, lag_p: Optional[Sequence[float]] = None,
+                     gain: Sequence[float] = (0.5, 2.0)):
     """A target driven by covariates: y = b + sd(b) * sum_j a_j g_j(c_j delayed by l_j).
 
     base [T] (context then horizon), covariates [C, T] on the same axis; each c_j is
     standardized on the first `n_context` steps (missing read as 0), delayed by l_j in
     [0, max_lag] (the first value repeated), passed through g_j in {identity, tanh(2x),
-    step x > 0, x * standardized base} and weighted by a_j ~ N(0, s^2), s ~ U(0.5, 2).
+    step x > 0, x * standardized base} and weighted by a_j ~ N(0, s^2), s ~ U(*gain).
     With probability `p_null` a covariate has no effect at all (a_j = 0: a column that is
     there and does nothing); with probability `p_smooth` its effect has memory, g_j being
     passed through a first-order filter of time constant tau ~ logU(1, 32) steps (a response
@@ -173,7 +174,7 @@ def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: i
     sd_b = sd_b if sd_b > 0 else 1.0
     effect = np.zeros_like(base, dtype=np.float64)
     spec = []
-    scale = rng.uniform(0.5, 2.0)
+    scale = rng.uniform(*gain)
     for c in covariates:
         kind = int(rng.integers(4))
         lag = int(rng.integers(0, max_lag + 1) if lag_p is None else rng.choice(len(lag_p), p=lag_p))
