@@ -38,9 +38,9 @@ from collect_common import emit_items
 ITEMS = 24                      # one item per this many series of a v4 generator, at each rate
 # Probability of the delay of an effect, in steps (0, 1, 2 to 6, 7 to 24), and of a memory:
 # for a driver, and for a setting, which acts after a while and gradually.
-LAGS, P_SMOOTH = np.r_[0.65, 0.15, np.full(5, 0.024), np.full(18, 0.08 / 18)], 0.25
-SLOW, P_SLOW = np.r_[0.15, 0.15, np.full(5, 0.08), np.full(18, 0.3 / 18)], 0.6
-P_NULL, GAIN = 0.2, (1.0, 4.0)
+LAGS, P_SMOOTH, GAIN = np.r_[0.65, 0.15, np.full(5, 0.024), np.full(18, 0.08 / 18)], 0.25, (0.75, 3.0)
+SLOW, P_SLOW, GAIN_SLOW = np.r_[0.15, 0.15, np.full(5, 0.08), np.full(18, 0.3 / 18)], 0.6, (0.5, 2.0)
+P_HEARD, P_NULL = 0.85, 0.15
 
 
 def series(n: int, freq: str, season: float, rng) -> np.ndarray:
@@ -76,15 +76,16 @@ def item(name: str, n: int, freq: str, season: float, rng) -> dict:
         y = series(n, freq, season, rng).astype(np.float64)
         if hidden is not None:
             y = y + rng.normal() * y.std() * hidden
-        heard = [(d, role == "action") for d, role in drivers if rng.random() < 0.6]
-        for lags, smooth, plan in ((LAGS, P_SMOOTH, False), (SLOW, P_SLOW, True)):
+        heard = [(d, role == "action") for d, role in drivers if rng.random() < P_HEARD]
+        for lags, smooth, gain, plan in ((LAGS, P_SMOOTH, GAIN, False), (SLOW, P_SLOW, GAIN_SLOW, True)):
             picked = [d for d, setting in heard if setting == plan]
             if picked:
                 y, _ = covariate_target(rng, y, np.stack(picked), n, len(lags) - 1, P_NULL, smooth,
-                                        lag_p=lags, gain=GAIN)
+                                        lag_p=lags, gain=gain)
         channels.append((f"target_{k}", y, "", "target"))
         if rng.random() < 0.3:
-            r = math.exp(-1.0 / math.exp(rng.uniform(0.0, math.log(32.0))))
+            # At once (a quantity measured with the target) or with a memory of 1 to 8 steps.
+            r = 0.0 if rng.random() < 0.5 else math.exp(-1.0 / math.exp(rng.uniform(0.0, math.log(8.0))))
             own = series(n, freq, season, rng)
             follow = lfilter([1 - r], [1, -r], standard(np.asarray(y, np.float64)))
             channels.append((f"answer_{k}", own + rng.choice([-1, 1]) * rng.uniform(0.5, 2.0)
