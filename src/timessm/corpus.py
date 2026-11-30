@@ -483,8 +483,9 @@ class WindowBatches(IterableDataset):
                 r[rng.integers(n)] = TARGET
                 if self.p_declared and (said >= 0).any() and rng.random() < self.p_declared:
                     r = np.where(said >= 0, said, r)
-                    if TARGET not in r:
-                        r[rng.integers(n)] = TARGET
+                    if TARGET not in r:                 # one of its measured rows, if it has any
+                        past = np.flatnonzero(r == PAST_COVARIATE)
+                        r[rng.choice(past) if len(past) else rng.integers(n)] = TARGET
                 roles[b, :n] = r
             sign = -1.0 if rng.random() < self.p_flip else 1.0
             c = c[:, -L:]

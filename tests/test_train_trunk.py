@@ -125,6 +125,12 @@ def test_declared_roles_are_kept_and_drivers_are_not_windows(tmp_path):
     free = WindowBatches(root, 12, 256, patch=16, seed=0, groups=2, names=["plant_H"],
                          p_multi=1.0, p_cov_synth=0.0, max_variates=3)
     assert ACTION not in next(iter(free))[3]
+    # A source that names no target: the row forecast is its measured one, never a setting.
+    sidecar.save(root, "plant_H", **{k: side[k] for k in side if k != "role"},
+                 role=["past", "known", "action"] * 2)
+    bare = WindowBatches(root, 12, 256, patch=16, seed=0, groups=2, names=["plant_H"],
+                         p_multi=1.0, p_cov_synth=0.0, p_declared=1.0, max_variates=3)
+    assert (next(iter(bare))[3] == torch.tensor([TARGET, FUTURE_COVARIATE, ACTION])).all()
 
 
 def test_recomputed_layers_give_the_same_loss_and_gradients():
