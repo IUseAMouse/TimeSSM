@@ -145,7 +145,7 @@ def test_recomputed_layers_give_the_same_loss_and_gradients():
     assert all(torch.allclose(a, b, atol=1e-6) for a, b in zip(grads[0][1], grads[1][1]))
 
 
-def test_the_held_out_sources_of_the_fourth_batch_are_never_trained_on(tmp_path):
+def test_a_control_leaves_the_held_out_sources_of_the_fourth_batch_and_a_final_run_reads_them(tmp_path):
     from timessm.corpus import DEV_ITEMS, train_subsets
     root = _corpus(tmp_path)
     manifest = json.loads((root / "manifest.json").read_text())
@@ -154,3 +154,5 @@ def test_the_held_out_sources_of_the_fourth_batch_are_never_trained_on(tmp_path)
     for multivariate in (False, True):
         names = train_subsets(root, multivariate=multivariate)
         assert "plant_H" in names and not set(names) & set(DEV_ITEMS)
+    # A final run reads them too: nothing collected is left unused.
+    assert DEV_ITEMS[0] in train_subsets(root, multivariate=True, dev_items=True)

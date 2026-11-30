@@ -66,6 +66,7 @@ training:
 
 data:
   root: "/workspace/data/corpus"
+  train_on_dev_items: true # the ten held-out sources of the fourth batch are trained on; a control sets false
   workers: 16
   p_decimate: 0.5
   p_flip: 0.5

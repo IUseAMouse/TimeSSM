@@ -56,10 +56,10 @@ DEV_SUBSETS = ("favorita_sales", "favorita_transactions", "fred_md", "gfc12_load
 # multivariate dev (kelmarsh: power as target, wind as a future covariate).
 DEV_MULTI = ("beijing_air_quality", "PEMS08", "kelmarsh_power", "kelmarsh_rpm",
              "kelmarsh_temp", "kelmarsh_wind")
-# Whole sources of the fourth batch kept out of every training: items with the roles their
-# sources declare (drivers known in advance, co-measured quantities, settings), one or two per
-# domain, read to tell what reading an item is worth on sources never seen. The two chambers
-# are real interventions.
+# Whole sources of the fourth batch a control leaves out: items with the roles their sources
+# declare (drivers known in advance, co-measured quantities, settings), one or two per domain,
+# read to tell what reading an item is worth on sources never seen. The two chambers are real
+# interventions. A final run trains on them too (train_subsets(dev_items=True)).
 DEV_ITEMS = ("urbanev_H", "drammen_buildings_H", "sgcc_renewables_15T", "uci_online_retail_D",
              "cdc_nhsn_hospital_W", "caravan_camelsgb_D", "nantes_bikes_H", "t1d_uom_5T",
              "causal_chamber_wind_S", "causal_chamber_light_S")
@@ -145,11 +145,12 @@ def load_subsets(root, names: Sequence[str]) -> Dict[str, Subset]:
     return {n: Subset(root, n, manifest[n]["freq"]) for n in names if manifest[n]["n_obs"]}
 
 
-def train_subsets(root, multivariate: bool = False) -> List[str]:
+def train_subsets(root, multivariate: bool = False, dev_items: bool = False) -> List[str]:
     """Every non-empty subset but the dev ones (and the multivariate dev ones for a
-    multivariate run)."""
+    multivariate run); with `dev_items`, the held-out sources of the fourth batch as well."""
     manifest = json.loads((Path(root) / "manifest.json").read_text())
-    dev = set(DEV_SUBSETS) | set(DEV_ITEMS) | (set(DEV_MULTI) if multivariate else set())
+    dev = (set(DEV_SUBSETS) | (set() if dev_items else set(DEV_ITEMS))
+           | (set(DEV_MULTI) if multivariate else set()))
     return sorted(n for n, r in manifest.items() if r["n_obs"] and n not in dev)
 
 

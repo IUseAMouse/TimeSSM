@@ -88,7 +88,8 @@ class Trunk(pl.LightningModule):
             cfg.data.root, t.batch // tr.world_size, self.model.input_length,
             max_horizon=t.max_horizon, patch=self.model.patch,
             seed=(seed, tr.global_rank) if tr.global_rank else seed,
-            names=train_subsets(cfg.data.root, multivariate=cfg.data.get("p_multi", 0) > 0),
+            names=train_subsets(cfg.data.root, multivariate=cfg.data.get("p_multi", 0) > 0,
+                                dev_items=cfg.data.get("train_on_dev_items", False)),
             **data_kwargs(cfg.data))
         workers = cfg.data.workers // tr.world_size
         return DataLoader(data, batch_size=None, num_workers=workers, pin_memory=True,

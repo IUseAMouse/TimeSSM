@@ -105,7 +105,8 @@ la volée pendant l'entraînement) retardait l'effet de 0 à 24 pas à parts ég
 - `weather` est retiré en entier (ses stations sont dans `temperature_rain_with_missing`), `wdi_A` aussi
   (doublon de `worldbank_wdi_a`).
 - Les sous-ensembles du dev (`DEV_SUBSETS`, `DEV_MULTI`, `DEV_ITEMS` dans `src/timessm/corpus.py`) restent dans le
-  corpus et sont tenus hors de l'entraînement par leur nom. `DEV_ITEMS` : dix sources entières du quatrième lot,
+  corpus et sont tenus hors de l'entraînement par leur nom, sauf `DEV_ITEMS`, qu'un contrôle laisse de côté et qu'un
+  run final lit aussi (`data.train_on_dev_items`). `DEV_ITEMS` : dix sources entières du quatrième lot,
   à rôles déclarés, une ou deux par domaine (recharge, bâtiments, renouvelables, vente, hôpital, hydrologie, vélos,
   glycémie, et les deux souffleries à interventions réelles), environ 90 millions de points.
 
