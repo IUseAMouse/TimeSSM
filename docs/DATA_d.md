@@ -106,78 +106,199 @@ et leur première exécution complète échoue souvent sur un détail de format 
 
 ## État mesuré
 
-Relevé sur la machine de construction le 29 novembre 2026 à 15 h UTC, une heure et demie après le lancement des
-familles (`docs/corpus/ext_d.2026-11-29.manifest.json`). `ext_d` : collecteurs validés. `ext_d_stage` : première
-exécution complète, pas encore auditée. Les sous-ensembles absents du tableau sont en cours de collecte ou en
-échec ; leur taille dans les fiches est une estimation.
+Relevé sur la machine de construction le 30 novembre 2026 à 12 h UTC
+(`docs/corpus/ext_d.2026-11-30.manifest.json`) : la racine validée `ext_d`, après la promotion de 91 collecteurs.
+Chacun a tourné en entier, son manifeste a été lu, ses séries ont été auditées par valeur contre GIFT-Eval et
+fev-bench (`audit_overlap.py`) et ses canaux contrôlés pour l'alignement (`audit_alignment.py`). Le cache brut
+de ces collecteurs a été supprimé de la machine : une reconstruction le retélécharge.
 
 | Sous-ensemble | Racine | Cadence | Items | Séries | Points | Rôles présents | Licence |
 |---|---|---|---|---|---|---|---|
+| `aemo_region_5T` | ext_d | 5T | 5 | 54 | 59971254 | known, past, target | AEMO Copyright Permissions (use for any purpose, with attribution) |
+| `aemo_unit_5T` | ext_d | 5T | 587 | 587 | 418204010 | target | AEMO Copyright Permissions (use for any purpose, with attribution) |
+| `azure_vm_2019_5T` | ext_d | 5T | 19371 | 58110 | 106010870 | aucun | CC-BY-4.0 |
+| `bdg2_sites_H` | ext_d | H | 2022 | 15362 | 267965848 | known, target | CC-BY-4.0 |
+| `bdg2_sites_held_H` | ext_d | H | 1031 | 8242 | 144153565 | known, target | CC-BY-4.0 |
 | `buildings_weather_comstock_H` | ext_d | H | 8000 | 40000 | 350330240 | known, target | CC-BY-4.0 |
 | `buildings_weather_resstock_H` | ext_d | H | 8000 | 40000 | 350331008 | known, target | CC-BY-4.0 |
+| `camelsh_H` | ext_d | H | 989 | 4945 | 900168670 | known, target | CC-BY-4.0 |
+| `caravan_camels_D` | ext_d | D | 671 | 4026 | 44675277 | known, target | CC-BY-4.0 |
+| `caravan_camelsaus_D` | ext_d | D | 561 | 3529 | 57323009 | known, target | CC-BY-4.0 |
+| `caravan_camelsbr_D` | ext_d | D | 870 | 7233 | 65881087 | known, target | CC-BY-4.0 |
+| `caravan_camelsch_D` | ext_d | D | 288 | 2564 | 21152755 | known, target | CC-BY-4.0 |
+| `caravan_camelscl_D` | ext_d | D | 505 | 4120 | 30766853 | known, target | CC-BY-4.0 |
+| `caravan_camelsde_D` | ext_d | D | 1887 | 9435 | 161716940 | known, target | CC-BY-4.0 |
+| `caravan_camelsdk_D` | ext_d | D | 308 | 2260 | 16481863 | known, target | CC-BY-4.0 |
+| `caravan_camelses_D` | ext_d | D | 269 | 2364 | 14737091 | known, target | CC-BY-4.0 |
+| `caravan_camelsgb_D` | ext_d | D | 671 | 3355 | 44522555 | known, target | OGL-UK-3.0 |
+| `caravan_grdc_D` | ext_d | D | 1470 | 11472 | 147276756 | known, target | CC-BY-4.0 |
+| `caravan_hysets_D` | ext_d | D | 12150 | 81840 | 537769487 | known, target | CC-BY-4.0 |
+| `caravan_il_D` | ext_d | D | 95 | 842 | 8675652 | known, target | CC-BY-4.0 |
+| `caravan_lamah_D` | ext_d | D | 859 | 7678 | 57243752 | known, target | CC-BY-SA-4.0 |
+| `causal_chamber_light_S` | ext_d | S | 2 | 28 | 38708 | action, target | CC-BY-4.0 |
+| `causal_chamber_wind_S` | ext_d | S | 39 | 638 | 6991663 | action, past, target | CC-BY-4.0 |
+| `cdc_nhsn_hospital_W` | ext_d | W | 67 | 2263 | 476787 | past, target | Public Domain U.S. Government |
+| `cdc_wastewater_W` | ext_d | W | 3381 | 9441 | 1002950 | past, target | Public Domain U.S. Government |
+| `census_bfs_state_W` | ext_d | W | 51 | 204 | 221748 | past, target | US government work (public domain) |
+| `census_permits_place_M` | ext_d | M | 19840 | 54791 | 14735709 | past, target | US government work (public domain) |
+| `cesnet_ip_10T` | ext_d | 10T | 521 | 4481 | 166463798 | known | CC-BY-4.0 |
+| `cesnet_ip_H` | ext_d | H | 570 | 6114 | 36629634 | known | CC-BY-4.0 |
+| `cesnet_subnets_10T` | ext_d | 10T | 506 | 9170 | 364300081 | known | CC-BY-4.0 |
+| `cesnet_subnets_H` | ext_d | H | 546 | 10206 | 67697496 | known | CC-BY-4.0 |
+| `cftc_cot_W` | ext_d | W | 763 | 12904 | 5612895 | aucun | Public domain (CFTC) |
+| `ckw_meters_15T` | ext_d | 15T | 9868 | 9868 | 255848985 | target | CC-BY-4.0 |
+| `comma_steering_S` | ext_d | S | 56497 | 556429 | 33383067 | action, past, target | MIT |
+| `coops_tides_6T` | ext_d | 6T | 40 | 173 | 45213530 | known, past, target | public domain (US Government work) |
+| `d1namo_5T` | ext_d | 5T | 9 | 30 | 24229 | action, target | CC-BY-SA-4.0 |
+| `danish_dma_H` | ext_d | H | 3 | 6 | 210384 | past, target | CC-BY-4.0 |
+| `danish_heat_H` | ext_d | H | 3021 | 12084 | 317265420 | past, target | CC-BY-4.0 |
+| `delphi_covidcast_county_D` | ext_d | D | 150 | 592 | 776586 | aucun | CC-BY-4.0 |
+| `delphi_covidcast_state_D` | ext_d | D | 53 | 1026 | 895303 | aucun | CC-BY-4.0 |
+| `drammen_buildings_H` | ext_d | H | 45 | 291 | 10194666 | known, target | CC-BY-4.0 |
+| `dwd_10T` | ext_d | 10T | 160 | 1297 | 1012817374 | aucun | CC-BY-4.0 |
+| `ea_flow_15T` | ext_d | 15T | 200 | 395 | 54277180 | known, target | OGL-UK-3.0 |
+| `ea_groundwater_H` | ext_d | H | 150 | 287 | 9025041 | known, target | OGL-UK-3.0 |
+| `ea_level_15T` | ext_d | 15T | 150 | 297 | 39339687 | known, target | OGL-UK-3.0 |
+| `eco2mix_metropoles_15T` | ext_d | 15T | 21 | 147 | 33067542 | known, past, target | Licence Ouverte 2.0 (Etalab) |
+| `eco2mix_national_30T` | ext_d | 30T | 1 | 41 | 8929264 | known, past, target | Licence Ouverte 2.0 (Etalab) |
+| `eco2mix_regional_30T` | ext_d | 30T | 12 | 194 | 38811732 | known, past, target | Licence Ouverte 2.0 (Etalab) |
+| `eea_air_H` | ext_d | H | 2135 | 9100 | 688830673 | aucun | CC-BY-4.0 |
+| `elexon_units_30T` | ext_d | 30T | 117 | 230 | 22271218 | known, target | BMRS Data Open Licence |
+| `emi_hydro_D` | ext_d | D | 50 | 110 | 2910177 | aucun | CC-BY-4.0 |
+| `emi_node_30T` | ext_d | 30T | 322 | 435 | 163394869 | aucun | CC-BY-4.0 |
+| `esa_ad_mission1_15T` | ext_d | 15T | 15 | 163 | 5572896 | action, target | CC-BY-3.0-IGO |
+| `esa_ad_mission1_5T` | ext_d | 5T | 15 | 592 | 59215968 | action, past, target | CC-BY-3.0-IGO |
+| `esa_ad_mission1_T` | ext_d | T | 15 | 733 | 363431288 | action, past, target | CC-BY-3.0-IGO |
+| `esa_ad_mission2_15T` | ext_d | 15T | 4 | 36 | 1103328 | action, past | CC-BY-3.0-IGO |
+| `esa_ad_mission2_T` | ext_d | T | 4 | 352 | 160742119 | aucun | CC-BY-3.0-IGO |
+| `faostat_forestry_A` | ext_d | A | 15404 | 47199 | 1675557 | aucun | CC-BY-4.0 |
+| `faostat_prices_A` | ext_d | A | 12314 | 23956 | 752311 | aucun | CC-BY-4.0 |
+| `faostat_prices_M` | ext_d | M | 3734 | 3734 | 496232 | aucun | CC-BY-4.0 |
+| `faostat_production_A` | ext_d | A | 20105 | 46195 | 2429301 | aucun | CC-BY-4.0 |
+| `faostat_trade_A` | ext_d | A | 64225 | 211793 | 10543155 | aucun | CC-BY-4.0 |
+| `fluxnet_30T` | ext_d | 30T | 424 | 4063 | 496420418 | known, target | CC-BY-4.0 |
+| `fluxnet_H` | ext_d | H | 9 | 82 | 13661244 | known, target | CC-BY-4.0 |
 | `freshretail_H` | ext_d | H | 50000 | 438880 | 947980800 | known, past, target | CC-BY-4.0 |
+| `geosphere_10T` | ext_d | 10T | 120 | 944 | 493864143 | aucun | CC-BY-4.0 |
+| `german_industry_15T` | ext_d | 15T | 50 | 50 | 1750920 | target | CC-BY-4.0 |
+| `ghcnd_D` | ext_d | D | 4000 | 17726 | 572921312 | aucun | Public domain (NOAA NCEI, no licence named) |
+| `ghcnh_H` | ext_d | H | 1491 | 6641 | 554849718 | aucun | CC0-1.0 |
+| `gml_baseline_5T` | ext_d | 5T | 5 | 40 | 23136773 | known, past, target | CC0-1.0 (NOAA policy as the SURFRAD readme states it) |
+| `gml_flask_M` | ext_d | M | 97 | 521 | 134531 | aucun | CC0-1.0 |
+| `gml_insitu_H` | ext_d | H | 5 | 9 | 2547174 | aucun | CC0-1.0 |
+| `goiener_1_H` | ext_d | H | 4989 | 5169 | 166370259 | past, target | CC-BY-4.0 |
+| `goiener_2_H` | ext_d | H | 4980 | 5169 | 165746588 | past, target | CC-BY-4.0 |
+| `goiener_3_H` | ext_d | H | 4981 | 5159 | 167234988 | past, target | CC-BY-4.0 |
+| `goiener_4_H` | ext_d | H | 4984 | 5149 | 167733251 | past, target | CC-BY-4.0 |
+| `goiener_5_H` | ext_d | H | 4977 | 5106 | 163916333 | past, target | CC-BY-4.0 |
+| `goiener_6_H` | ext_d | H | 3888 | 4040 | 130953635 | past, target | CC-BY-4.0 |
+| `greenhouse_challenge_2018_5T` | ext_d | 5T | 6 | 196 | 6486034 | action, known, target | CC0-1.0 |
+| `greenhouse_challenge_2019_5T` | ext_d | 5T | 6 | 381 | 17874867 | aucun | CC0-1.0 |
+| `heapo_15T` | ext_d | 15T | 1407 | 8462 | 548505036 | known, target | CC-BY-4.0 |
+| `heapo_D` | ext_d | D | 1284 | 9436 | 6731859 | known, past, target | CC-BY-4.0 |
+| `hill_of_towie_10T` | ext_d | 10T | 21 | 336 | 175642320 | known, past, target | CC-BY-4.0 |
+| `iblend_T` | ext_d | T | 12 | 90 | 196076737 | known, past, target | CC0-1.0 |
+| `idfm_rail_D` | ext_d | D | 884 | 9199 | 24242133 | target | ODbL-1.0 |
+| `idfm_surface_D` | ext_d | D | 2010 | 17334 | 40146432 | target | ODbL-1.0 |
+| `iflex_H` | ext_d | H | 5117 | 17318 | 43461504 | known, target | CC-BY-4.0 |
+| `liander2024_15T` | ext_d | 15T | 55 | 1265 | 44430563 | known, past, target | CC-BY-4.0 |
+| `m100_nodes_15T` | ext_d | 15T | 107 | 1605 | 143692500 | past, target | CC-BY-4.0 |
+| `mars_express_H` | ext_d | H | 3 | 243 | 4006584 | aucun | CC-BY-4.0 |
+| `mars_express_T` | ext_d | T | 3 | 243 | 240395040 | aucun | CC-BY-4.0 |
+| `meteofrance_H` | ext_d | H | 959 | 3624 | 250188872 | aucun | etalab-2.0 |
+| `meteofrance_rain_6T` | ext_d | 6T | 711 | 711 | 702606639 | aucun | etalab-2.0 |
+| `meteoswiss_10T` | ext_d | 10T | 80 | 600 | 434626258 | aucun | CC-BY-4.0 |
+| `mimic3_numerics_T` | ext_d | T | 4588 | 34968 | 107852621 | aucun | ODbL-1.0 |
+| `mlab_ndt_D` | ext_d | D | 517 | 7216 | 10625492 | aucun | CC0-1.0 |
+| `nantes_bikes_H` | ext_d | H | 68 | 136 | 7189646 | known, target | ODbL-1.0 |
+| `nantes_park_and_ride_H` | ext_d | H | 24 | 120 | 5449746 | target | ODbL-1.0 |
+| `nantes_parking_H` | ext_d | H | 32 | 154 | 9456207 | target | ODbL-1.0 |
+| `nass_condition_W` | ext_d | W | 537 | 7562 | 4945638 | known | Public domain (USDA NASS) |
+| `nass_prices_A` | ext_d | A | 2574 | 2574 | 134745 | aucun | Public domain (USDA NASS) |
+| `nass_prices_M` | ext_d | M | 1610 | 1610 | 763782 | aucun | Public domain (USDA NASS) |
+| `nass_progress_W` | ext_d | W | 755 | 6428 | 5160519 | aucun | Public domain (USDA NASS) |
+| `neso_frequency_10S` | ext_d | 10S | 1 | 1 | 40495680 | target | NESO Open Data Licence v1.0 |
+| `neso_gb_30T` | ext_d | 30T | 1 | 35 | 9097488 | known, past, target | NESO Open Data Licence v1.0 |
+| `norway_crisis_H` | ext_d | H | 1141 | 2287 | 30232536 | known, past, target | CC-BY-4.0 |
+| `nrel_solar_5T` | ext_d | 5T | 4876 | 4876 | 512565120 | aucun | NLR data notice (free use and copy, credit to DOE/NLR/Alliance) |
+| `nrel_solar_H` | ext_d | H | 4876 | 14628 | 128130197 | known, target | NLR data notice (free use and copy, credit to DOE/NLR/Alliance) |
+| `odisse_urgences_sos_W` | ext_d | W | 707 | 12741 | 3881977 | target | Licence Ouverte 2.0 |
+| `odre_gas_regional_H` | ext_d | H | 13 | 76 | 7091468 | known, past, target | Licence Ouverte 2.0 (Etalab) |
+| `omni_H` | ext_d | H | 1 | 13 | 6707750 | past, target | CC0-1.0 (NASA SPDF); CC-BY-4.0 (GFZ indices) |
+| `omni_T` | ext_d | T | 45 | 487 | 253282185 | past, target | CC0-1.0 (NASA SPDF); CC-BY-4.0 (GFZ indices) |
+| `ons_plant_H` | ext_d | H | 1181 | 1469 | 94666547 | known, target | CC-BY |
+| `ons_reservoir_D` | ext_d | D | 178 | 2515 | 26487041 | action, past, target | CC-BY |
+| `ons_subsystem_D` | ext_d | D | 4 | 16 | 157244 | past, target | CC-BY |
+| `ons_subsystem_H` | ext_d | H | 5 | 30 | 6884956 | past, target | CC-BY |
+| `opendengue_M` | ext_d | M | 5279 | 5279 | 730076 | target | CC-BY-4.0 |
+| `opendengue_W` | ext_d | W | 6702 | 6702 | 3723763 | target | CC-BY-4.0 |
+| `paris_bikes_H` | ext_d | H | 161 | 161 | 6252434 | target | ODbL-1.0 |
+| `paris_multimodal_H` | ext_d | H | 427 | 2513 | 26704100 | target | ODbL-1.0 |
+| `paris_road_H` | ext_d | H | 1313 | 2415 | 285614178 | past, target | ODbL-1.0 |
+| `petrobras_3w_S` | ext_d | S | 200 | 1370 | 210346085 | past, target | CC-BY-4.0 |
+| `pvdaq_fleet_15T` | ext_d | 15T | 40 | 175 | 5073459 | known, past, target | CC-BY-4.0 |
+| `pvdaq_fleet_5T` | ext_d | 5T | 89 | 179 | 14213800 | known, past, target | CC-BY-4.0 |
+| `pvdaq_fleet_T` | ext_d | T | 67 | 211 | 86783585 | known, past, target | CC-BY-4.0 |
 | `quito_10T` | ext_d | 10T | 21779 | 107728 | 636026112 | aucun | CC-BY-4.0 |
 | `quito_H` | ext_d | H | 12027 | 59826 | 918688056 | aucun | CC-BY-4.0 |
-| `bdg2_sites_H` | ext_d_stage | H | 2022 | 15362 | 267965848 | known, target | CC-BY-4.0 |
-| `bdg2_sites_held_H` | ext_d_stage | H | 1031 | 8242 | 144153565 | known, target | CC-BY-4.0 |
-| `care_wind_10T` | ext_d_stage | 10T | 36 | 482 | 34447841 | known, past, target | CC-BY-SA-4.0 |
-| `causal_chamber_light_S` | ext_d_stage | S | 2 | 28 | 38708 | action, target | CC-BY-4.0 |
-| `causal_chamber_wind_S` | ext_d_stage | S | 39 | 638 | 6991663 | action, past, target | CC-BY-4.0 |
-| `cdc_nhsn_hospital_W` | ext_d_stage | W | 67 | 2263 | 476787 | past, target | Public Domain U.S. Government |
-| `cdc_wastewater_W` | ext_d_stage | W | 3381 | 9441 | 1002950 | past, target | Public Domain U.S. Government |
-| `comma_steering_S` | ext_d_stage | S | 56497 | 556429 | 33383067 | action, past, target | MIT |
-| `danish_heat_H` | ext_d_stage | H | 3021 | 12084 | 317265420 | past, target | CC-BY-4.0 |
-| `delphi_covidcast_county_D` | ext_d_stage | D | 150 | 592 | 776586 | aucun | CC-BY-4.0 |
-| `delphi_covidcast_state_D` | ext_d_stage | D | 53 | 1026 | 895303 | aucun | CC-BY-4.0 |
-| `dwd_10T` | ext_d_stage | 10T | 160 | 1297 | 1012817374 | aucun | CC-BY-4.0 |
-| `eco2mix_metropoles_15T` | ext_d_stage | 15T | 21 | 147 | 33067542 | known, past, target | Licence Ouverte 2.0 (Etalab) |
-| `eco2mix_national_30T` | ext_d_stage | 30T | 1 | 41 | 8929264 | known, past, target | Licence Ouverte 2.0 (Etalab) |
-| `eco2mix_regional_30T` | ext_d_stage | 30T | 12 | 194 | 38811732 | known, past, target | Licence Ouverte 2.0 (Etalab) |
-| `elexon_units_30T` | ext_d_stage | 30T | 117 | 230 | 22271218 | known, target | BMRS Data Open Licence |
-| `energinet_area_H` | ext_d_stage | H | 2 | 53 | 8149991 | known, past, target | CC-BY-4.0 |
-| `esa_ad_mission1_15T` | ext_d_stage | 15T | 15 | 163 | 5572896 | action, target | CC-BY-3.0-IGO |
-| `esa_ad_mission1_5T` | ext_d_stage | 5T | 15 | 592 | 59215968 | action, past, target | CC-BY-3.0-IGO |
-| `esa_ad_mission1_T` | ext_d_stage | T | 15 | 733 | 363431288 | action, past, target | CC-BY-3.0-IGO |
-| `greenhouse_challenge_2018_5T` | ext_d_stage | 5T | 6 | 196 | 6486034 | action, known, target | CC0-1.0 |
-| `greenhouse_challenge_2019_5T` | ext_d_stage | 5T | 6 | 381 | 17874867 | aucun | CC0-1.0 |
-| `heapo_15T` | ext_d_stage | 15T | 1407 | 8462 | 548505036 | known, target | CC-BY-4.0 |
-| `heapo_D` | ext_d_stage | D | 1284 | 9436 | 6731859 | known, past, target | CC-BY-4.0 |
-| `idfm_rail_D` | ext_d_stage | D | 884 | 9199 | 24242133 | target | ODbL-1.0 |
-| `idfm_surface_D` | ext_d_stage | D | 2010 | 17334 | 40146432 | target | ODbL-1.0 |
-| `iflex_H` | ext_d_stage | H | 5117 | 17318 | 43461504 | known, target | CC-BY-4.0 |
-| `mars_express_H` | ext_d_stage | H | 3 | 243 | 4006584 | aucun | CC-BY-4.0 |
-| `mars_express_T` | ext_d_stage | T | 3 | 243 | 240395040 | aucun | CC-BY-4.0 |
-| `meteofrance_H` | ext_d_stage | H | 959 | 3624 | 250188872 | aucun | etalab-2.0 |
-| `meteofrance_rain_6T` | ext_d_stage | 6T | 711 | 711 | 702606639 | aucun | etalab-2.0 |
-| `meteoswiss_10T` | ext_d_stage | 10T | 80 | 600 | 434626258 | aucun | CC-BY-4.0 |
-| `neso_frequency_10S` | ext_d_stage | 10S | 1 | 1 | 40495680 | target | NESO Open Data Licence v1.0 |
-| `odisse_urgences_sos_W` | ext_d_stage | W | 707 | 12741 | 3881977 | target | Licence Ouverte 2.0 |
-| `odre_gas_regional_H` | ext_d_stage | H | 13 | 76 | 7091468 | known, past, target | Licence Ouverte 2.0 (Etalab) |
-| `ons_plant_H` | ext_d_stage | H | 1181 | 1469 | 94666547 | known, target | CC-BY |
-| `ons_reservoir_D` | ext_d_stage | D | 178 | 2515 | 26487041 | action, past, target | CC-BY |
-| `ons_subsystem_D` | ext_d_stage | D | 4 | 16 | 157244 | past, target | CC-BY |
-| `ons_subsystem_H` | ext_d_stage | H | 5 | 30 | 6884956 | past, target | CC-BY |
-| `paris_bikes_H` | ext_d_stage | H | 161 | 161 | 6252434 | target | ODbL-1.0 |
-| `pvdaq_fleet_15T` | ext_d_stage | 15T | 40 | 175 | 5073459 | known, past, target | CC-BY-4.0 |
-| `pvdaq_fleet_5T` | ext_d_stage | 5T | 89 | 179 | 14213800 | known, past, target | CC-BY-4.0 |
-| `pvdaq_fleet_T` | ext_d_stage | T | 67 | 211 | 86783585 | known, past, target | CC-BY-4.0 |
-| `rki_emergency_D` | ext_d_stage | D | 23 | 159 | 402098 | past, target | CC-BY-4.0 |
-| `rki_icu_district_D` | ext_d_stage | D | 396 | 1891 | 3567349 | past, target | CC-BY-4.0 |
-| `rki_icu_state_D` | ext_d_stage | D | 16 | 160 | 388470 | past, target | CC-BY-4.0 |
-| `rki_sari_W` | ext_d_stage | W | 7 | 12 | 6133 | target | CC-BY-4.0 |
-| `rki_wastewater_W` | ext_d_stage | W | 169 | 1072 | 120742 | past, target | CC-BY-4.0 |
+| `rail_be_infrabel_D` | ext_d | D | 717 | 2118 | 7209614 | known, target | CC0-1.0 |
+| `rail_fi_digitraffic_D` | ext_d | D | 459 | 1544 | 5028168 | known, target | CC-BY-4.0 |
+| `rail_nl_rdt_D` | ext_d | D | 619 | 2413 | 9311237 | known, target | CC-BY-4.0 |
+| `rennes_bikes_H` | ext_d | H | 3 | 3 | 165846 | target | ODbL-1.0 |
+| `rki_emergency_D` | ext_d | D | 23 | 159 | 402098 | past, target | CC-BY-4.0 |
+| `rki_icu_district_D` | ext_d | D | 396 | 1891 | 3567349 | past, target | CC-BY-4.0 |
+| `rki_icu_state_D` | ext_d | D | 16 | 160 | 388470 | past, target | CC-BY-4.0 |
+| `rki_sari_W` | ext_d | W | 7 | 12 | 6133 | target | CC-BY-4.0 |
+| `rki_wastewater_W` | ext_d | W | 169 | 1072 | 120742 | past, target | CC-BY-4.0 |
+| `seattle_parking_15T` | ext_d | 15T | 200 | 249 | 32806573 | known, target | Public Domain |
+| `sgcc_renewables_15T` | ext_d | 15T | 14 | 122 | 8262088 | known, target | CC0-1.0 |
+| `sgsc_30T` | ext_d | 30T | 13731 | 27388 | 654803656 | known, past, target | CC-BY-3.0-AU |
+| `solrad_5T` | ext_d | 5T | 7 | 28 | 17661312 | known, target | CC0-1.0 |
+| `statcan_bulk_D` | ext_d | D | 6040 | 6040 | 17185088 | aucun | Statistics Canada Open Licence |
+| `statcan_bulk_M` | ext_d | M | 737407 | 737407 | 216519525 | aucun | Statistics Canada Open Licence |
+| `statcan_bulk_Q` | ext_d | Q | 166948 | 166948 | 13056522 | aucun | Statistics Canada Open Licence |
+| `statcan_bulk_W` | ext_d | W | 10883 | 10883 | 16955417 | aucun | Statistics Canada Open Licence |
+| `steam_H` | ext_d | H | 1998 | 4950 | 80800359 | known, target | CC-BY-4.0 |
+| `steam_players_5T` | ext_d | 5T | 999 | 999 | 279580979 | aucun | CC-BY-4.0 |
+| `surfrad_5T` | ext_d | 5T | 7 | 56 | 35352576 | known, past, target | CC0-1.0 |
+| `t1d_azt1d_5T` | ext_d | 5T | 25 | 99 | 1102138 | action, target | CC-BY-4.0 |
+| `t1d_hupa_ucm_5T` | ext_d | 5T | 25 | 165 | 2128314 | action, past, target | CC-BY-4.0 |
+| `t1d_uom_5T` | ext_d | 5T | 17 | 62 | 1529660 | action, target | CC-BY-4.0 |
+| `tor_network_D` | ext_d | D | 715 | 2045 | 2288127 | aucun | CC0-1.0 |
+| `tor_users_D` | ext_d | D | 261 | 516 | 2755745 | aucun | CC0-1.0 |
+| `uci_online_retail_D` | ext_d | D | 4526 | 8288 | 4234848 | past, target | CC-BY-4.0 |
+| `uk_crime_district_M` | ext_d | M | 358 | 5707 | 897782 | target | Open Government Licence v3.0 |
+| `uk_crime_force_M` | ext_d | M | 45 | 720 | 112803 | target | Open Government Licence v3.0 |
+| `urbanev_H` | ext_d | H | 275 | 2000 | 8688000 | known, target | CC0-1.0 |
+| `ushcn_D` | ext_d | D | 1218 | 6025 | 228377663 | aucun | CC-BY-4.0 |
+| `vitaldb_10S` | ext_d | 10S | 400 | 8856 | 9514168 | action, past, target | CC-BY-4.0 |
+| `wfp_food_prices_M` | ext_d | M | 2964 | 51157 | 3929532 | aucun | CC-BY-3.0-IGO |
+| `wiki_daily_100k_D` | ext_d | D | 100000 | 100000 | 274100000 | aucun | CC0-1.0 |
+| `wikipedia_articles_D` | ext_d | D | 190000 | 190000 | 92530000 | aucun | CC0-1.0 |
 
-Total : 53 sous-ensembles, 1385086 séries, 8178765468 points.
+Total : 161 sous-ensembles, 3542417 séries, 20258101323 points.
 
-Échecs de la première exécution, à cette heure :
+Ce que l'audit par valeur a signalé sur ces sous-ensembles (la fusion retire les séries signalées) :
 
-| Collecteur | Erreur | État |
-|---|---|---|
-| `neso_gb` | une colonne de dates écrite de plusieurs façons (`2019-12-2` parmi des dates ISO complètes) | corrigé, relancé |
-| `esa_anomaly` | un canal dont le fichier ne contient aucune colonne numérique | corrigé (canal écarté et nommé), relancé |
-| `energinet` | HTTP 504 du service | à relancer |
-| `paris_road` | une archive compressée par une méthode que `zipfile` ne lit pas | à corriger |
-| `hill_of_towie` | une date sans heure (`2017-07-01`) dans une colonne d'horodates | à corriger |
+| Sous-ensemble | Séries signalées | Jeu de test | Lecture |
+|---|---|---|---|
+| `statcan_bulk_M` | 144 + 8 sur 737 407 | M4 mensuel, FRED-MD | copies (jusqu'à 205 fenêtres alignées) |
+| `statcan_bulk_Q` | 51 + 2 sur 166 948 | M4 trimestriel, consommation américaine | copies |
+| `census_permits_place_M` | 9 sur 54 791 | M4 mensuel | copies |
+| `faostat_production_A` | 6 sur 46 195 | M4 annuel | copies |
+| 37 autres sous-ensembles | 1 à 56 chacun | divers | coïncidences à 5-9 fenêtres |
+
+Pas encore validés :
+
+| Collecteur | État |
+|---|---|
+| `census_indicators` | en attente d'une décision : 198 de ses 1 217 séries mensuelles sont des copies de M4 mensuel ; une source dont un sixième est un jeu de test peut en contenir des versions révisées que l'audit par valeur ne voit pas |
+| `hai` | écrit après l'audit, à auditer |
+| `irish_meters` | trois écritures de date dans la même source, corrigé, à relancer |
+| `bts_ontime` | 348 fichiers reçus sur 468 au premier passage, relancé |
+| `energinet`, `nuuka_helsinki` | erreurs 504 et 500 du service, à relancer |
+| `uk_ons` | jamais lancé : le service a limité les requêtes pendant l'exploration |
+| treize collecteurs (neige et sols, houle, comptages routiers, métro, taxis, fret) | lancés le 30 novembre, le disque les avait retenus |
 
 ## Ce que cette collecte a appris
 

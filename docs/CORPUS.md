@@ -40,10 +40,11 @@ procédure de [DATA_d.md](DATA_d.md). Une reconstruction ne dépend donc jamais 
 finir. Pour collecter aussi les autres : `python scripts/fetch_sources_d.py --all --raw $DATA/raw_d2 --out
 $DATA/ext_d_stage`, dans un dossier d'attente.
 
-À prévoir pour le lot entier : plusieurs centaines de Go de téléchargements en cache sous `$DATA/raw_d2` (147 Go
-après une heure et demie, les plus grosses archives encore en cours), et une vingtaine d'heures pour les sources
-les plus lentes (hydrologie, API à débit limité). Les familles se lancent en parallèle ; ne pas démarrer un
-collecteur avec moins de 250 Go libres si un entraînement écrit sur le même disque.
+Mesuré à la première collecte (29 et 30 novembre 2026, 91 collecteurs) : 505 Go de téléchargements sous
+`$DATA/raw_d2`, 77 Go une fois convertis (161 sous-ensembles, 20.3 milliards de points), une vingtaine d'heures
+pour les sources les plus lentes (hydrologie, API à débit limité), les familles lancées en parallèle. Sur un
+disque de 1 To le cache brut ne tient pas avec le reste : il est supprimé source par source une fois le
+sous-ensemble écrit, lu et audité (`$DATA/raw_d2/<source>`), et une reconstruction le retélécharge.
 
 ## Ce qu'une reconstruction garantit
 

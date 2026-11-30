@@ -738,8 +738,10 @@ def irish_item(frame):
     as day-month-year, `MPRN_Anon`) -> an item every 30 minutes: power drawn from the grid,
     and power sent to it for the homes that generate. The hour repeated when clocks go back
     is averaged."""
-    # Day first, written 15-09-2025 in most files and 15/09/2025 in the others.
-    when = seconds_by_value(frame["Read Date and End Time"].str.replace("/", "-"), "%d-%m-%Y %H:%M")
+    # Day first, written 15-09-2025 in most files, 15/09/2025 or 20-11-25 in the others.
+    stamps = frame["Read Date and End Time"].str.replace("/", "-")
+    stamps = stamps.str.replace(r"^(\d\d-\d\d)-(\d\d) ", r"\1-20\2 ", regex=True)
+    when = seconds_by_value(stamps, "%d-%m-%Y %H:%M")
     kind = frame["Read Type"].astype(str).str.strip().to_numpy()
     reading = numbers(frame, ["Read Value"])[:, 0]
     values = np.stack([np.where(kind == label, reading, np.nan) for label, _, _, _ in IRISH_TYPES], axis=1)
