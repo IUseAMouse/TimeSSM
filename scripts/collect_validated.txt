@@ -105,3 +105,4 @@ energinet
 ntd_ridership
 uscrn
 hai
+nyc_events
