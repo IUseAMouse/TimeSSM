@@ -1080,7 +1080,7 @@ AGT_TABLES = {
         ("svms-9yya", (("rate", "rate_one_month_ahead", "", "past", "avg"),)),
         ("uuhv-5etw", (("rate", "rate_three_months_ahead", "", "past", "avg"),)))),
 }
-AGT_TRUCKS = ("rfpn-7etz", "2010-01-01")     # daily from 2010 (weekly before)
+AGT_TRUCKS = ("rfpn-7etz", 2010)     # daily from 2010 (weekly before)
 
 
 def freight_items(frames, keys, specs, step: int = WEEK, origin: int = MONDAY):
@@ -1106,17 +1106,18 @@ def freight_items(frames, keys, specs, step: int = WEEK, origin: int = MONDAY):
                           [s[:3] for s in specs], step, origin)
 
 
-def _agt_table(raw: Path, dataset: str, keys, columns, since=None):
+def _agt_table(raw: Path, dataset: str, keys, columns, years=()):
     """One table of the platform, aggregated by date and key on the server, as a frame whose
-    value columns carry the channel names."""
+    value columns carry the channel names. `years`: one request per year (the platform cuts
+    an answer of some 130 MB short)."""
     import pandas as pd
     by = "date," + ",".join(keys)
     select = by + "".join(f",{how}({column}) as {column}" for column, _, _, _, how in columns)
     clauses = dict(select=select, group=by, order=by, limit=20000000)
-    if since:
-        clauses["where"] = f"date >= '{since}T00:00:00'"
-    frame = pd.read_csv(fetch(_soql(AGT, dataset, **clauses), raw / "agtransport" / f"{dataset}.csv", timeout=1800), dtype=str)
-    return frame.rename(columns={column: channel for column, channel, _, _, _ in columns})
+    parts = [(f"_{y}", {"where": f"date between '{y}-01-01T00:00:00' and '{y}-12-31T23:59:59'"}) for y in years] or [("", {})]
+    frames = [pd.read_csv(fetch(_soql(AGT, dataset, **clauses, **where), raw / "agtransport" / f"{dataset}{tag}.csv",
+                                timeout=1800), dtype=str) for tag, where in parts]
+    return pd.concat(frames, ignore_index=True).rename(columns={column: channel for column, channel, _, _, _ in columns})
 
 
 def agtransport(raw: Path, out: Path) -> None:
@@ -1137,7 +1138,7 @@ def agtransport_trucks(raw: Path, out: Path) -> None:
     if done(out, "agtransport_truck_volumes_D"):
         return
     keys, columns = ("district", "commodity"), (("tenkunits", "shipments", "10,000 lb", "target", "sum"),)
-    frame = _agt_table(raw, AGT_TRUCKS[0], keys, columns, since=AGT_TRUCKS[1])
+    frame = _agt_table(raw, AGT_TRUCKS[0], keys, columns, range(AGT_TRUCKS[1], time.gmtime().tm_year + 1))
     if not len(frame):
         raise RuntimeError("agtransport_truck_volumes_D: an empty table came")
     emit_items(out, "agtransport_truck_volumes_D", freight_items([frame], keys, [("shipments", "10,000 lb", "target", "sum")], DAY, 0),

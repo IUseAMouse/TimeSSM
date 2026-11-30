@@ -404,6 +404,23 @@ def test_freight_tables_meet_on_calendar_weeks():
     np.testing.assert_allclose(item["channels"][0][1], [5.232, np.nan, 1.5])
 
 
+def test_a_long_freight_table_is_asked_year_by_year(tmp_path, monkeypatch):
+    asked = []
+
+    def fake(url, path, **kw):
+        asked.append((url, path.name))
+        year = path.stem[-4:]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('"date","district","tenkunits"\n' + (f'"{year}-03-01T00:00:00.000","Florida","2"\n' if year != "2011" else ""))
+        return path
+
+    monkeypatch.setattr(M, "fetch", fake)
+    frame = M._agt_table(tmp_path, "abcd-1234", ("district",), (("tenkunits", "shipments", "", "target", "sum"),), range(2010, 2013))
+    assert [name for _, name in asked] == ["abcd-1234_2010.csv", "abcd-1234_2011.csv", "abcd-1234_2012.csv"]
+    assert all(f"{y}-01-01" in url and f"{y}-12-31" in url for (url, _), y in zip(asked, (2010, 2011, 2012)))
+    assert list(frame["date"].str[:4]) == ["2010", "2012"] and list(frame["shipments"]) == ["2", "2"]
+
+
 def test_a_refusal_stops_and_too_many_missing_files_are_an_error(tmp_path, monkeypatch):
     import urllib.error
 
