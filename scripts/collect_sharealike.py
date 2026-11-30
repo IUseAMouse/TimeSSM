@@ -1069,13 +1069,11 @@ def hai_item(name: str, frame, labels=None):
     for c in marks:
         attack |= pd.to_numeric(frame[c], errors="coerce").fillna(0).to_numpy() > 0
     if labels is not None:
-        stamp = pd.to_datetime(labels.iloc[:, 0].astype(str).str.strip(), format="%Y-%m-%d %H:%M:%S")
-        said = pd.Series(pd.to_numeric(labels.iloc[:, 1], errors="coerce").to_numpy(),
-                         index=stamp.astype("datetime64[s]").astype("int64").to_numpy())
-        said = said[~said.index.duplicated()].reindex(when)
-        if said.notna().mean() < 0.99:
-            raise ValueError(f"{name}: the label table covers {said.notna().mean():.0%} of the rows")
-        attack |= said.fillna(0).to_numpy() > 0
+        # Row for row: one label table of the release has lost the seconds of its stamps
+        # ("2022-08-17 0:00" on 60 rows running), the rows are those of the data file.
+        if len(labels) != len(frame):
+            raise ValueError(f"{name}: the label table has {len(labels)} rows for {len(frame)}")
+        attack |= pd.to_numeric(labels.iloc[:, 1], errors="coerce").fillna(0).to_numpy() > 0
     at = when - when.min()
     n = int(at.max()) + 1
     channels = []

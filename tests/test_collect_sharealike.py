@@ -452,6 +452,10 @@ def test_the_labels_of_the_last_release_come_from_their_own_table():
     assert c["P2_AutoSD"][2:] == ("RPM", "action") and c["P3_LH01"][3] == "action" and c["x1001_05_SETPOINT_OUT"][3] == ""
     with pytest.raises(ValueError, match="label table"):
         S.hai_item("hai-23.05/hai-test1", frame, labels.iloc[:0])
+    # label-test2.csv: the stamps have lost their seconds, the rows are still those of the data.
+    minutes = read("timestamp,label\n2022-08-12 16:00,1\n2022-08-12 16:00,0\n", ",")
+    item, cut = S.hai_item("hai-23.05/hai-test2", frame, minutes)
+    assert cut == 1 and np.isnan(channels(item)["P1_FCV01D"][1][0])
     old = read("time;P2_SD01;P3_LH;P3_LT01;attack\n2019-10-29 11:00:00;0;70;32.4689;0\n", ";")      # names of release 20.07
     c = channels(S.hai_item("hai-20.07/test1", old)[0])
     assert c["P2_SD01"][3] == "action" and c["P3_LH"][3] == "action" and c["P3_LT01"][2:] == ("%", "past")
