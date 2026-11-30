@@ -68,7 +68,8 @@ step_ext_d() { $PY scripts/fetch_sources_d.py --raw "$DATA/raw_d2" --out "$DATA/
 step_synthetic() {
   $PY scripts/build_synthetic_v4.py --out "$DATA/syn_v4" --workers "$WORKERS" &&
   $PY scripts/build_synthetic_template.py --out "$DATA/syn_template" --workers "$WORKERS" &&
-  $PY scripts/build_synthetic_v8.py --out "$DATA/syn_v8" --workers "$WORKERS"
+  $PY scripts/build_synthetic_v8.py --out "$DATA/syn_v8" --workers "$WORKERS" &&
+  $PY scripts/build_synthetic_items.py --out "$DATA/syn_items" --workers "$WORKERS"
 }
 step_references() {
   [ -d "$DATA/gift_eval" ] || $PY -c "from huggingface_hub import snapshot_download; snapshot_download('Salesforce/GiftEval', repo_type='dataset', local_dir='$DATA/gift_eval')" || return 1
@@ -92,7 +93,7 @@ step_merge() {
   [ -e "$OUT/manifest.json" ] && { say "merge: $OUT exists; move it away or choose another OUT"; return 1; }
   local drops=() roots=() r
   for r in "$DATA"/audit/*_verified_"$MIN_ALIGNED".json; do [ -f "$r" ] && drops+=(--drop "$r"); done
-  for r in $(REAL_ROOTS) "$DATA/syn_v4" "$DATA/syn_template" "$DATA/syn_v8"; do
+  for r in $(REAL_ROOTS) "$DATA/syn_v4" "$DATA/syn_template" "$DATA/syn_v8" "$DATA/syn_items"; do
     [ -f "$r/manifest.json" ] && roots+=("$r")
   done
   [ ${#drops[@]} -gt 0 ] || { say "merge: no audit report, nothing would be left out"; return 1; }

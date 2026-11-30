@@ -148,7 +148,7 @@ def train_subsets(root, multivariate: bool = False) -> List[str]:
 
 def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: int,
                      max_lag: int, p_null: float = 0.0, p_smooth: float = 0.0,
-                     parts: Optional[list] = None):
+                     parts: Optional[list] = None, lag_p: Optional[Sequence[float]] = None):
     """A target driven by covariates: y = b + sd(b) * sum_j a_j g_j(c_j delayed by l_j).
 
     base [T] (context then horizon), covariates [C, T] on the same axis; each c_j is
@@ -161,7 +161,8 @@ def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: i
     that builds up and fades). Both off by default: the draws are then those of before.
     Returns (y [T], spec), spec the draws (kinds, lags, weights) for the record. A list
     given as `parts` receives the effect of each covariate, sd(b) * a_j * g_j [T] (their sum
-    is y - b); the draws do not change."""
+    is y - b); the draws do not change. `lag_p` gives the probability of each delay 0, 1, ...
+    in place of the even draw over [0, max_lag]."""
     def standard(x):
         ref = x[:n_context]
         mu = np.nanmean(ref) if np.isfinite(ref).any() else 0.0
@@ -175,7 +176,7 @@ def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: i
     scale = rng.uniform(0.5, 2.0)
     for c in covariates:
         kind = int(rng.integers(4))
-        lag = int(rng.integers(0, max_lag + 1))
+        lag = int(rng.integers(0, max_lag + 1) if lag_p is None else rng.choice(len(lag_p), p=lag_p))
         a = float(rng.normal(0.0, scale))
         z = standard(c)
         z = np.concatenate([np.full(lag, z[0]), z[:len(z) - lag]]) if lag else z
