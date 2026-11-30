@@ -36,3 +36,9 @@ def test_a_driver_sits_where_the_target_answers_it_and_two_daily_cycles_are_not_
     CC.emit_items(tmp_path, "plain_H", [{"id": "a", "start": 0, "channels": [
         ("x", rng.normal(size=200), "", ""), ("y", rng.normal(size=200), "", "")]}], "H", "test", "CC0-1.0", "x")
     assert A.subset_lags(tmp_path, "plain_H", "H", np.random.default_rng(0)) == {}
+    # A record of a few hours at one second holds no day: it is read against its mean.
+    valve = np.convolve(rng.normal(size=5000), np.ones(20) / 20, mode="same")
+    level = np.concatenate([np.zeros(5), valve[:-5]]) + 0.05 * rng.normal(size=5000)
+    CC.emit_items(tmp_path, "rig_S", [{"id": "a", "start": 0, "channels": [
+        ("level", level, "", "target"), ("valve", valve, "", "action")]}], "S", "test", "CC0-1.0", "x")
+    assert A.subset_lags(tmp_path, "rig_S", "S", np.random.default_rng(0))["valve (action)"][0][0] == -5

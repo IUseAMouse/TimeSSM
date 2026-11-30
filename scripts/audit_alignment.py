@@ -71,7 +71,7 @@ def subset_lags(root: Path, name: str, freq: str, rng) -> dict:
             lo = max(shift, t_shift)
             hi = min(shift + offsets[s + 1] - offsets[s], t_shift + offsets[t + 1] - offsets[t])
             lo = max(lo, hi - POINTS)
-            if hi - lo < 4 * max(period, 16):
+            if hi - lo < 64:
                 continue
             phase = np.arange(lo, hi) % max(period, 1)
             cut = lambda j, sh: anomalies(np.asarray(values[offsets[j] + lo - sh:offsets[j] + hi - sh],
