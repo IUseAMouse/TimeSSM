@@ -16,8 +16,8 @@ from timessm.corpus import load_subsets  # noqa: E402
 
 def test_items_are_written_with_roles_twice_the_same_and_targets_answer_their_drivers(tmp_path, monkeypatch):
     monkeypatch.setitem(B.GRID, "H", (1024, 24 * 40))
-    first = B.build(("H", tmp_path / "a", 3))
-    again = B.build(("H", tmp_path / "b", 3))
+    first = B.build(("items", "H", tmp_path / "a", 3))
+    again = B.build(("items", "H", tmp_path / "b", 3))
     assert first == again and first["n_items"] == 40 and first["subset"] == "synth_items_H"
     values = lambda d: np.load(tmp_path / d / "synth_items_H.values.npy")
     assert np.array_equal(values("a"), values("b")) and np.isfinite(values("a")).all()
@@ -33,3 +33,95 @@ def test_items_are_written_with_roles_twice_the_same_and_targets_answer_their_dr
     lags = A.subset_lags(tmp_path / "a", "synth_items_H", "H", np.random.default_rng(0))
     strong = [lag for name, found in lags.items() if "driver" in name for lag, r in found if abs(r) > 0.5]
     assert strong and np.mean(np.array(strong) <= 0) > 0.7 and np.median(strong) <= 0
+
+
+def _row(channels, name):
+    return next(np.asarray(x, np.float64) for n, x, _, _ in channels if n == name)
+
+
+def test_every_family_is_written_with_roles_and_twice_the_same(tmp_path, monkeypatch):
+    monkeypatch.setitem(B.GRID, "H", (512, 24 * 30))
+    for family in B.FAMILIES:
+        first, again = B.build((family, "H", tmp_path / "a", 3)), B.build((family, "H", tmp_path / "b", 3))
+        name = f"synth_{family}_H"
+        assert first == again and first["subset"] == name and first["n_items"] == 30
+        values = lambda d: np.load(tmp_path / d / f"{name}.values.npy")
+        assert np.array_equal(values("a"), values("b")) and np.isfinite(values("a")).all()
+        side = sidecar.load(tmp_path / "a", name)
+        roles = [set(side["role"][side["item"] == i]) for i in range(30)]
+        assert all("target" in r and r <= {"target", "known", "past", "action"} for r in roles)
+        assert load_subsets(tmp_path / "a", [name])[name].synthetic
+    # Families draw from streams of their own: the first one is the family built before the others existed.
+    assert not np.array_equal(np.load(tmp_path / "a" / "synth_mixed_H.values.npy")[:512],
+                              np.load(tmp_path / "a" / "synth_graph_H.values.npy")[:512])
+
+
+def test_mixed_rows_move_together_and_a_node_of_a_graph_follows_its_causes():
+    rng = np.random.default_rng(0)
+    tied = []
+    for _ in range(30):
+        rows = np.stack([x for _, x, _, _ in B.mixed(1024, "H", 24.0, rng)])
+        r = np.corrcoef(np.diff(rows, axis=1))
+        tied.append(np.abs(r[np.triu_indices(len(rows), 1)]).max())
+    assert np.median(tied) > 0.3
+    # The rows of a graph that have causes are mostly explained by the rows before them.
+    explained = []
+    for _ in range(30):
+        channels = B.graph(1024, "H", 24.0, rng)
+        last = np.asarray(channels[-1][1], np.float64)
+        assert channels[-1][3] == "target" and channels[0][0] == "root_0"
+        others = np.stack([np.asarray(x, np.float64) for _, x, _, _ in channels[:-1]])
+        explained.append(max(abs(A.best_lag(last, o, 24)[1]) for o in others if o.std() > 0))
+    assert np.median(explained) > 0.3
+
+
+def test_the_worlds_do_what_their_setting_says():
+    rng = np.random.default_rng(1)
+    seen = set()
+    for _ in range(120):
+        world = B.WORLDS[rng.integers(len(B.WORLDS))]
+        channels = world(2048, "H", 24.0, rng)
+        names = {n for n, _, _, _ in channels}
+        roles = {n: r for n, _, _, r in channels}
+        assert "action" in roles.values() or world is B.linear
+        assert all(np.isfinite(np.asarray(x, np.float64)).all() for _, x, _, _ in channels)
+        seen.add(world.__name__)
+        if world is B.room and "setpoint" in names:        # a thermostat holds the room near what is asked
+            gap = np.abs(_row(channels, "inside") - _row(channels, "setpoint"))[200:]
+            heat = _row(channels, "heater")
+            if 0.05 < heat[200:].mean() < 0.95:             # a heater neither idle nor flat out can hold it
+                assert np.median(gap) < 3.0
+        if world is B.mover:                                # the object stays between its walls and moves where pushed
+            x, push = _row(channels, "position_x"), _row(channels, "push_x")
+            moved = np.diff(x)
+            if roles.get("goal_x") is None and (push != 0).any():
+                assert np.corrcoef(moved, push[1:])[0, 1] > 0
+        if world is B.stock:                                # nothing is sold that is not there
+            assert (_row(channels, "stock") >= -1e-9).all() and roles["deliveries"] in ("known", "past")
+            orders, came = _row(channels, "orders"), _row(channels, "deliveries")
+            assert any(np.array_equal(came[d:], orders[:-d]) for d in range(1, 15))     # what is ordered arrives, later
+        if world is B.tank:
+            assert (_row(channels, "level") >= 0).all() and set(np.unique(_row(channels, "valve") >= 0)) == {True}
+        if world is B.queue:
+            assert (_row(channels, "waiting") >= 0).all()
+    assert seen == {w.__name__ for w in B.WORLDS}
+
+
+def test_a_calendar_sells_nothing_when_closed_more_under_a_promotion_and_prepares_its_feasts():
+    rng = np.random.default_rng(2)
+    lifts = []
+    for _ in range(60):
+        channels = B.calendar(2048, "D", 7.0, rng)
+        names = [n for n, _, _, _ in channels]
+        assert all(r == "known" or n.startswith("sales") or n == "weather" for n, _, _, r in channels)
+        if "closed" in names:
+            closed = _row(channels, "closed") > 0
+            assert closed.any() and all(_row(channels, n)[closed].sum() == 0 for n in names if n.startswith("sales"))
+        if "promotion_0" in names and "closed" not in names:
+            on = _row(channels, "promotion_0") > 0
+            if on.any():
+                lifts.append(_row(channels, "sales_0")[on].mean() / max(_row(channels, "sales_0")[~on].mean(), 1e-9))
+    assert np.median(lifts) > 1.1
+    flag = np.zeros(20)
+    flag[10] = 1
+    np.testing.assert_allclose(B.ahead(flag, 3)[6:12], [0, 0.25, 0.5, 0.75, 1, 0])
