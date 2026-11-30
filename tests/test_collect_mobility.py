@@ -439,6 +439,12 @@ def test_a_refusal_stops_and_too_many_missing_files_are_an_error(tmp_path, monke
     with pytest.raises(urllib.error.HTTPError):
         M._fetch_all(jobs + [("https://example.org/refused", tmp_path / "r")], "toy")
     assert M._fetch_all([("https://example.org/refused", tmp_path / "r")] + jobs[:9], "toy", absent=(403, 404))[0] is None
+    assert M._fetch_all(jobs, "toy", workers=4) == M._fetch_all(jobs, "toy")
+    asked = []
+    monkeypatch.setattr(M, "fetch", lambda url, path, **kw: asked.append(url) or fake(url, path))
+    with pytest.raises(urllib.error.HTTPError):
+        M._fetch_all([("https://example.org/refused", tmp_path / "r")] + jobs * 50, "toy", workers=2)
+    assert len(asked) < 50                      # a refusal ends the requests
 
 
 def test_the_collectors_are_found_and_the_test_benchmarks_are_not_collected():

@@ -17,6 +17,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -44,20 +45,25 @@ def _soql(portal: str, dataset: str, **clauses) -> str:
         {f"${k}": v for k, v in clauses.items()}, quote_via=urllib.parse.quote)
 
 
-def _fetch_all(jobs, what: str, absent=(404,), **kw):
-    """[(url, path)] -> the paths, None where a file could not be had. A refusal (401, 403,
-    429, unless the source answers so for a file it does not have) stops the collector; more
-    than a fifth of the files missing is an error; the counts are printed."""
-    paths = []
-    for url, path in jobs:
+def _fetch_all(jobs, what: str, absent=(404,), workers: int = 1, **kw):
+    """[(url, path)] -> the paths, None where a file could not be had, `workers` requests at a
+    time. A refusal (401, 403, 429, unless the source answers so for a file it does not have)
+    stops the collector; more than a fifth of the files missing is an error; the counts are
+    printed."""
+    def one(job):
         try:
-            paths.append(fetch(url, path, **kw))
+            return fetch(*job, **kw)
         except urllib.error.HTTPError as e:
             if e.code in (401, 403, 429) and e.code not in absent:
                 raise
-            paths.append(None)
         except OSError:
-            paths.append(None)
+            pass
+
+    pool = ThreadPoolExecutor(workers)
+    try:
+        paths = list(pool.map(one, jobs))
+    finally:
+        pool.shutdown(cancel_futures=True)      # after a refusal, nothing more is asked
     came = sum(p is not None for p in paths)
     if (len(paths) - came) * 5 > len(paths):
         raise RuntimeError(f"{what}: {came} of {len(paths)} files came")
@@ -578,7 +584,7 @@ def tmas(raw: Path, out: Path) -> None:
                         group="station_id,direction,day,hours", order="station_id,direction,day,hours", limit=20000000)
             jobs.append((url, raw / "tmas" / str(year) / f"{state:02d}_{month:02d}.csv"))
             meta.append((state, year, month))
-    paths = _fetch_all(jobs, "tmas_H", timeout=1800)
+    paths = _fetch_all(jobs, "tmas_H", workers=4, timeout=1800)     # 5,400 answers of a quarter of a minute each
 
     def items():
         for state in sorted({m[0] for m in meta}):                 # one state at a time, all its years
