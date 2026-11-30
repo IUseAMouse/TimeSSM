@@ -48,7 +48,8 @@ def download(url: str, path: Path, headers: dict = UA, tries: int = 3, wait: flo
     """url -> path, whole or not at all. A server that closes the connection early leaves
     fewer bytes than the Content-Length it announced: that response is tried again and never
     takes the final name (a truncated archive would be read as the source from then on); an
-    answer without a body is refused the same way. An answer cut short is taken up where it
+    answer without a body, or a stream of no announced length that ends before its last
+    chunk, is refused the same way. An answer cut short is taken up where it
     stopped when the server accepts a byte range (a 29 GB archive does not come in three whole
     tries), and a try that went further than the one before does not count as failed. A
     connection refused, reset or silent past `timeout` is tried again as well; the last
@@ -73,6 +74,7 @@ def download(url: str, path: Path, headers: dict = UA, tries: int = 3, wait: flo
                         announced = whole
                     else:
                         whole = announced
+                    cut = False
                     try:
                         while chunk := r.read(1 << 20):
                             f.write(chunk)
@@ -80,6 +82,7 @@ def download(url: str, path: Path, headers: dict = UA, tries: int = 3, wait: flo
                     except http.client.IncompleteRead as e:
                         f.write(e.partial)
                         written += len(e.partial)
+                        cut = True
         except urllib.error.HTTPError:
             raise                               # the server answered: asking again changes nothing
         except (OSError, http.client.HTTPException) as e:
@@ -93,10 +96,10 @@ def download(url: str, path: Path, headers: dict = UA, tries: int = 3, wait: flo
             # not a file: kept, it would be read as a source that holds no data.
             failure = IOError(f"{url}: empty answer")
             continue
-        if announced is None or written == int(announced):
+        if written == int(announced) if announced is not None else not cut:
             tmp.rename(path)
             return path
-        failure = IOError(f"{url}: {written} bytes received of {announced} announced")
+        failure = IOError(f"{url}: {written} bytes received of {announced or 'a stream cut short'}")
         have = tmp.stat().st_size if announced is not None and written < int(announced) else 0
         if have > before:
             attempt = 0

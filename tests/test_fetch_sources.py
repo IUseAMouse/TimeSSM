@@ -55,6 +55,13 @@ def test_a_download_cut_short_is_tried_again_and_never_kept(tmp_path):
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
+            if self.path.startswith("/stream"):  # no length announced: chunks, the last one missing when cut
+                self.send_response(200)
+                self.send_header("Transfer-Encoding", "chunked")
+                self.end_headers()
+                whole = self.path == "/stream" and calls["n"] > 1
+                self.wfile.write(b"3e8\r\n" + body[:1000] + b"\r\n" + (b"fa0\r\n" + body[1000:] + b"\r\n0\r\n\r\n" if whole else b""))
+                return
             self.send_response(200)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -85,6 +92,13 @@ def test_a_download_cut_short_is_tried_again_and_never_kept(tmp_path):
         except IOError as e:
             assert "empty answer" in str(e) and not (tmp_path / "c.bin").exists()
         assert not (tmp_path / "b.bin").exists()
+        calls["n"] = 0
+        assert fb.download(f"{base}/stream", tmp_path / "s.bin", wait=0.0).read_bytes() == body and calls["n"] == 2
+        try:
+            fb.download(f"{base}/stream_dead", tmp_path / "d.bin", tries=2, wait=0.0)
+            raise AssertionError("a stream cut short was accepted")
+        except IOError as e:
+            assert "a stream cut short" in str(e) and not (tmp_path / "d.bin").exists()
         # An archive truncated by an earlier run is set aside and fetched again.
         fb.RAW = tmp_path
         (tmp_path / "flaky.zip").write_bytes(b"PK\x03\x04 not a whole archive")
