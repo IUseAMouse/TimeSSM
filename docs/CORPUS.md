@@ -20,7 +20,7 @@ s'arrête en le nommant s'il manque quelque chose : les modules Python `numpy`, 
 | `ext_b` | deuxième lot (`fetch_sources_b.py`, [DATA_b.md](DATA_b.md)) | `$DATA/ext_b` |
 | `ext_c` | troisième lot (`fetch_sources_c.py`, [DATA_c.md](DATA_c.md)) | `$DATA/ext_c` |
 | `ext_d` | quatrième lot, gardé en items avec noms, unités et rôles (`fetch_sources_d.py`, [DATA_d.md](DATA_d.md)) : les collecteurs de `scripts/collect_validated.txt` | `$DATA/ext_d` |
-| `synthetic` | les quatre familles synthétiques, à graine fixe : trois de séries seules, une d'items à rôles | `$DATA/syn_v4`, `syn_template`, `syn_v8`, `syn_items` |
+| `synthetic` | les familles synthétiques, à graine fixe : trois de séries seules, cinq d'items à rôles | `$DATA/syn_v4`, `syn_template`, `syn_v8`, `syn_items` |
 | `references` | GIFT-Eval et les séries de fev-bench, sur lesquelles rien ne doit être entraîné | `$DATA/gift_eval`, `$DATA/fev_series` |
 | `audit` | chaque racine réelle contre chaque référence, par valeur, à 5 fenêtres alignées | `$DATA/audit/*_verified_5.json` |
 | `merge` | toutes les racines réunies, sans les séries signalées, sans `weather` ni `wdi_A` | `$OUT` (défaut `$DATA/corpus`) |
@@ -48,23 +48,67 @@ sous-ensemble écrit, lu et audité (`$DATA/raw_d2/<source>`), et une reconstruc
 
 ## Les données synthétiques
 
-Quatre familles, toutes reconstruites à l'identique (graines fixes), un sous-ensemble par cadence et par générateur :
+Trois familles de séries seules et cinq familles d'items, toutes reconstruites à l'identique (graines fixes), un sous-ensemble par cadence et par générateur :
 
 | Famille | Script | Contenu | Séries | Points |
 |---|---|---|---|---|
 | v4 | `build_synthetic_v4.py` | sommes de cycles, bruit lisse, séries en rafales et intermittentes | 774 000 | 2.05 milliards |
 | formes répétées | `build_synthetic_template.py` | profils à angles répétés (palier de semaine, heure de pointe), tendance, saut de niveau | 193 500 | 0.51 milliard |
 | v8 | `build_synthetic_v8.py` | ARIMA avec GARCH et terme saisonnier, régimes de Markov, calendrier, croissance | 583 500 | 1.51 milliard |
-| items | `build_synthetic_items.py` | petits systèmes à rôles : pilotes, cibles, canaux qui répondent | 211 043 (32 250 items) | 0.56 milliard |
+| items : `items` | `build_synthetic_items.py` | cibles qui écoutent des pilotes (retard, mémoire, réponse, gain), canaux qui répondent | 211 043 (32 250 items) | 0.56 milliard |
+| items : `mixed` | idem | lignes qui sont des mélanges de sources cachées, chacune lue à son retard et par sa réponse ; dérive commune ; ligne somme | 187 929 (32 250 items) | 0.49 milliard |
+| items : `graph` | idem | causes en chaîne : chaque ligne écoute des lignes antérieures (médiateur, cause commune) et a peu de vie propre | 206 192 (32 250 items) | 0.55 milliard |
+| items : `state` | idem | grandeurs qui accumulent ce qu'on leur fait : pièce chauffée, cuve, stock à délai de livraison, file d'attente, objet poussé entre des murs, système linéaire à entrées | 129 158 (32 250 items) | 0.34 milliard |
+| items : `counts` | idem | comptages dont le taux est multiplié par ce qui est connu d'avance : prix, promotion et creux qui la suit, jour récurrent préparé, fermeture, réponse en V à une météo, plafond | 215 135 (32 250 items) | 0.57 milliard |
 
-Un item synthétique est fait de pilotes (une série des familles ci-dessus, connue d'avance ou seulement jusqu'à
+Les items synthétiques font 2.52 milliards de points (60 sous-ensembles `synth_<famille>_<cadence>`, 161 250 items).
+Chaque famille lie ses lignes d'une façon qui lui est propre : c'est la variété des mécanismes qui est cherchée,
+pas le volume. Un entraînement en tire la part fixée par `data.p_synth_items` (0.4 dans `configs/patched/trunk.yaml`),
+à égalité entre familles ; sans ce réglage elles sont tirées avec les sources réelles, selon leur taille.
+
+Dans la famille `items`, un item est fait de pilotes (une série des familles ci-dessus, connue d'avance ou seulement jusqu'à
 maintenant ; un train d'impulsions comme une promotion, connu ; un réglage tenu entre deux changements, une
 action), d'une à quatre cibles qui écoutent chacune une partie des pilotes (retard, mémoire éventuelle, une
 réponse parmi quatre : linéaire, saturée, à seuil, multiplicative ; un gain propre ; ou aucun effet), d'un facteur
 caché que plusieurs cibles peuvent partager, et de canaux qui répondent à une cible, aussitôt ou avec mémoire.
 Les rôles sont écrits avec les séries, comme pour les sources collectées.
 
-Les retards et la force des effets sont réglés sur les items réels du quatrième lot, mesurés item par item par
+Les quatre autres familles :
+
+- **`mixed`** : une à quatre sources cachées (une sur quatre est une dérive cumulée) ; chaque ligne mélange une à
+  trois sources, chacune à un retard tiré dans la même loi que ci-dessous et par une réponse parmi cinq (linéaire,
+  saturée, redressée, valeur absolue, carré), plus une série propre qui fait de 0 à 90 % de sa variance. Aucune
+  ligne n'est un pilote par nature : les rôles sont tirés (cible 60 %, connue d'avance 20 %, passée 20 %).
+- **`graph`** : une à plusieurs racines (les pilotes de la famille `items`), puis des nœuds qui écoutent un à
+  trois nœuds antérieurs. Sept nœuds sur dix n'ont presque pas de vie propre (bruit blanc, gain de 3 à 10).
+  Le dernier nœud est une cible ; les autres le sont à 70 %, sinon ce sont des mesures passées.
+- **`state`** : six petits mondes simulés pas à pas, à paramètres tirés. La consigne suit un plan indépendant de
+  la grandeur (une intervention) ou une règle qui la regarde (thermostat, maintien de niveau, réapprovisionnement
+  au seuil, effectif ajusté à la file, poursuite d'un but), une fois sur deux. Les réglages sont des actions ;
+  les consignes et les buts sont connus d'avance. Dans le stock régulé, les livraisons sont une mesure passée et
+  non une ligne connue d'avance : elles découlent des commandes futures, donc du stock futur.
+- **`counts`** : une à quatre cibles (ventes) partagent des jours récurrents, une fermeture et une météo ; chacune
+  a son prix et ses promotions. L'effet d'un jour récurrent peut commencer jusqu'à sept pas avant lui : c'est le
+  seul cas où une covariable connue d'avance agit avant sa date.
+
+Loi des liens par famille (`lag_law.py`, 24 items par sous-ensemble ; lien = corrélation absolue ≥ 0.3 entre
+une cible et le canal, au meilleur décalage) :
+
+| Famille, rôle du canal | Paires liées | Parmi elles : au même pas | Cible en retard de deux pas ou plus | Cible en avance de deux pas ou plus |
+|---|---|---|---|---|
+| `items`, connu d'avance | 27 % | 35 % | 34 % | 18 % |
+| `items`, réglage | 40 % | 11 % | 65 % | 15 % |
+| `mixed`, connu d'avance | 40 % | 29 % | 28 % | 35 % |
+| `graph`, connu d'avance | 34 % | 49 % | 25 % | 3 % |
+| `graph`, réglage | 38 % | 49 % | 30 % | 5 % |
+| `state`, connu d'avance | 55 % | 18 % | 63 % | 4 % |
+| `state`, réglage | 51 % | 6 % | 60 % | 26 % |
+| `counts`, connu d'avance | 25 % | 92 % | 2 % | 4 % |
+
+Seule la famille `items` a été réglée sur le réel ; les autres reprennent sa loi de retards sans réglage propre.
+Les réglages de `state` en avance sur la cible (26 %) sont ceux des mondes régulés, où la consigne suit la grandeur.
+
+Pour la famille `items`, les retards et la force des effets sont réglés sur les items réels du quatrième lot, mesurés item par item par
 `scripts/audit_alignment.py` (décalage du meilleur accord entre une cible et un canal, cycle journalier retiré) :
 
 | Covariables connues d'avance | Items réels (5 003 paires) | Items synthétiques (756 paires) |
