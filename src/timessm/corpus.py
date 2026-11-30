@@ -56,6 +56,13 @@ DEV_SUBSETS = ("favorita_sales", "favorita_transactions", "fred_md", "gfc12_load
 # multivariate dev (kelmarsh: power as target, wind as a future covariate).
 DEV_MULTI = ("beijing_air_quality", "PEMS08", "kelmarsh_power", "kelmarsh_rpm",
              "kelmarsh_temp", "kelmarsh_wind")
+# Whole sources of the fourth batch kept out of every training: items with the roles their
+# sources declare (drivers known in advance, co-measured quantities, settings), one or two per
+# domain, read to tell what reading an item is worth on sources never seen. The two chambers
+# are real interventions.
+DEV_ITEMS = ("urbanev_H", "drammen_buildings_H", "sgcc_renewables_15T", "uci_online_retail_D",
+             "cdc_nhsn_hospital_W", "caravan_camelsgb_D", "nantes_bikes_H", "t1d_uom_5T",
+             "causal_chamber_wind_S", "causal_chamber_light_S")
 DECIMATION = (2, 3, 4, 6, 8, 12)
 # Draw weight of each rate class.
 RATE_WEIGHT = {"S": 2.5, "5T": 3.5, "15T": 4.5, "H": 5.5, "D": 3.9, "W": 2.8, "M": 2.2,
@@ -142,7 +149,7 @@ def train_subsets(root, multivariate: bool = False) -> List[str]:
     """Every non-empty subset but the dev ones (and the multivariate dev ones for a
     multivariate run)."""
     manifest = json.loads((Path(root) / "manifest.json").read_text())
-    dev = set(DEV_SUBSETS) | (set(DEV_MULTI) if multivariate else set())
+    dev = set(DEV_SUBSETS) | set(DEV_ITEMS) | (set(DEV_MULTI) if multivariate else set())
     return sorted(n for n, r in manifest.items() if r["n_obs"] and n not in dev)
 
 

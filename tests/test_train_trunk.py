@@ -143,3 +143,14 @@ def test_recomputed_layers_give_the_same_loss_and_gradients():
         grads.append((loss.item(), [p.grad.clone() for p in model.parameters() if p.grad is not None]))
     assert grads[0][0] == pytest.approx(grads[1][0], rel=1e-6)
     assert all(torch.allclose(a, b, atol=1e-6) for a, b in zip(grads[0][1], grads[1][1]))
+
+
+def test_the_held_out_sources_of_the_fourth_batch_are_never_trained_on(tmp_path):
+    from timessm.corpus import DEV_ITEMS, train_subsets
+    root = _corpus(tmp_path)
+    manifest = json.loads((root / "manifest.json").read_text())
+    manifest[DEV_ITEMS[0]] = manifest["plant_H"]
+    (root / "manifest.json").write_text(json.dumps(manifest))
+    for multivariate in (False, True):
+        names = train_subsets(root, multivariate=multivariate)
+        assert "plant_H" in names and not set(names) & set(DEV_ITEMS)

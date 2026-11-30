@@ -43,7 +43,7 @@ from torch.utils.data import DataLoader
 
 from timessm.conditioned import (TARGET, ConditionedSSM, build_from_config,
                                  trunk_weights)
-from timessm.corpus import DEV_MULTI, WindowBatches, data_kwargs, train_subsets
+from timessm.corpus import DEV_ITEMS, DEV_MULTI, WindowBatches, data_kwargs, train_subsets
 from timessm.patched import PatchedSSM, next_patch_targets
 
 from train_patched import decay_groups, pinball, schedule
@@ -52,7 +52,7 @@ from train_patched import decay_groups, pinball, schedule
 # not a task of fev-bench (favorita, fred_md, the GEFCom loads, kdd2022 and m5 are), so that
 # the benchmark stays a test.
 GRAFT_DEV = ("alibaba_cluster_trace_2018", "LOS_LOOP", "cif_2016_12") + tuple(
-    n for n in DEV_MULTI if not n.startswith("kelmarsh"))
+    n for n in DEV_MULTI if not n.startswith("kelmarsh")) + DEV_ITEMS
 
 
 def item_losses(model: ConditionedSSM, x, y, w, roles, valid, levels, context_loss: float,
@@ -105,7 +105,8 @@ def dev_batches(cfg, model, n: int):
     if not names:
         return []
     out = []
-    for batch in batches(cfg, model, names, seed=10_007, p_flip=0.0, batch=dev_rows(cfg)):
+    for batch in batches(cfg, model, names, seed=10_007, p_flip=0.0, p_declared=1.0,
+                         batch=dev_rows(cfg)):
         out.append(batch)
         if len(out) >= n:
             break
