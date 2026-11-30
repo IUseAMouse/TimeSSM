@@ -19,7 +19,7 @@ family ties its rows in a way of its own:
 - state: a quantity that accumulates what is done to it (a heated room, a tank, a stock with
   delivery times, a queue, an object pushed between walls, a linear system with inputs). The
   setting follows a plan of its own, or a rule that watches the quantity;
-- calendar: counts whose rate is multiplied by what is known in advance: a price, a promotion
+- counts: counts whose rate is multiplied by what is known in advance: a price, a promotion
   and the dip after it, a day that comes back and is prepared for, a closure, a V-shaped
   answer to the weather, a ceiling.
 
@@ -294,7 +294,7 @@ def state(n: int, freq: str, season: float, rng) -> list:
     return WORLDS[rng.integers(len(WORLDS))](n, freq, season, rng)
 
 
-# ---------------------------------------------------------------- calendar: counts and what is known ahead
+# ---------------------------------------------------------------- counts: a rate and what is known ahead
 def ahead(flag: np.ndarray, lead: int) -> np.ndarray:
     """A flag and the `lead` steps before it, rising to it: what is prepared in advance."""
     out = flag.astype(np.float64)
@@ -303,7 +303,7 @@ def ahead(flag: np.ndarray, lead: int) -> np.ndarray:
     return out
 
 
-def calendar(n: int, freq: str, season: float, rng) -> list:
+def counts(n: int, freq: str, season: float, rng) -> list:
     shared, feasts = [], []
     for j in range(rng.integers(0, 3)):                 # days that come back, prepared for or not
         flag, every = np.zeros(n, np.float32), int(rng.integers(max(8, n // 20), max(9, n // 3)))
@@ -339,7 +339,9 @@ def calendar(n: int, freq: str, season: float, rng) -> list:
     return channels + ([] if weather is None else [("weather", weather, "", "known" if rng.random() < 0.6 else "past")])
 
 
-FAMILIES = {"items": driven, "mixed": mixed, "graph": graph, "state": state, "calendar": calendar}
+# The names are those of the subsets: none may be a kind of the families of series alone
+# (synth_calendar_<freq> is one of build_synthetic_v8).
+FAMILIES = {"items": driven, "mixed": mixed, "graph": graph, "state": state, "counts": counts}
 
 
 def build(args):

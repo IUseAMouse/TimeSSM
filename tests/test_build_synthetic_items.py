@@ -51,6 +51,11 @@ def test_every_family_is_written_with_roles_and_twice_the_same(tmp_path, monkeyp
         roles = [set(side["role"][side["item"] == i]) for i in range(30)]
         assert all("target" in r and r <= {"target", "known", "past", "action"} for r in roles)
         assert load_subsets(tmp_path / "a", [name])[name].synthetic
+    # No family takes the name of a kind of the series alone: their subsets would be the same files.
+    import build_synthetic_v4 as V4
+    import build_synthetic_v8 as V8
+    alone = {"template"} | {k for f in B.GRID for k in V8.kinds(f)} | {s[0].name.split("_")[1] for f in B.GRID for s in V4.specs(f)}
+    assert "calendar" in alone and not alone & set(B.FAMILIES)
     # Families draw from streams of their own: the first one is the family built before the others existed.
     assert not np.array_equal(np.load(tmp_path / "a" / "synth_mixed_H.values.npy")[:512],
                               np.load(tmp_path / "a" / "synth_graph_H.values.npy")[:512])
@@ -110,11 +115,11 @@ def test_the_worlds_do_what_their_setting_says():
     assert B.swell(spike).max() == np.exp(3.0) and np.isfinite(B.swell(np.ones(8))).all()
 
 
-def test_a_calendar_sells_nothing_when_closed_more_under_a_promotion_and_prepares_its_feasts():
+def test_counts_sell_nothing_when_closed_more_under_a_promotion_and_prepare_their_feasts():
     rng = np.random.default_rng(2)
     lifts = []
     for _ in range(60):
-        channels = B.calendar(2048, "D", 7.0, rng)
+        channels = B.counts(2048, "D", 7.0, rng)
         names = [n for n, _, _, _ in channels]
         assert all(r == "known" or n.startswith("sales") or n == "weather" for n, _, _, r in channels)
         if "closed" in names:
