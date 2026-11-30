@@ -59,6 +59,12 @@ def standard(x):
     return (x - x.mean()) / (x.std() or 1.0)
 
 
+def swell(x) -> np.ndarray:
+    """A positive level that swells and shrinks with a series (an outlier of the series is
+    held to six of its deviations)."""
+    return np.exp(0.5 * np.clip(standard(x), -6, 6))
+
+
 def series(n: int, freq: str, season: float, rng) -> np.ndarray:
     if rng.random() < 0.3:
         return sample_template(n, season, freq, rng)
@@ -185,7 +191,7 @@ def room(n, freq, season, rng):
 def tank(n, freq, season, rng):
     """A tank filled through a valve and drained by its own weight, up to its brim; the valve
     follows a plan or holds a level."""
-    inflow = rng.uniform(0.5, 2) * np.exp(0.5 * standard(series(n, freq, season, rng)))
+    inflow = rng.uniform(0.5, 2) * swell(series(n, freq, season, rng))
     drain, brim, gain = rng.uniform(0.02, 0.3), rng.uniform(10, 100), rng.uniform(0.05, 1)
     want = held(n, rng, 2, brim) if rng.random() < 0.5 else None
     plan = held(n, rng, 0, 1)
@@ -202,7 +208,7 @@ def tank(n, freq, season, rng):
 def stock(n, freq, season, rng):
     """A stock sold to a demand and refilled by orders that arrive after a delay, placed on a
     plan of their own (deliveries are then known ahead) or when the stock runs low."""
-    demand = rng.poisson(np.exp(rng.uniform(0, 3.5) + 0.5 * standard(series(n, freq, season, rng))))
+    demand = rng.poisson(math.exp(rng.uniform(0, 3.5)) * swell(series(n, freq, season, rng)))
     delay, mean = int(rng.integers(1, 15)), demand.mean() + 1e-9
     low = mean * delay * rng.uniform(0.8, 2.0)
     full = low + mean * rng.uniform(2, 20)
@@ -225,7 +231,7 @@ def queue(n, freq, season, rng):
     """A line of arrivals waiting for servers, whose number follows a plan or the length of
     the line (one more when it is long, one fewer when it is short)."""
     rate = math.exp(rng.uniform(0.5, 4))
-    arrivals = rng.poisson(rate * np.exp(0.5 * standard(series(n, freq, season, rng))))
+    arrivals = rng.poisson(rate * swell(series(n, freq, season, rng)))
     each = rate / rng.uniform(1, 8)                 # served by one server in a step
     long, review = rate * rng.uniform(1, 5), int(rng.integers(1, 20))
     plan = np.round(held(n, rng, 0.5, 1.5) * rate / each) if rng.random() < 0.5 else None

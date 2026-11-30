@@ -105,6 +105,9 @@ def test_the_worlds_do_what_their_setting_says():
         if world is B.queue:
             assert (_row(channels, "waiting") >= 0).all()
     assert seen == {w.__name__ for w in B.WORLDS}
+    # A series with one huge value does not make a demand no count can be drawn from.
+    spike = np.r_[np.zeros(4000), 1.0]
+    assert B.swell(spike).max() == np.exp(3.0) and np.isfinite(B.swell(np.ones(8))).all()
 
 
 def test_a_calendar_sells_nothing_when_closed_more_under_a_promotion_and_prepares_its_feasts():
