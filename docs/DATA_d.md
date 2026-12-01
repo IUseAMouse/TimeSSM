@@ -106,7 +106,7 @@ et leur première exécution complète échoue souvent sur un détail de format 
 
 ## État mesuré
 
-Relevé sur la machine de construction le 1er décembre 2026 à 12 h 30 UTC, à la clôture de la collecte
+Relevé sur la machine de construction le 1er décembre 2026 à 12 h 20 UTC, à la clôture de la collecte
 (`docs/corpus/ext_d.2026-12-01.manifest.json`) : la racine validée `ext_d`, après la promotion de 106 collecteurs,
 et le dossier d'attente `ext_d_stage`. Chaque collecteur promu a tourné en entier, son manifeste a été lu, ses
 séries ont été auditées par valeur contre GIFT-Eval et fev-bench (`audit_overlap.py`) et ses canaux contrôlés pour
@@ -268,7 +268,7 @@ reconstruction le retélécharge.
 | `paris_bikes_H` | ext_d | H | 161 | 161 | 6252434 | target | ODbL-1.0 |
 | `paris_multimodal_H` | ext_d | H | 427 | 2513 | 26704100 | target | ODbL-1.0 |
 | `paris_road_H` | ext_d | H | 1313 | 2415 | 285614178 | past, target | ODbL-1.0 |
-| `petrobras_3w_S` | ext_d | S | 200 | 1370 | 210346085 | past, target | CC-BY-4.0 |
+| `petrobras_3w_S` | ext_d | S | 200 | 1364 | 208947338 | past, target | CC-BY-4.0 |
 | `pvdaq_fleet_15T` | ext_d | 15T | 40 | 175 | 5073459 | known, past, target | CC-BY-4.0 |
 | `pvdaq_fleet_5T` | ext_d | 5T | 89 | 179 | 14213800 | known, past, target | CC-BY-4.0 |
 | `pvdaq_fleet_T` | ext_d | T | 67 | 211 | 86783585 | known, past, target | CC-BY-4.0 |
@@ -313,7 +313,7 @@ reconstruction le retélécharge.
 | `census_eits_M` | ext_d_stage | M | 237 | 1217 | 376932 | aucun | US government work (public domain) |
 | `census_eits_Q` | ext_d_stage | Q | 273 | 3930 | 402567 | aucun | US government work (public domain) |
 
-Total : 197 sous-ensembles, 3596583 séries, 22230191159 points.
+Total : 197 sous-ensembles, 3596577 séries, 22228792412 points.
 
 Ce que l'audit par valeur a signalé sur ces sous-ensembles (la fusion retire les séries signalées) :
 
@@ -367,3 +367,8 @@ Pas retenus dans ce lot (la collecte est close ; un lot suivant peut les reprend
 - **Une réponse sans longueur annoncée peut arriver coupée.** Deux portails publics ont rendu des tables coupées
   en pleine ligne, gardées comme entières ; `download` refuse désormais un flux qui s'arrête avant son dernier
   morceau. Les caches des 91 premiers collecteurs avaient déjà été supprimés et n'ont pas pu être revérifiés.
+- **Un capteur en panne écrit n'importe quoi.** Les puits de Petrobras portaient des températures de fond à
+  30 000, 2,9e15 et 1,7e38 °C sur six séries : une fenêtre qui contient la dernière déborde en float32. Trouvé par
+  le relevé des plus grandes valeurs de chaque sous-ensemble (`value_check.py`, 1er décembre) ; le collecteur fait
+  un trou d'une température au-delà de 1 000 °C. À faire pour tout nouveau collecteur : lire le maximum de chaque
+  canal avant de promouvoir.
