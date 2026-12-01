@@ -299,11 +299,19 @@ def pvdaq_channels(metrics) -> list:
     return found if any(role == "target" for _, _, _, role in found) else []
 
 
-def pvdaq_day(frame, columns):
+# What a channel of that unit can read. Outside: a logger's code (-999, -7999, 3276.7) or a
+# failed reading (a DC power of 1.3e8 kW).
+PVDAQ_RANGE = {"C": (-60.0, 150.0), "W/m^2": (-100.0, 2000.0), "m/s": (0.0, 100.0), "kW": (-1e5, 1e5), "W": (-1e8, 1e8)}
+
+
+def pvdaq_day(frame, columns, units):
     """One daily file -> (seconds [rows], values [rows, k]) of the wanted columns; the missing
-    marker of the source (-99999) is NaN."""
+    markers of the source (-99999, -999 and -7999 whatever the unit) and a value outside
+    PVDAQ_RANGE for the unit of its column are NaN."""
     values = numbers(frame, columns)
-    values[values <= -99999] = np.nan
+    values[(values <= -99999) | np.isin(values, (-999.0, -7999.0))] = np.nan
+    lo, hi = np.array([PVDAQ_RANGE[u] for u in units]).T
+    values[(values < lo) | (values > hi)] = np.nan
     return seconds_of(frame["measured_on"]), values
 
 
@@ -371,8 +379,8 @@ def pvdaq_fleet(raw: Path, out: Path) -> None:
         def items():
             for system, year, files, channels, s in plan:
                 if s == step:
-                    columns = [c for c, _, _, _ in channels]
-                    yield pvdaq_item(system, year, [pvdaq_day(pd.read_csv(p, low_memory=False), columns) for p in files],
+                    columns, units = [c for c, _, _, _ in channels], [u for _, _, u, _ in channels]
+                    yield pvdaq_item(system, year, [pvdaq_day(pd.read_csv(p, low_memory=False), columns, units) for p in files],
                                      channels, step)
 
         emit_items(out, subset, items(), {60: "T", 300: "5T", 900: "15T"}[step], "energy", "CC-BY-4.0",

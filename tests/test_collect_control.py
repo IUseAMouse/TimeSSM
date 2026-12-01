@@ -375,10 +375,10 @@ def test_real_well_instances_are_merged_without_repeating_a_second():
     assert "class" not in c and "state" not in c
     assert c["P-TPT"][2:] == ("Pa", "target") and c["QGL"][3] == "past"
     assert c["ABER-CKP"][3] == "" and c["ESTADO-DHSV"][3] == ""                  # openings and states: not said to be commands
-    # a failed temperature sensor (30,000 or 1.7e38 degC) is a hole; a pressure of any size is not judged
-    broken = instance("2013-12-10 00:00:00", 4, 1.5e9).assign(**{"T-TPT": [118.0, 1.7e38, 3.0e4, 118.5]})
+    # a failed temperature sensor (-999, 30,000 or 1.7e38 degC) is a hole; a pressure of any size is not judged
+    broken = instance("2013-12-10 00:00:00", 5, 1.5e9).assign(**{"T-TPT": [118.0, 1.7e38, 3.0e4, -999.0, 118.5]})
     c = named(next(K.well_items("WELL-00003", [broken])))
-    np.testing.assert_allclose(c["T-TPT"][1], [118.0, np.nan, np.nan, 118.5])
+    np.testing.assert_allclose(c["T-TPT"][1], [118.0, np.nan, np.nan, np.nan, 118.5])
     assert c["T-TPT"][1].dtype == np.float32 and (c["P-TPT"][1] >= 1.5e9).all()
 
 

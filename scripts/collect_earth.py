@@ -307,6 +307,7 @@ def mf_items(frame, time_column: str, channels, step: int):
     for j, (column, _, _) in enumerate(channels):
         if column in frame:
             x = numbers(frame[column])
+            x[x == 99999] = np.nan               # written for a visibility that was not read
             if "Q" + column in frame:
                 x[numbers(frame["Q" + column]) == 2] = np.nan
             values[:, j] = x
@@ -531,6 +532,7 @@ def ghcnh_item(station: str, frame):
         if column not in frame:
             return np.full(len(frame), np.nan)
         x = numbers(frame[column], np.float64)
+        x[x <= -999] = np.nan                    # forty stations write -999 for a humidity or a wind they do not have
         if column + "_Quality_Code" in frame:
             x[truth(frame[column + "_Quality_Code"].fillna("").astype(str).str.match(r"[2367a-z]"))] = np.nan
         return x
@@ -857,7 +859,7 @@ def eea_item(ident: str, frame):
         return None
     code, point = frame["Pollutant"].to_numpy(), pd.factorize(frame["Samplingpoint"], sort=True)[0]
     value, unit = numbers(frame["Value"]), frame["Unit"].to_numpy()
-    value[value <= -900] = np.nan                            # the fill value, whatever its flag says
+    value[(value <= -900) | (value >= 99999)] = np.nan       # the fill values, whatever their flag says
     order = np.lexsort((-point, code))                       # the first sampling point is written last
     lo, n = int(when.min()) // 3600, int(when.max()) // 3600 - int(when.min()) // 3600 + 1
     channels = []

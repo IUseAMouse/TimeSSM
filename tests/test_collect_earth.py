@@ -161,6 +161,8 @@ def test_meteofrance_rows_become_one_item_per_station():
     np.testing.assert_allclose(channel(item, "temperature")[1], [1.6, NAN, 1.1], rtol=1e-6)
     assert np.isnan(channel(item, "wind_speed")[1]).all()                              # its only value was doubtful
     assert channel(item, "humidity")[1][2] == 88 and np.isnan(channel(item, "pressure")[1]).all()
+    (coded,) = E.mf_items(hourly.assign(VV=np.float32(99999)), "AAAAMMJJHH", E.MF_HOURLY_CHANNELS, 3600)
+    assert np.isnan(channel(coded, "visibility")[1]).all()                             # 99999: a visibility that was not read
 
 
 # ---------------------------------------------------------------- MeteoSwiss, GeoSphere
@@ -292,6 +294,7 @@ def test_ghcnh_reports_become_hours():
     assert "sea_level_pressure" in [c[0] for c in sea["channels"]] and channel(sea, "sea_level_pressure")[1][0] == pytest.approx(1030.1)
     # A file without one of the columns still reads.
     assert np.isnan(channel(E.ghcnh_item("X", frame.drop(columns=["visibility", "sky_condition"])), "visibility")[1]).all()
+    assert np.isnan(channel(E.ghcnh_item("X", frame.assign(relative_humidity=-999.0)), "humidity")[1]).all()    # a code, not 999 % below zero
 
 
 def test_daily_rows_become_a_station_item():
@@ -419,6 +422,8 @@ def test_london_2017_and_italy_2004_are_cut_from_the_air_quality_stations():
     no2 = channel(london, "NO2")[1]
     assert london["start"] == CC.seconds("2016-12-31 22:00") and len(no2) == 2 + 24 * (365 + 181) + 1
     assert E.eea_item("FR_FR01001", eea_rows("FR/SPO-FR01001_8", 8, ["2026-01-01 00:00"], [9.0])) is None      # after the end
+    filled = E.eea_item("FR_FR01001", eea_rows("FR/SPO-FR01001_8", 8, ["2020-01-01 00:00", "2020-01-01 01:00", "2020-01-01 02:00"], [9.0, 99999.0, 7.0]))
+    np.testing.assert_allclose(channel(filled, "NO2")[1], [9.0, NAN, 7.0])            # 99999 flagged valid: a fill value all the same
     assert no2[:2].tolist() == [10.0, 11.0] and no2[-1] == 14.0 and np.isnan(no2[2:-1]).all()      # nothing of the window
     assert np.isfinite(channel(E.eea_item("FR_FR01001", frame), "NO2")[1]).sum() == 5
     italy = eea_rows("IT/SPO.IT0063A_8_chemi", 8, ["2004-06-01 00:00", "2004-12-01 00:00"], [40.0, 50.0])
