@@ -122,12 +122,13 @@ def test_pv_days_become_a_year_on_the_axis_of_the_system():
               "2010-06-10 00:01:00,0.156,-99999.0,18.722,-7.9901,10\n"
               "2010-06-10 00:03:00,6.331,764.31,23.677,839.94,10\n"
               "2010-06-10 00:04:00,6.331,-999.0,23.677,3276.7,10\n"
-              "2010-06-10 00:05:00,6.331,2.0e8,23.677,-7999.0,10\n")
+              "2010-06-10 00:05:00,6.331,2.0e8,23.677,-7999.3,10\n")
     channels = [("ac_power__423", "ac_power", "W", "target"), ("poa_irradiance__421", "poa_irradiance", "W/m^2", "known"),
                 ("module_temp_1__429", "module_temperature", "C", "past")]
     when, values = S.pvdaq_day(day, [c for c, _, _, _ in channels], [u for _, _, u, _ in channels])
     assert np.isnan(values[2, 0]) and np.isnan(values[:, 2]).all()              # the missing marker; a column this day lacks
     assert np.isnan(values[4:, :2]).all()                   # the loggers' codes, a power and an irradiance nothing reads
+    assert np.isfinite(S.pvdaq_day(day.assign(ambient_temp__428=300.0), ["ambient_temp__428"], ["C"])[1]).all()     # kelvins under "C"
     when, values = when[:4], values[:4]
     assert S.pvdaq_step(np.arange(0, 3600, 15)) == 60 and S.pvdaq_step(np.arange(37, 7200, 300)) == 300
     assert S.pvdaq_step(np.arange(0, 86400, 900)) == 900 and S.pvdaq_step(np.arange(0, 86400 * 9, 7200)) is None
