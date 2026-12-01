@@ -35,6 +35,10 @@ Relevé du 2026-11-29. Les tailles marquées « mesuré » viennent d'une exécu
 - CDIP : le serveur répond 404 quand une bouée n'a aucune température ; ces absences ne comptent pas comme fichiers manquants.
 - Partout : un refus du serveur (403, 429) arrête le collecteur ; plus d'un cinquième de fichiers manquants est une erreur.
 
+- **Stations de rayonnement, humidité** : les hygromètres des stations de référence rendent de -57 à 747 % avec un
+  drapeau de qualité à 0 ; une humidité hors de 0 à 110 % ou une température hors de -95 à 65 °C devient un trou
+  avant la moyenne des cinq minutes (`RADIATION_RANGE`).
+
 ## Non retenues
 
 - Caravan, partie `lamah` (LamaH-CE) : son fichier de licence dans l'archive maintient CC BY-SA 4.0 (partage à l'identique). Une ligne à ajouter à `CARAVAN_ARCHIVES` si cette licence est acceptée.

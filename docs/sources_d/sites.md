@@ -53,6 +53,13 @@ conservée) : le premier pas d'un item est la première étiquette lue, début o
 - **Drammen** : la longueur de l'en-tête varie (21 à 25 lignes) et un fichier porte des points-virgules en trop.
 - Durée : PVDAQ ≈ 2 à 4 h (117 000 petits fichiers), CKW ≈ 32 Go, Hill of Towie 15 Go.
 
+- **PVDAQ, codes des enregistreurs** : outre -99999, les fichiers portent -999, -7999, 3276,7 et ±13 127 (codes
+  d'enregistreurs), des puissances de 1,3e8 kW et des températures à 12 590 : les deux premiers codes et toute
+  valeur hors de la plage de son unité (`PVDAQ_RANGE`) deviennent des trous avant la moyenne par minute. Certains
+  systèmes donnent leurs températures en degrés Fahrenheit sous l'unité « C » : laissé tel quel.
+- **CARE, capteurs en panne** : températures à -273,15, 850, 1 044 ou 3 076 °C ; hors de -60 à 300 °C, un trou
+  (`CARE_RANGE`), appliqué à chaque extrait avant leur fusion.
+
 ## Non retenues
 
 - **PVDAQ, systèmes Pvoutput (1 456)** : seul un résumé journalier est public ; pas de covariable. **Systèmes

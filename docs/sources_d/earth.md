@@ -48,6 +48,15 @@ listages.
 - PAM : les adresses des ressources changent à chaque régénération (toujours passer par `package_show`) ; le téléchargement est redirigé vers une URL S3 signée. HDX est derrière un pare-feu applicatif : après une vingtaine de requêtes en une heure et demie (dont 14 fichiers pris à deux de front), l'API a répondu HTTP 202 avec un corps vide et l'en-tête `x-amzn-waf-action: challenge` ; les essais ont été arrêtés là. Le collecteur prend désormais un fichier à la fois toutes les 2 s, compte une réponse vide comme un fichier manquant et s'arrête avec un message clair si la fiche ne vient pas : ce collecteur peut donc échouer (bruyamment) sur une machine de construction.
 - GML : en-tête de longueur variable (lignes `#`), puis une ligne de noms sans `#` dans les fichiers horaires ; le dossier in-situ de CO annoncé n'existe pas (404).
 
+- **Codes de valeur manquante et lectures impossibles** (relevés le 1er décembre 2026 par le compte des codes et par
+  les extrêmes de chaque canal) : GHCNh écrit -999 pour une humidité ou un vent absents dans une quarantaine de
+  stations et porte des erreurs d'échelle (pression à 1,02e7 hPa, température à 378 °C) : les valeurs hors de
+  `GHCNH_RANGE` sont écartées avant la moyenne de l'heure. L'agence européenne de l'environnement marque valide
+  un 99999 dans une station : écarté comme les valeurs de remplissage négatives. Météo-France écrit 99999 pour
+  une visibilité non lue : trou. GeoSphere porte 322 vents à 2 890 m/s et 3 températures à 123 °C (`AT_RANGE`) ;
+  le sous-ensemble en place a été corrigé par la même règle sans refaire les six heures de téléchargement
+  (`geosphere_patch.py`, archivé avec les outils : aucune série n'y perd son premier ou son dernier point).
+
 ## Non retenues
 
 - OpenAQ (archive AWS) : la licence dépend de chaque fournisseur et ne se lit que par l'API v3, qui exige une clé ; l'essentiel recoupe l'AEE, EPA AQS et les jeux chinois.

@@ -41,6 +41,12 @@ exécution réelle du collecteur ; « estimé » = calcul à partir des tailles 
 - **M100** : `other.tar` n'est pas une baie ; les GPU sont numérotés 0, 1, 3, 4 ; noms de colonnes tronqués
   (`ps0_input_voltag_avg`).
 
+- **Petrobras 3W, capteurs en panne** : la température de fond `T-PDG` vaut -999, -270, 30 000, 2,9e15 ou 1,7e38 °C
+  sur sept items (la dernière fait déborder en float32 toute fenêtre qui la contient). Une température hors de
+  -100 à 1 000 °C devient un trou (`W3_RANGE`). Les pressions `P-JUS-CKP` d'un puits, mille fois celles des autres
+  (1,2 à 1,6e9 Pa), sont laissées : elles varient comme les autres. Trouvé le 1er décembre 2026 par le relevé des
+  extrêmes de chaque canal.
+
 ## Non retenues
 
 - **MIMIC-III Waveform Database, numériques** : ODbL 1.0 ; son usage pour entraîner un modèle publié repose sur
