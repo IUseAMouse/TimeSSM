@@ -106,16 +106,30 @@ et leur première exécution complète échoue souvent sur un détail de format 
 
 ## État mesuré
 
-Relevé sur la machine de construction le 30 novembre 2026 à 12 h UTC
-(`docs/corpus/ext_d.2026-11-30.manifest.json`) : la racine validée `ext_d`, après la promotion de 91 collecteurs.
-Chacun a tourné en entier, son manifeste a été lu, ses séries ont été auditées par valeur contre GIFT-Eval et
-fev-bench (`audit_overlap.py`) et ses canaux contrôlés pour l'alignement (`audit_alignment.py`). Le cache brut
-de ces collecteurs a été supprimé de la machine : une reconstruction le retélécharge.
+Relevé sur la machine de construction le 1er décembre 2026 à 12 h 30 UTC, à la clôture de la collecte
+(`docs/corpus/ext_d.2026-12-01.manifest.json`) : la racine validée `ext_d`, après la promotion de 106 collecteurs,
+et le dossier d'attente `ext_d_stage`. Chaque collecteur promu a tourné en entier, son manifeste a été lu, ses
+séries ont été auditées par valeur contre GIFT-Eval et fev-bench (`audit_overlap.py`) et ses canaux contrôlés pour
+l'alignement (`audit_alignment.py`). Le cache brut des 91 premiers a été supprimé de la machine : une
+reconstruction le retélécharge.
 
 | Sous-ensemble | Racine | Cadence | Items | Séries | Points | Rôles présents | Licence |
 |---|---|---|---|---|---|---|---|
 | `aemo_region_5T` | ext_d | 5T | 5 | 54 | 59971254 | known, past, target | AEMO Copyright Permissions (use for any purpose, with attribution) |
 | `aemo_unit_5T` | ext_d | 5T | 587 | 587 | 418204010 | target | AEMO Copyright Permissions (use for any purpose, with attribution) |
+| `agtransport_barge_counts_W` | ext_d | W | 15 | 15 | 16581 | target | Public Domain (U.S. Government work) |
+| `agtransport_barge_grain_W` | ext_d | W | 28 | 28 | 26564 | target | Public Domain (U.S. Government work) |
+| `agtransport_barge_rates_W` | ext_d | W | 7 | 21 | 25035 | past, target | Public Domain (U.S. Government work) |
+| `agtransport_coal_trains_W` | ext_d | W | 15 | 29 | 14616 | known, target | Public Domain (U.S. Government work) |
+| `agtransport_export_sales_W` | ext_d | W | 324 | 933 | 914364 | past, target | Public Domain (U.S. Government work) |
+| `agtransport_grain_car_orders_W` | ext_d | W | 125 | 417 | 194536 | past, target | Public Domain (U.S. Government work) |
+| `agtransport_grain_inspections_W` | ext_d | W | 78 | 78 | 142512 | target | Public Domain (U.S. Government work) |
+| `agtransport_grain_prices_W` | ext_d | W | 53 | 53 | 41676 | target | Public Domain (U.S. Government work) |
+| `agtransport_rail_carloads_W` | ext_d | W | 367 | 367 | 158104 | target | Public Domain (U.S. Government work) |
+| `agtransport_shuttle_turns_W` | ext_d | W | 21 | 35 | 14133 | known, target | Public Domain (U.S. Government work) |
+| `agtransport_truck_rates_W` | ext_d | W | 2197 | 4222 | 1054895 | past, target | Public Domain (U.S. Government work) |
+| `agtransport_truck_volumes_D` | ext_d | D | 2621 | 2621 | 10271630 | target | Public Domain (U.S. Government work) |
+| `agtransport_vessel_loading_W` | ext_d | W | 3 | 5 | 7284 | past, target | Public Domain (U.S. Government work) |
 | `azure_vm_2019_5T` | ext_d | 5T | 19371 | 58110 | 106010870 | aucun | CC-BY-4.0 |
 | `bdg2_sites_H` | ext_d | H | 2022 | 15362 | 267965848 | known, target | CC-BY-4.0 |
 | `bdg2_sites_held_H` | ext_d | H | 1031 | 8242 | 144153565 | known, target | CC-BY-4.0 |
@@ -135,10 +149,12 @@ de ces collecteurs a été supprimé de la machine : une reconstruction le reté
 | `caravan_hysets_D` | ext_d | D | 12150 | 81840 | 537769487 | known, target | CC-BY-4.0 |
 | `caravan_il_D` | ext_d | D | 95 | 842 | 8675652 | known, target | CC-BY-4.0 |
 | `caravan_lamah_D` | ext_d | D | 859 | 7678 | 57243752 | known, target | CC-BY-SA-4.0 |
+| `care_wind_10T` | ext_d | 10T | 36 | 482 | 34447841 | known, past, target | CC-BY-SA-4.0 |
 | `causal_chamber_light_S` | ext_d | S | 2 | 28 | 38708 | action, target | CC-BY-4.0 |
 | `causal_chamber_wind_S` | ext_d | S | 39 | 638 | 6991663 | action, past, target | CC-BY-4.0 |
 | `cdc_nhsn_hospital_W` | ext_d | W | 67 | 2263 | 476787 | past, target | Public Domain U.S. Government |
 | `cdc_wastewater_W` | ext_d | W | 3381 | 9441 | 1002950 | past, target | Public Domain U.S. Government |
+| `cdip_waves_30T` | ext_d | 30T | 197 | 979 | 135959313 | past, target | CDIP terms: may be redistributed and used without restriction |
 | `census_bfs_state_W` | ext_d | W | 51 | 204 | 221748 | past, target | US government work (public domain) |
 | `census_permits_place_M` | ext_d | M | 19840 | 54791 | 14735709 | past, target | US government work (public domain) |
 | `cesnet_ip_10T` | ext_d | 10T | 521 | 4481 | 166463798 | known | CC-BY-4.0 |
@@ -166,6 +182,9 @@ de ces collecteurs a été supprimé de la machine : une reconstruction le reté
 | `elexon_units_30T` | ext_d | 30T | 117 | 230 | 22271218 | known, target | BMRS Data Open Licence |
 | `emi_hydro_D` | ext_d | D | 50 | 110 | 2910177 | aucun | CC-BY-4.0 |
 | `emi_node_30T` | ext_d | 30T | 322 | 435 | 163394869 | aucun | CC-BY-4.0 |
+| `energinet_area_H` | ext_d | H | 2 | 53 | 8149991 | known, past, target | CC-BY-4.0 |
+| `energinet_gridarea_H` | ext_d | H | 35 | 35 | 1681560 | target | CC-BY-4.0 |
+| `energinet_industry_H` | ext_d | H | 34 | 34 | 1731341 | target | CC-BY-4.0 |
 | `esa_ad_mission1_15T` | ext_d | 15T | 15 | 163 | 5572896 | action, target | CC-BY-3.0-IGO |
 | `esa_ad_mission1_5T` | ext_d | 5T | 15 | 592 | 59215968 | action, past, target | CC-BY-3.0-IGO |
 | `esa_ad_mission1_T` | ext_d | T | 15 | 733 | 363431288 | action, past, target | CC-BY-3.0-IGO |
@@ -194,6 +213,7 @@ de ces collecteurs a été supprimé de la machine : une reconstruction le reté
 | `goiener_6_H` | ext_d | H | 3888 | 4040 | 130953635 | past, target | CC-BY-4.0 |
 | `greenhouse_challenge_2018_5T` | ext_d | 5T | 6 | 196 | 6486034 | action, known, target | CC0-1.0 |
 | `greenhouse_challenge_2019_5T` | ext_d | 5T | 6 | 381 | 17874867 | aucun | CC0-1.0 |
+| `hai_S` | ext_d | S | 28 | 1698 | 292398604 | aucun | CC-BY-SA-4.0 |
 | `heapo_15T` | ext_d | 15T | 1407 | 8462 | 548505036 | known, target | CC-BY-4.0 |
 | `heapo_D` | ext_d | D | 1284 | 9436 | 6731859 | known, past, target | CC-BY-4.0 |
 | `hill_of_towie_10T` | ext_d | 10T | 21 | 336 | 175642320 | known, past, target | CC-BY-4.0 |
@@ -210,6 +230,10 @@ de ces collecteurs a été supprimé de la machine : une reconstruction le reté
 | `meteoswiss_10T` | ext_d | 10T | 80 | 600 | 434626258 | aucun | CC-BY-4.0 |
 | `mimic3_numerics_T` | ext_d | T | 4588 | 34968 | 107852621 | aucun | ODbL-1.0 |
 | `mlab_ndt_D` | ext_d | D | 517 | 7216 | 10625492 | aucun | CC0-1.0 |
+| `mta_bridges_tunnels_D` | ext_d | D | 10 | 20 | 146100 | known, target | OPEN-NY Terms of Use |
+| `mta_bridges_tunnels_H` | ext_d | H | 20 | 58 | 3676248 | known, target | OPEN-NY Terms of Use |
+| `mta_bus_H` | ext_d | H | 403 | 806 | 46988448 | past, target | OPEN-NY Terms of Use |
+| `mta_subway_H` | ext_d | H | 428 | 856 | 73519420 | past, target | OPEN-NY Terms of Use |
 | `nantes_bikes_H` | ext_d | H | 68 | 136 | 7189646 | known, target | ODbL-1.0 |
 | `nantes_park_and_ride_H` | ext_d | H | 24 | 120 | 5449746 | target | ODbL-1.0 |
 | `nantes_parking_H` | ext_d | H | 32 | 154 | 9456207 | target | ODbL-1.0 |
@@ -222,6 +246,15 @@ de ces collecteurs a été supprimé de la machine : une reconstruction le reté
 | `norway_crisis_H` | ext_d | H | 1141 | 2287 | 30232536 | known, past, target | CC-BY-4.0 |
 | `nrel_solar_5T` | ext_d | 5T | 4876 | 4876 | 512565120 | aucun | NLR data notice (free use and copy, credit to DOE/NLR/Alliance) |
 | `nrel_solar_H` | ext_d | H | 4876 | 14628 | 128130197 | known, target | NLR data notice (free use and copy, credit to DOE/NLR/Alliance) |
+| `ntd_ridership_M` | ext_d | M | 2203 | 8648 | 1539994 | known, target | Public Domain (U.S. Government work) |
+| `nyc_311_inquiries_D` | ext_d | D | 3018 | 3018 | 8500720 | target | NYC Open Data (no restrictions on use) |
+| `nyc_311_requests_D` | ext_d | D | 186 | 740 | 3395239 | target | NYC Open Data (no restrictions on use) |
+| `nyc_ems_dispatch_D` | ext_d | D | 76 | 322 | 2230489 | target | NYC Open Data (no restrictions on use) |
+| `nyc_nypd_calls_D` | ext_d | D | 224 | 892 | 2715346 | target | NYC Open Data (no restrictions on use) |
+| `nyc_tlc_fhv_H` | ext_d | H | 263 | 263 | 13241080 | target | NYC Open Data (no restrictions on use) |
+| `nyc_tlc_fhvhv_H` | ext_d | H | 263 | 525 | 30658001 | past, target | NYC Open Data (no restrictions on use) |
+| `nyc_tlc_green_H` | ext_d | H | 263 | 523 | 57356616 | past, target | NYC Open Data (no restrictions on use) |
+| `nyc_tlc_yellow_H` | ext_d | H | 265 | 530 | 72449825 | past, target | NYC Open Data (no restrictions on use) |
 | `odisse_urgences_sos_W` | ext_d | W | 707 | 12741 | 3881977 | target | Licence Ouverte 2.0 |
 | `odre_gas_regional_H` | ext_d | H | 13 | 76 | 7091468 | known, past, target | Licence Ouverte 2.0 (Etalab) |
 | `omni_H` | ext_d | H | 1 | 13 | 6707750 | past, target | CC0-1.0 (NASA SPDF); CC-BY-4.0 (GFZ indices) |
@@ -243,7 +276,7 @@ de ces collecteurs a été supprimé de la machine : une reconstruction le reté
 | `quito_H` | ext_d | H | 12027 | 59826 | 918688056 | aucun | CC-BY-4.0 |
 | `rail_be_infrabel_D` | ext_d | D | 717 | 2118 | 7209614 | known, target | CC0-1.0 |
 | `rail_fi_digitraffic_D` | ext_d | D | 459 | 1544 | 5028168 | known, target | CC-BY-4.0 |
-| `rail_nl_rdt_D` | ext_d | D | 619 | 2413 | 9311237 | known, target | CC-BY-4.0 |
+| `rail_nl_rdt_D` | ext_d | D | 619 | 2413 | 6132661 | known, target | CC-BY-4.0 |
 | `rennes_bikes_H` | ext_d | H | 3 | 3 | 165846 | target | ODbL-1.0 |
 | `rki_emergency_D` | ext_d | D | 23 | 159 | 402098 | past, target | CC-BY-4.0 |
 | `rki_icu_district_D` | ext_d | D | 396 | 1891 | 3567349 | past, target | CC-BY-4.0 |
@@ -264,19 +297,23 @@ de ces collecteurs a été supprimé de la machine : une reconstruction le reté
 | `t1d_azt1d_5T` | ext_d | 5T | 25 | 99 | 1102138 | action, target | CC-BY-4.0 |
 | `t1d_hupa_ucm_5T` | ext_d | 5T | 25 | 165 | 2128314 | action, past, target | CC-BY-4.0 |
 | `t1d_uom_5T` | ext_d | 5T | 17 | 62 | 1529660 | action, target | CC-BY-4.0 |
+| `tmas_H` | ext_d | H | 18216 | 18216 | 1010733264 | target | Public Domain (U.S. Government work) |
 | `tor_network_D` | ext_d | D | 715 | 2045 | 2288127 | aucun | CC0-1.0 |
 | `tor_users_D` | ext_d | D | 261 | 516 | 2755745 | aucun | CC0-1.0 |
 | `uci_online_retail_D` | ext_d | D | 4526 | 8288 | 4234848 | past, target | CC-BY-4.0 |
 | `uk_crime_district_M` | ext_d | M | 358 | 5707 | 897782 | target | Open Government Licence v3.0 |
 | `uk_crime_force_M` | ext_d | M | 45 | 720 | 112803 | target | Open Government Licence v3.0 |
 | `urbanev_H` | ext_d | H | 275 | 2000 | 8688000 | known, target | CC0-1.0 |
+| `uscrn_H` | ext_d | H | 237 | 1497 | 160087543 | known, past, target | public domain (US Government work) |
 | `ushcn_D` | ext_d | D | 1218 | 6025 | 228377663 | aucun | CC-BY-4.0 |
 | `vitaldb_10S` | ext_d | 10S | 400 | 8856 | 9514168 | action, past, target | CC-BY-4.0 |
 | `wfp_food_prices_M` | ext_d | M | 2964 | 51157 | 3929532 | aucun | CC-BY-3.0-IGO |
 | `wiki_daily_100k_D` | ext_d | D | 100000 | 100000 | 274100000 | aucun | CC0-1.0 |
 | `wikipedia_articles_D` | ext_d | D | 190000 | 190000 | 92530000 | aucun | CC0-1.0 |
+| `census_eits_M` | ext_d_stage | M | 237 | 1217 | 376932 | aucun | US government work (public domain) |
+| `census_eits_Q` | ext_d_stage | Q | 273 | 3930 | 402567 | aucun | US government work (public domain) |
 
-Total : 161 sous-ensembles, 3542417 séries, 20258101323 points.
+Total : 197 sous-ensembles, 3596583 séries, 22230191159 points.
 
 Ce que l'audit par valeur a signalé sur ces sous-ensembles (la fusion retire les séries signalées) :
 
@@ -288,17 +325,18 @@ Ce que l'audit par valeur a signalé sur ces sous-ensembles (la fusion retire le
 | `faostat_production_A` | 6 sur 46 195 | M4 annuel | copies |
 | 37 autres sous-ensembles | 1 à 56 chacun | divers | coïncidences à 5-9 fenêtres |
 
-Pas encore validés :
+Pas retenus dans ce lot (la collecte est close ; un lot suivant peut les reprendre) :
 
 | Collecteur | État |
 |---|---|
-| `census_indicators` | en attente d'une décision : 198 de ses 1 217 séries mensuelles sont des copies de M4 mensuel ; une source dont un sixième est un jeu de test peut en contenir des versions révisées que l'audit par valeur ne voit pas |
-| `hai` | écrit après l'audit, à auditer |
-| `irish_meters` | trois écritures de date dans la même source, corrigé, à relancer |
-| `bts_ontime` | 348 fichiers reçus sur 468 au premier passage, relancé |
-| `energinet`, `nuuka_helsinki` | erreurs 504 et 500 du service, à relancer |
+| `census_indicators` | écrit, laissé dans le dossier d'attente : 198 de ses 1 217 séries mensuelles sont des copies de M4 mensuel ; une source dont un sixième est un jeu de test peut en contenir des versions révisées que l'audit par valeur ne voit pas |
+| `trafikkdata` | l'interface a coupé une fenêtre de réponses (« window w7 was cut by the API ») : le collecteur s'arrête plutôt que d'écrire des trous |
+| `scats_victoria` | aucun des 1 096 fichiers journaliers attendus dans les archives annuelles : leur arborescence a changé |
+| `irish_meters` | trois écritures de date dans la même source ; corrigé, pas relancé avec succès |
+| `bts_ontime` | 348 fichiers reçus sur 468 |
+| `nuuka_helsinki`, `energinet_municipalities` | erreurs 500 et 504 du service à chaque passage |
+| `snotel`, `scan` | refus 403 du service : non contourné |
 | `uk_ons` | jamais lancé : le service a limité les requêtes pendant l'exploration |
-| treize collecteurs (neige et sols, houle, comptages routiers, métro, taxis, fret) | lancés le 30 novembre, le disque les avait retenus |
 
 ## Ce que cette collecte a appris
 
@@ -316,3 +354,16 @@ Pas encore validés :
 - **Les limites de débit se respectent à la première réponse 429.** Deux scripts d'exploration ont continué après
   un refus (ONS britannique, Energinet). Les collecteurs s'arrêtent au premier refus ; `uk_ons` n'a jamais tourné
   en entier et doit être repris avec cette prudence.
+- **Les tests doivent tourner dans les bibliothèques de la machine qui construit.** Les collecteurs ont été écrits
+  et testés sous pandas 2 (horloges en nanosecondes), la machine de construction avait pandas 3 (microsecondes).
+  Deux défauts silencieux en sont venus : `eia930_H` (lot b) lisait des microsecondes comme des nanosecondes et
+  posait 69 000 heures sur 70 cases ; une ligne de la source néerlandaise datée de l'an 4202, que pandas 2 refuse
+  et que pandas 3 lit, étirait les quatre séries de la gare de Rotterdam sur 797 506 jours. Trouvés le
+  1er décembre par la lecture des longueurs médianes et des dates de fin de chaque sous-ensemble. Depuis :
+  `build_corpus.sh` commence par les tests du dépôt dans l'environnement du build, l'empreinte note les versions
+  de python, numpy et pandas, et aucune conversion d'horloge en entier ne suppose une unité.
+- **Une date fausse dans une source étire une grille.** Tout collecteur qui pose des événements sur une grille
+  doit borner les dates à la période de ses fichiers.
+- **Une réponse sans longueur annoncée peut arriver coupée.** Deux portails publics ont rendu des tables coupées
+  en pleine ligne, gardées comme entières ; `download` refuse désormais un flux qui s'arrête avant son dernier
+  morceau. Les caches des 91 premiers collecteurs avaient déjà été supprimés et n'ont pas pu être revérifiés.
