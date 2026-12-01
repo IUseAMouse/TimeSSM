@@ -8,13 +8,14 @@ et l'empreinte du dernier corpus construit, dans `docs/corpus/`.
 
     DATA=/workspace/data bash scripts/build_corpus.sh
 
-Le script enchaîne dix étapes. Chacune laisse un marqueur dans `$DATA/build_logs/` : relancer la commande
+Le script enchaîne onze étapes. Chacune laisse un marqueur dans `$DATA/build_logs/` : relancer la commande
 reprend là où elle s'était arrêtée. Avant la première, il vérifie ce dont les étapes ont besoin sur la machine et
 s'arrête en le nommant s'il manque quelque chose : les modules Python `numpy`, `pandas`, `pyarrow`, `scipy`,
-`h5py`, `datasets`, `huggingface_hub`, `torch`, et les outils `git`, `tar`, `unrar`, `unzip`.
+`h5py`, `datasets`, `huggingface_hub`, `torch`, `pytest`, et les outils `git`, `tar`, `unrar`, `unzip`.
 
 | Étape | Ce qu'elle fait | Sortie |
 |---|---|---|
+| `tests` | les tests du dépôt dans les bibliothèques de la machine : un collecteur écrit sous un pandas et lancé sous un autre a déjà rempli un sous-ensemble de travers sans lever d'erreur | |
 | `base` | télécharge et convertit `Salesforce/GiftEvalPretrain`, avec les fichiers d'identité des séries | `$DATA/base` |
 | `ext_a` | sources collectées, premier lot (`fetch_sources.py`, [DATA.md](DATA.md)) | `$DATA/ext_a` |
 | `ext_b` | deuxième lot (`fetch_sources_b.py`, [DATA_b.md](DATA_b.md)) | `$DATA/ext_b` |
@@ -40,6 +41,7 @@ procédure de [DATA_d.md](DATA_d.md). Une reconstruction ne dépend donc jamais 
 finir. Pour collecter aussi les autres : `python scripts/fetch_sources_d.py --all --raw $DATA/raw_d2 --out
 $DATA/ext_d_stage`, dans un dossier d'attente.
 
+À la clôture du 1er décembre 2026 : 106 collecteurs validés, 195 sous-ensembles, 22.2 milliards de points.
 Mesuré à la première collecte (29 et 30 novembre 2026, 91 collecteurs) : 505 Go de téléchargements sous
 `$DATA/raw_d2`, 77 Go une fois convertis (161 sous-ensembles, 20.3 milliards de points), une vingtaine d'heures
 pour les sources les plus lentes (hydrologie, API à débit limité), les familles lancées en parallèle. Sur un
@@ -131,11 +133,17 @@ la volée pendant l'entraînement) retardait l'effet de 0 à 24 pas à parts ég
   la liste que la source publie ce jour-là.
 - **Vérifiable :** `scripts/corpus_fingerprint.py compare ancienne.json nouvelle.json` dit quels sous-ensembles
   sont identiques, lesquels ont changé (et de combien de séries et de points), lesquels manquent. L'empreinte d'un
-  corpus qui a servi à un entraînement est versionnée dans `docs/corpus/`.
+  corpus qui a servi à un entraînement est versionnée dans `docs/corpus/` ; elle note les versions de python, numpy
+  et pandas de la machine qui l'a écrite.
+- **Dépendant des bibliothèques, si l'on n'y prend garde :** pandas 3 garde ses horloges en microsecondes et lit
+  des dates que pandas 2 refusait. Deux sous-ensembles en sont sortis faux sans erreur le 1er décembre 2026
+  (`eia930_H`, `rail_nl_rdt_D`), d'où l'étape `tests`. Les collecteurs ne supposent plus d'unité d'horloge.
 
 | Empreinte | Corpus | Entraînements qui l'ont lu |
 |---|---|---|
 | `docs/corpus/v11.fingerprint.json` | v11 : la base seule, 151 sous-ensembles, 1 243 558 séries, 8.08 milliards de points | `graft_s1`, `graft_u1` |
+| `docs/corpus/v12.fingerprint.json` | v12 : la recette du modèle publié reconstruite (base, lots a à c, synthétique), 317 sous-ensembles, 15.77 milliards de points ; `eia930_H` y est faux | aucun |
+| `docs/corpus/v13.fingerprint.json` | v13 : base, lots a à d, synthétique en séries et en items ; 572 sous-ensembles, 13 200 121 séries, 40.54 milliards de points (manifeste : `v13.manifest.json`) ; écrit sous python 3.12.3, numpy 2.5.5, pandas 3.1.1 | `trunk_v13` |
 
 ## Les règles d'exclusion
 
@@ -148,6 +156,11 @@ la volée pendant l'entraînement) retardait l'effet de 0 à 24 pas à parts ég
   39 et 54 sur 39 et 54 pour les indicateurs de la Banque mondiale).
 - `weather` est retiré en entier (ses stations sont dans `temperature_rain_with_missing`), `wdi_A` aussi
   (doublon de `worldbank_wdi_a`).
+- Dans v13, l'audit contre fev-bench vide trois sous-ensembles du dev (`gfc14_load`, `gfc17_load`, `kdd2022`) et
+  en entame quatre (`m5`, `fred_md`, `gfc12_load`, `favorita_transactions`) : ce sont des données de test de
+  fev-bench. Le score du dev se lit donc dans le corpus des contrôles (`data.dev_root`, v11), pas dans v13, où il
+  ne porterait plus que sur onze sous-ensembles sans le dire. **Le dev regarde des séries de fev-bench** : il
+  sert à suivre un run, pas à choisir un modèle.
 - Les sous-ensembles du dev (`DEV_SUBSETS`, `DEV_MULTI`, `DEV_ITEMS` dans `src/timessm/corpus.py`) restent dans le
   corpus et sont tenus hors de l'entraînement par leur nom, sauf `DEV_ITEMS`, qu'un contrôle laisse de côté et qu'un
   run final lit aussi (`data.train_on_dev_items`). `DEV_ITEMS` : dix sources entières du quatrième lot,
@@ -193,4 +206,9 @@ de l'époque (14 jeux de GIFT-Eval n'étaient pas audités par valeur, fev-bench
   La base et le quatrième lot, eux, les ont.
 - `eia930_H` (lot b) contenait la demande horaire des zones du réseau du Texas, la grandeur que notent quatre
   tâches de fev-bench ; le collecteur l'écarte depuis le 29 novembre 2026. Les corpus v8 à v11 la contenaient.
-- La plupart des collecteurs du quatrième lot ne sont pas encore dans la liste validée (état dans DATA_d.md).
+  Dans v12 ce sous-ensemble est faux (70 points par série, voir ci-dessus) : v12 n'a servi à aucun entraînement.
+- La base n'a pas d'étiquette de domaine dans son manifeste.
+- 36 séries de `china_air_quality` (base) font 397 335 pas pour 0,6 % de points observés : elles viennent telles
+  quelles de GiftEvalPretrain. Mesuré sur le tirage d'un entraînement : moins de 1 % des lignes d'un batch n'ont
+  aucun point observé, toutes sources confondues.
+- Neuf collecteurs du quatrième lot ne sont pas dans la liste validée (état et raisons dans DATA_d.md).
