@@ -299,19 +299,21 @@ def pvdaq_channels(metrics) -> list:
     return found if any(role == "target" for _, _, _, role in found) else []
 
 
-# What a channel of that unit can read. Below: the codes of the source and of the loggers
-# (-99999, -7999 written to within a dozen units). Above: other codes (3276.7, 13,127) and failed
-# readings (a DC power of 1.3e8 kW). Temperatures go up to 400: some systems give kelvins or
-# degrees Fahrenheit under the unit "C", and those are real readings.
-PVDAQ_RANGE = {"C": (-60.0, 400.0), "W/m^2": (-100.0, 2000.0), "m/s": (0.0, 100.0), "kW": (-1e3, 1e4), "W": (-5e3, 1e7)}
+# What a channel of that unit can read. Outside: codes of the loggers (3276.7, 13,127) and failed
+# readings (a DC power of 1.3e8 kW). The ranges are wide on purpose: some systems give kelvins or
+# degrees Fahrenheit under the unit "C", and one counts its production below zero (a total of
+# -8 to -24 kW that a tighter bound, or a test "near -7999", would take for the loggers' code).
+PVDAQ_RANGE = {"C": (-60.0, 400.0), "W/m^2": (-100.0, 2000.0), "m/s": (0.0, 100.0), "kW": (-1e4, 1e4), "W": (-1e7, 1e7)}
+PVDAQ_CODES = (-999.0, -7999.0)
 
 
 def pvdaq_day(frame, columns, units):
-    """One daily file -> (seconds [rows], values [rows, k]) of the wanted columns; a value
-    outside PVDAQ_RANGE for the unit of its column, and the code -999, are NaN."""
+    """One daily file -> (seconds [rows], values [rows, k]) of the wanted columns; the missing
+    marker of the source (-99999), the codes of the loggers (PVDAQ_CODES, exactly) and a value
+    outside PVDAQ_RANGE for the unit of its column are NaN."""
     values = numbers(frame, columns)
     lo, hi = np.array([PVDAQ_RANGE[u] for u in units]).T
-    values[(values < lo) | (values > hi) | (values == -999)] = np.nan
+    values[(values <= -99999) | np.isin(values, PVDAQ_CODES) | (values < lo) | (values > hi)] = np.nan
     return seconds_of(frame["measured_on"]), values
 
 
