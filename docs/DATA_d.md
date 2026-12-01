@@ -106,7 +106,7 @@ et leur première exécution complète échoue souvent sur un détail de format 
 
 ## État mesuré
 
-Relevé sur la machine de construction le 1er décembre 2026 à 12 h 20 UTC, à la clôture de la collecte
+Relevé sur la machine de construction le 1er décembre 2026 à 14 h UTC, à la clôture de la collecte
 (`docs/corpus/ext_d.2026-12-01.manifest.json`) : la racine validée `ext_d`, après la promotion de 106 collecteurs,
 et le dossier d'attente `ext_d_stage`. Chaque collecteur promu a tourné en entier, son manifeste a été lu, ses
 séries ont été auditées par valeur contre GIFT-Eval et fev-bench (`audit_overlap.py`) et ses canaux contrôlés pour
@@ -149,7 +149,7 @@ reconstruction le retélécharge.
 | `caravan_hysets_D` | ext_d | D | 12150 | 81840 | 537769487 | known, target | CC-BY-4.0 |
 | `caravan_il_D` | ext_d | D | 95 | 842 | 8675652 | known, target | CC-BY-4.0 |
 | `caravan_lamah_D` | ext_d | D | 859 | 7678 | 57243752 | known, target | CC-BY-SA-4.0 |
-| `care_wind_10T` | ext_d | 10T | 36 | 482 | 34447841 | known, past, target | CC-BY-SA-4.0 |
+| `care_wind_10T` | ext_d | 10T | 36 | 482 | 34442927 | known, past, target | CC-BY-SA-4.0 |
 | `causal_chamber_light_S` | ext_d | S | 2 | 28 | 38708 | action, target | CC-BY-4.0 |
 | `causal_chamber_wind_S` | ext_d | S | 39 | 638 | 6991663 | action, past, target | CC-BY-4.0 |
 | `cdc_nhsn_hospital_W` | ext_d | W | 67 | 2263 | 476787 | past, target | Public Domain U.S. Government |
@@ -201,7 +201,7 @@ reconstruction le retélécharge.
 | `geosphere_10T` | ext_d | 10T | 120 | 944 | 493864143 | aucun | CC-BY-4.0 |
 | `german_industry_15T` | ext_d | 15T | 50 | 50 | 1750920 | target | CC-BY-4.0 |
 | `ghcnd_D` | ext_d | D | 4000 | 17726 | 572921312 | aucun | Public domain (NOAA NCEI, no licence named) |
-| `ghcnh_H` | ext_d | H | 1491 | 6641 | 554849718 | aucun | CC0-1.0 |
+| `ghcnh_H` | ext_d | H | 1491 | 6640 | 554712491 | aucun | CC0-1.0 |
 | `gml_baseline_5T` | ext_d | 5T | 5 | 40 | 23136773 | known, past, target | CC0-1.0 (NOAA policy as the SURFRAD readme states it) |
 | `gml_flask_M` | ext_d | M | 97 | 521 | 134531 | aucun | CC0-1.0 |
 | `gml_insitu_H` | ext_d | H | 5 | 9 | 2547174 | aucun | CC0-1.0 |
@@ -268,10 +268,10 @@ reconstruction le retélécharge.
 | `paris_bikes_H` | ext_d | H | 161 | 161 | 6252434 | target | ODbL-1.0 |
 | `paris_multimodal_H` | ext_d | H | 427 | 2513 | 26704100 | target | ODbL-1.0 |
 | `paris_road_H` | ext_d | H | 1313 | 2415 | 285614178 | past, target | ODbL-1.0 |
-| `petrobras_3w_S` | ext_d | S | 200 | 1364 | 208947338 | past, target | CC-BY-4.0 |
+| `petrobras_3w_S` | ext_d | S | 200 | 1363 | 208458114 | past, target | CC-BY-4.0 |
 | `pvdaq_fleet_15T` | ext_d | 15T | 40 | 175 | 5073459 | known, past, target | CC-BY-4.0 |
-| `pvdaq_fleet_5T` | ext_d | 5T | 89 | 179 | 14213800 | known, past, target | CC-BY-4.0 |
-| `pvdaq_fleet_T` | ext_d | T | 67 | 211 | 86783585 | known, past, target | CC-BY-4.0 |
+| `pvdaq_fleet_5T` | ext_d | 5T | 89 | 177 | 14095158 | known, past, target | CC-BY-4.0 |
+| `pvdaq_fleet_T` | ext_d | T | 67 | 211 | 86720080 | known, past, target | CC-BY-4.0 |
 | `quito_10T` | ext_d | 10T | 21779 | 107728 | 636026112 | aucun | CC-BY-4.0 |
 | `quito_H` | ext_d | H | 12027 | 59826 | 918688056 | aucun | CC-BY-4.0 |
 | `rail_be_infrabel_D` | ext_d | D | 717 | 2118 | 7209614 | known, target | CC0-1.0 |
@@ -313,7 +313,7 @@ reconstruction le retélécharge.
 | `census_eits_M` | ext_d_stage | M | 237 | 1217 | 376932 | aucun | US government work (public domain) |
 | `census_eits_Q` | ext_d_stage | Q | 273 | 3930 | 402567 | aucun | US government work (public domain) |
 
-Total : 197 sous-ensembles, 3596577 séries, 22228792412 points.
+Total : 197 sous-ensembles, 3596573 séries, 22227978900 points.
 
 Ce que l'audit par valeur a signalé sur ces sous-ensembles (la fusion retire les séries signalées) :
 
@@ -367,8 +367,15 @@ Pas retenus dans ce lot (la collecte est close ; un lot suivant peut les reprend
 - **Une réponse sans longueur annoncée peut arriver coupée.** Deux portails publics ont rendu des tables coupées
   en pleine ligne, gardées comme entières ; `download` refuse désormais un flux qui s'arrête avant son dernier
   morceau. Les caches des 91 premiers collecteurs avaient déjà été supprimés et n'ont pas pu être revérifiés.
-- **Un capteur en panne écrit n'importe quoi.** Les puits de Petrobras portaient des températures de fond à
-  30 000, 2,9e15 et 1,7e38 °C sur six séries : une fenêtre qui contient la dernière déborde en float32. Trouvé par
-  le relevé des plus grandes valeurs de chaque sous-ensemble (`value_check.py`, 1er décembre) ; le collecteur fait
-  un trou d'une température au-delà de 1 000 °C. À faire pour tout nouveau collecteur : lire le maximum de chaque
-  canal avant de promouvoir.
+- **Un capteur en panne écrit n'importe quoi, et un code de valeur manquante ressemble à une mesure.** Le
+  1er décembre, trois relevés sur toutes les racines ont trouvé dans dix sous-ensembles de ce lot des valeurs
+  qu'aucun capteur ne donne : -999, -7999 et 99999 gardés comme des mesures (puits, parc solaire, météo horaire
+  mondiale, qualité de l'air européenne, Météo-France), une température de fond à 1,7e38 °C (une fenêtre qui la
+  contient déborde en float32), une pression à 1,02e7 hPa, un vent à 2 890 m/s, une humidité à 747 %. Là où le
+  collecteur moyennait plusieurs lectures, le code faussait la moyenne sans y apparaître (une humidité horaire de
+  -306 %). Règles retenues : un code ou une valeur hors de la plage de son unité devient un trou **avant** toute
+  moyenne ; une plage se choisit large et se vérifie sur les données, parce qu'une source étiquette mal ses
+  unités (kelvins ou degrés Fahrenheit sous « C », production comptée négative) et qu'une borne serrée coupe
+  alors du vrai signal ; tout sous-ensemble reconstruit est comparé série par série à l'ancien avant de le
+  remplacer. Avant de promouvoir un collecteur : `value_check.py`, `sentinel_check.py`, `range_check.py`,
+  `span_check.py`, `stretch_check.py` (archivés avec les outils de la collecte).

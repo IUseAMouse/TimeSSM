@@ -2031,8 +2031,8 @@
  },
  "ghcnh_H": {
   "subset": "ghcnh_H",
-  "n_series": 6641,
-  "n_obs": 554849718,
+  "n_series": 6640,
+  "n_obs": 554712491,
   "freq": "H",
   "median_length": 87648,
   "n_items": 1491,
@@ -2047,11 +2047,11 @@
    "wind_speed": ""
   },
   "dropped": {
-   "precipitation": 564,
+   "precipitation": 565,
    "visibility": 763,
    "cloud_cover": 803,
-   "pressure": 35,
-   "sea_level_pressure": 618,
+   "pressure": 32,
+   "sea_level_pressure": 621,
    "humidity": 389,
    "wind_speed": 435,
    "temperature": 252
@@ -3490,10 +3490,10 @@
  },
  "petrobras_3w_S": {
   "subset": "petrobras_3w_S",
-  "n_series": 1364,
-  "n_obs": 208947338,
+  "n_series": 1363,
+  "n_obs": 208458114,
   "freq": "S",
-  "median_length": 89787,
+  "median_length": 89687,
   "n_items": 200,
   "channels": {
    "ABER-CKGL": "",
@@ -3542,7 +3542,7 @@
    "QBS": 200,
    "QGL": 106,
    "T-MON-CKP": 186,
-   "T-PDG": 120,
+   "T-PDG": 121,
    "P-MON-CKP": 38,
    "T-JUS-CKP": 94,
    "P-ANULAR": 52,
@@ -3580,8 +3580,8 @@
  },
  "pvdaq_fleet_5T": {
   "subset": "pvdaq_fleet_5T",
-  "n_series": 179,
-  "n_obs": 14213800,
+  "n_series": 177,
+  "n_obs": 14095158,
   "freq": "5T",
   "median_length": 91940,
   "n_items": 89,
@@ -3600,8 +3600,8 @@
   },
   "dropped": {
    "dc_power": 6,
-   "poa_irradiance": 8,
-   "ambient_temperature": 8,
+   "poa_irradiance": 9,
+   "ambient_temperature": 9,
    "module_temperature": 10,
    "wind_speed": 8,
    "ac_power": 5,
@@ -3617,7 +3617,7 @@
  "pvdaq_fleet_T": {
   "subset": "pvdaq_fleet_T",
   "n_series": 211,
-  "n_obs": 86783585,
+  "n_obs": 86720080,
   "freq": "T",
   "median_length": 508320,
   "n_items": 67,
@@ -4804,7 +4804,7 @@
  "care_wind_10T": {
   "subset": "care_wind_10T",
   "n_series": 482,
-  "n_obs": 34447841,
+  "n_obs": 34442927,
   "freq": "10T",
   "median_length": 66280,
   "n_items": 36,
