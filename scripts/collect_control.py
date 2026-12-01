@@ -800,6 +800,7 @@ def t1d_uom(raw: Path, out: Path) -> None:
 W3_COMMIT = "bfa7a6480c16fc14c81e64a5139080a1c6b80980"      # dataset 2.0.0
 W3_GAP = 3600           # seconds without a row that end an item
 W3_INSTANCES = 1119     # instances of real wells at that commit
+W3_LIMIT = {"Pa": 1e9, "degC": 1e3}     # beyond, a failed sensor: T-PDG reads 1.7e38 degC, P-JUS-CKP 15,000 bar
 # Variable -> (unit, role), from dataset/dataset.ini. The file calls the chokes' openings and
 # the valves' states by those names and never says "command": a state can change on its own
 # (the event "spurious closure of DHSV" is one), so these channels keep the role "".
@@ -831,13 +832,14 @@ def well_items(well: str, frames, gap: int = W3_GAP):
     """The instances of one well (frames indexed by time, one row per second; the windows of
     neighbouring instances overlap) -> items without repeated seconds: the rows are merged on
     their time and cut where more than `gap` seconds are missing; inside an item a missing
-    second is a hole."""
+    second is a hole, and so is a pressure or a temperature beyond W3_LIMIT."""
     import pandas as pd
     cols = [c for c in W3_VARIABLES if any(c in f.columns for f in frames)]
     merged = pd.concat([f.reindex(columns=cols).astype(np.float32) for f in frames])
     merged = merged[~merged.index.duplicated()].sort_index()
     seconds = merged.index.astype("datetime64[s]").astype("int64").to_numpy()
     values = merged.to_numpy()
+    values = np.where(np.abs(values) > [W3_LIMIT.get(W3_VARIABLES[c][0], np.inf) for c in cols], np.nan, values)
     for rows in np.split(np.arange(len(seconds)), np.flatnonzero(np.diff(seconds) > gap) + 1):
         at = seconds[rows] - seconds[rows[0]]
         grid = steps_mean(at, values[rows], int(at[-1]) + 1)
