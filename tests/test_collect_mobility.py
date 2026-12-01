@@ -5,6 +5,7 @@ the real column names (header lines copied from the files of 2026-11-29). No net
 
 import io
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -171,13 +172,14 @@ RDT_ROWS = """Service:RDT-ID,Service:Date,Service:Type,Service:Company,Service:T
 19291984,2026-10-01,Stoptrein,DB,20236,false,false,24,175295126,ENHF,Münster (W) Zentrum Nord,2026-09-30T23:13:00+02:00,4,false,2026-09-30T23:14:00+02:00,4,false,false,2,2
 19291985,2026-10-01,Stoptrein,DB,20238,false,false,24,175295136,ENHF,Münster (W) Zentrum Nord,2026-10-02T00:13:00+02:00,8,false,2026-10-02T00:14:00+02:00,8,false,false,2,2
 19291986,2026-10-01,Stoptrein,DB,20240,true,false,0,175295146,ENHF,Münster (W) Zentrum Nord,2026-10-02T01:13:00+02:00,0,true,2026-10-02T01:14:00+02:00,0,true,false,2,2
+19291987,2026-10-01,Stoptrein,DB,20242,false,false,0,175295156,ENHF,Münster (W) Zentrum Nord,4202-07-02T01:13:00+02:00,0,false,4202-07-02T01:14:00+02:00,0,false,false,2,2
 """
 
 
 def test_dutch_stops_are_summed_per_station_and_local_day():
     table = M.rdt_days(pd.read_csv(io.StringIO(RDT_ROWS), dtype=str, usecols=M.RDT_COLUMNS))
     sep30, oct2 = CC.seconds("2026-09-30") // DAY, CC.seconds("2026-10-02") // DAY
-    assert table[["station", "day"]].values.tolist() == [["ENHF", sep30], ["ENHF", oct2], ["MUNST", sep30]]
+    assert table[["station", "day"]].values.tolist() == [["ENHF", sep30], ["ENHF", oct2], ["MUNST", sep30]]     # not the stop of the year 4202
     assert table.loc[1, ["planned", "trains", "cancelled", "delay_sum", "delay_n"]].tolist() == [2, 1, 1, 8, 1]
     enhf = channels({it["id"]: it for it in M.station_days(table, "min")}["ENHF"])
     np.testing.assert_array_equal(enhf["planned"][1], [1, np.nan, 2])          # 1 October: no row at any station
@@ -441,10 +443,10 @@ def test_a_refusal_stops_and_too_many_missing_files_are_an_error(tmp_path, monke
     assert M._fetch_all([("https://example.org/refused", tmp_path / "r")] + jobs[:9], "toy", absent=(403, 404))[0] is None
     assert M._fetch_all(jobs, "toy", workers=4) == M._fetch_all(jobs, "toy")
     asked = []
-    monkeypatch.setattr(M, "fetch", lambda url, path, **kw: asked.append(url) or fake(url, path))
+    monkeypatch.setattr(M, "fetch", lambda url, path, **kw: asked.append(url) or time.sleep(0.01) or fake(url, path))
     with pytest.raises(urllib.error.HTTPError):
         M._fetch_all([("https://example.org/refused", tmp_path / "r")] + jobs * 50, "toy", workers=2)
-    assert len(asked) < 50                      # a refusal ends the requests
+    assert len(asked) < 50                      # a refusal ends the requests (those under way finish)
 
 
 def test_the_collectors_are_found_and_the_test_benchmarks_are_not_collected():

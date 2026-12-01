@@ -409,6 +409,7 @@ INFRABEL_COLUMNS = ["DATDEP", "PTCAR_NO", "PTCAR_LG_NM_NL", "REAL_TIME_ARR", "RE
                     "PLANNED_TIME_DEP", "DELAY_ARR"]
 RDT = "https://opendata.rijdendetreinen.nl/public/services/services-{}.csv.gz"
 RDT_FILES = [str(y) for y in range(2019, 2026)] + [f"2026-{m:02d}" for m in range(1, 11)]
+RDT_DAYS = (seconds("2019-01-01") // DAY, _month_days(2026, 10)[1])       # those of the files, and the night after the last
 RDT_COLUMNS = ["Stop:Station code", "Stop:Arrival time", "Stop:Arrival delay", "Stop:Arrival cancelled",
                "Stop:Departure time", "Stop:Departure cancelled"]
 DIGITRAFFIC = "https://rata.digitraffic.fi/api/v1/trains/{}"
@@ -454,18 +455,20 @@ def infrabel_days(frame):
 def rdt_days(frame):
     """Rows of the Rijden de Treinen archive (a service at a stop; times are those of the
     timetable, delays in minutes) -> sums per (station code, day of the planned time at the
-    stop, on the Dutch clock)."""
+    stop, on the Dutch clock). A stop dated outside the days of the files is a wrong date: one
+    of Rotterdam, in the year 4202, ran the grid of its station to it (pandas 2 refuses the
+    date, pandas 3 reads it)."""
     import pandas as pd
     when = frame["Stop:Arrival time"].fillna(frame["Stop:Departure time"])
     keep = when.notna().to_numpy()
     flag = lambda c: (frame[c].fillna("").astype(str).str.lower() == "true").to_numpy()
     off = flag("Stop:Arrival cancelled") | (frame["Stop:Arrival time"].isna().to_numpy() & flag("Stop:Departure cancelled"))
     delay = np.where(off, np.nan, _number(frame["Stop:Arrival delay"]))
-    day = pd.to_datetime(when[keep].str.slice(0, 10), format="%Y-%m-%d").to_numpy().astype("datetime64[D]").astype(np.int64)
+    day = when[keep].str.slice(0, 10).to_numpy(dtype=str).astype("datetime64[D]").astype(np.int64)
     table = pd.DataFrame({"station": frame["Stop:Station code"].fillna("").astype(str).to_numpy()[keep], "day": day, "planned": 1.0,
                           "trains": (~off[keep]).astype(np.float64), "cancelled": off[keep].astype(np.float64),
                           "delay_sum": np.nan_to_num(delay[keep]), "delay_n": np.isfinite(delay[keep]).astype(np.float64)})
-    return table.groupby(["station", "day"], sort=True).sum().reset_index()
+    return table[table["day"].between(*RDT_DAYS)].groupby(["station", "day"], sort=True).sum().reset_index()
 
 
 def digitraffic_days(trains, day: int):
