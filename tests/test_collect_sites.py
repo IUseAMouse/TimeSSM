@@ -122,7 +122,8 @@ def test_pv_days_become_a_year_on_the_axis_of_the_system():
               "2010-06-10 00:01:00,0.156,-99999.0,18.722,-7.9901,10\n"
               "2010-06-10 00:03:00,6.331,764.31,23.677,839.94,10\n"
               "2010-06-10 00:04:00,6.331,-999.0,23.677,3276.7,10\n"
-              "2010-06-10 00:05:00,6.331,2.0e8,23.677,-7999.3,10\n")
+              "2010-06-10 00:05:00,6.331,-7988.1,23.677,-7999.3,10\n"
+              "2010-06-10 00:06:00,6.331,2.0e8,23.677,13127.0,10\n")
     channels = [("ac_power__423", "ac_power", "W", "target"), ("poa_irradiance__421", "poa_irradiance", "W/m^2", "known"),
                 ("module_temp_1__429", "module_temperature", "C", "past")]
     when, values = S.pvdaq_day(day, [c for c, _, _, _ in channels], [u for _, _, u, _ in channels])
