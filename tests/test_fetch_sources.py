@@ -153,3 +153,11 @@ def test_the_texas_grid_is_left_out_of_the_hourly_grid_monitor():
            "EBA.ERCO-SWPP.ID.H", "EBA.SWPP-ERCO.ID.H")
     kept = ("EBA.PJM-ALL.D.H", "EBA.ISNE-4001.D.H", "EBA.US48-ALL.D.H", "EBA.CAL-ALL.NG.SUN.H", "EBA.SWPP-MISO.ID.H")
     assert all(fb.eia930_excluded(s) for s in out) and not any(fb.eia930_excluded(s) for s in kept)
+
+
+def test_the_hourly_grid_monitor_lies_on_hours_whatever_the_clock_unit_of_pandas():
+    """pandas 2 keeps parsed stamps in nanoseconds, pandas 3 in microseconds: read as
+    nanoseconds there, 69,000 hours fell on 70 slots."""
+    fb = _load("fetch_sources_b")
+    x = fb.eia930_series([["20240102T03", "7"], ["20240101T00Z", 5], ["20240101T02", "x"]])
+    assert len(x) == 28 and x[0] == 5 and x[27] == 7 and np.isnan(x[1:27]).all()

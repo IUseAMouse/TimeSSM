@@ -7,6 +7,9 @@
 #     EXPECT=docs/corpus/fingerprint.json bash scripts/build_corpus.sh
 #
 # Steps, each one skipped when its marker $LOGS/<step>.done exists (a rerun resumes):
+#   tests       the tests of the repository in the libraries of this machine (the collectors
+#               were written under one pandas and run under another: read as nanoseconds, the
+#               hourly stamps of a source of corpus v12 fell on one slot in a thousand)
 #   base        GiftEvalPretrain downloaded and converted, with identity files   -> $BASE
 #   ext_a       collected sources, first batch  (fetch_sources.py,   docs/DATA.md)   -> $DATA/ext_a
 #   ext_b       collected sources, second batch (fetch_sources_b.py, docs/DATA_b.md) -> $DATA/ext_b
@@ -36,7 +39,7 @@ LOGS=${LOGS:-$DATA/build_logs}
 PY=${PY:-python}
 WORKERS=${WORKERS:-16}
 JEPA=${JEPA:-$(cd .. && pwd)/TimeJEPA}          # the evaluation repository: export_fev_series.py
-STEPS=${STEPS:-"base ext_a ext_b ext_c ext_d synthetic references audit merge fingerprint"}
+STEPS=${STEPS:-"tests base ext_a ext_b ext_c ext_d synthetic references audit merge fingerprint"}
 DROP_SUBSETS=${DROP_SUBSETS:-"weather wdi_A"}  # the rule of corpus v6 (docs/DATA.md)
 MIN_ALIGNED=${MIN_ALIGNED:-5}
 EXPECT=${EXPECT:-}
@@ -56,6 +59,7 @@ collected() {   # collected <step> <log>: a collector's failures stop the build
   fi
 }
 
+step_tests() { $PY -m pytest tests -q -x -p no:cacheprovider; }
 step_base() {
   [ -f "$BASE/manifest.json" ] && { say "base: $BASE exists, kept"; return 0; }
   $PY scripts/build_corpus_v4.py download --raw "$DATA/raw" &&
@@ -85,7 +89,7 @@ step_audit() {
       [ -f "${out%.json}_verified_${MIN_ALIGNED}.json" ] && continue
       say "audit: $(basename "$root") against $ref"
       $PY scripts/audit_overlap.py --gift "$DATA/$ref" --corpus "$root" --out "$out" \
-        --verify --all --min-aligned "$MIN_ALIGNED" --workers 8 || return 1
+        --verify --all --min-aligned "$MIN_ALIGNED" --workers "$WORKERS" || return 1
     done
   done
 }
@@ -110,7 +114,7 @@ step_fingerprint() {
 # What the steps need on a new machine, checked before hours of downloads: a collector that
 # lacks a module or a tool fails on its source alone, long after the build has started.
 missing=""
-for module in numpy pandas pyarrow scipy h5py datasets huggingface_hub torch; do
+for module in numpy pandas pyarrow scipy h5py datasets huggingface_hub torch pytest; do
   $PY -c "import $module" 2>/dev/null || missing="$missing python:$module"
 done
 for tool in git tar unrar unzip; do

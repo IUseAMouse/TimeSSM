@@ -590,6 +590,17 @@ def eia930_excluded(series_id: str) -> bool:
     return "ERCO" in series_id or series_id.startswith("EBA.TEX-")
 
 
+def eia930_series(data) -> np.ndarray:
+    """[[stamp, value]] of the bulk file -> the values on the hourly grid of their span. Stamps
+    read "20150701T05Z" in older files, "20150701T05" in newer ones, UTC both; values come as
+    strings in the current files, numbers in older ones."""
+    stamps = pd.to_datetime([str(d).rstrip("Z") for d, _ in data], format="%Y%m%dT%H")
+    hours = stamps.to_numpy().astype("datetime64[h]").astype(np.int64)     # whatever unit pandas keeps its clocks in
+    x = np.full(hours.max() - hours.min() + 1, np.nan, dtype=np.float32)
+    x[hours - hours.min()] = pd.to_numeric(pd.Series([v for _, v in data]), errors="coerce").to_numpy(np.float32)
+    return x
+
+
 def eia930():
     """EIA-930 hourly grid monitor: demand, forecast, generation by fuel and interchange of
     every balancing authority but the Texas grid (eia930_excluded), UTC series only."""
@@ -601,17 +612,8 @@ def eia930():
         for line in f:
             item = json.loads(line)
             data = item.get("data")
-            if item.get("f") != "H" or not data or eia930_excluded(str(item.get("series_id", ""))):
-                continue
-            # Times read "20150701T05Z" in older files, "20150701T05" in newer ones, UTC both.
-            stamps = [str(d).rstrip("Z") for d, _ in data]
-            hours = pd.to_datetime(stamps, format="%Y%m%dT%H").asi8 // 3_600_000_000_000
-            x = np.full(hours.max() - hours.min() + 1, np.nan, dtype=np.float32)
-            # Values come as strings in the current files, numbers in older ones.
-            values = pd.to_numeric(pd.Series([v for _, v in data]), errors="coerce")
-            values = values.to_numpy(np.float32)
-            x[hours - hours.min()] = values
-            rows.append(x)
+            if item.get("f") == "H" and data and not eia930_excluded(str(item.get("series_id", ""))):
+                rows.append(eia930_series(data))
     emit("eia930_H", rows, "H", "energy", "Public domain (US EIA)",
          "https://www.eia.gov/electricity/gridmonitor/")
 

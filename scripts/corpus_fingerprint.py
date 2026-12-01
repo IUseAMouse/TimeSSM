@@ -63,9 +63,11 @@ def fingerprint(root: Path, workers: int = 8) -> dict:
             hashes = dict(pool.map(_subset, jobs))
     subsets = {n: {"freq": r.get("freq"), "n_series": int(r["n_series"]), "n_obs": int(r["n_obs"]),
                    **hashes[n]} for n, r in sorted(manifest.items())}
+    import pandas
     return {"subsets": subsets, "n_subsets": len(subsets),
             "n_series": sum(r["n_series"] for r in subsets.values()),
-            "n_obs": sum(r["n_obs"] for r in subsets.values())}
+            "n_obs": sum(r["n_obs"] for r in subsets.values()),
+            "written_with": {"python": sys.version.split()[0], "numpy": np.__version__, "pandas": pandas.__version__}}
 
 
 def compare(a: dict, b: dict) -> dict:

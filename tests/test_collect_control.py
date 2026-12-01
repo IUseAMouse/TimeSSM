@@ -135,9 +135,11 @@ def test_a_pickled_frame_is_read_without_running_what_it_names():
     assert values.tolist() == [1, 1] and values.dtype == np.uint8
     assert [str(pd.Timestamp(s, unit="s").round("ms")) for s in seconds] == ["2003-02-20 13:51:27.280000",
                                                                             "2003-02-21 01:36:27.350000"]
-    # a frame pickled today reads the same way
+    # a frame pickled today reads the same way (its labels as Python strings, as in the files:
+    # pandas 3 would write them through pyarrow, which the reader refuses)
     stamps = pd.DatetimeIndex(["2000-01-01 00:06:45.177", "2000-01-01 00:21:45.177", "2000-01-01 00:36:45.180"], name="datetime")
-    frame = pd.DataFrame({"channel_63": np.array([0.47349381, 0.5, 0.25], dtype=np.float32)}, index=stamps)
+    labels = lambda *names: pd.Index(names, dtype=object)
+    frame = pd.DataFrame(np.array([[0.47349381], [0.5], [0.25]], dtype=np.float32), index=stamps, columns=labels("channel_63"))
     seconds, values = K.pickled_series(pickle.dumps(frame, protocol=5))
     np.testing.assert_allclose(seconds - K.ESA_T0, [405.177, 1305.177, 2205.18], atol=1e-6)
     np.testing.assert_allclose(values, [0.47349381, 0.5, 0.25], rtol=1e-6)
@@ -145,7 +147,7 @@ def test_a_pickled_frame_is_read_without_running_what_it_names():
     with pytest.raises(pickle.UnpicklingError, match="not part of a pickled frame"):
         K.pickled_series(pickle.dumps(print))
     with pytest.raises(ValueError, match="not one column"):
-        K.pickled_series(pickle.dumps(pd.DataFrame({"a": [1.0], "b": [2]}, index=stamps[:1])))
+        K.pickled_series(pickle.dumps(pd.DataFrame([[1.0, 2.0]], index=stamps[:1], columns=labels("a", "b"))))
 
 
 def test_esa_channels_go_on_the_grid_of_their_rate_with_the_commands_executed():
