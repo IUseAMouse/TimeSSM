@@ -30,7 +30,6 @@ a finished or running run and trains nothing:
 
 import argparse
 import json
-import netrc
 import os
 import time
 import uuid
@@ -140,11 +139,13 @@ def flat(row: dict, prefix: str = "") -> dict:
 
 
 def has_wandb_key() -> bool:
-    if os.environ.get("WANDB_API_KEY"):
-        return True
+    """Whether W&B finds a key on this machine (environment or login file). Asked to W&B itself:
+    its login writes the file under the name of its server, which is not the same from one
+    version to the next (a run started without its logger because we looked for the old one)."""
     try:
-        return netrc.netrc().authenticators("api.wandb.ai") is not None
-    except (OSError, netrc.NetrcParseError):
+        import wandb
+        return bool(wandb.api.api_key)
+    except Exception:
         return False
 
 
