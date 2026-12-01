@@ -94,6 +94,19 @@ def test_a_few_steps_train_the_whole_model_and_resume(tmp_path, monkeypatch):
     assert max(int(r["step"]) for r in rows) == 7   # steps 6 and 7 were run after the resume
 
 
+def test_the_held_out_score_is_read_in_dev_root_when_one_is_named(tmp_path, monkeypatch):
+    root, read = _corpus(tmp_path), []
+    monkeypatch.setattr(TT, "dev_score", lambda model, where, **kw: read.append(where) or {"all": 1.0})
+    cfg = _config(tmp_path, root, steps=3)
+    _run(cfg, tmp_path, monkeypatch)
+    cfg.data.dev_root, cfg.run.name = "/elsewhere", "u"
+    path = tmp_path / "cfg.yaml"
+    OmegaConf.save(cfg, path)
+    monkeypatch.setattr(sys, "argv", ["train_trunk.py", "--config", str(path)])
+    TT.main()
+    assert read == [str(root), "/elsewhere"]
+
+
 def test_two_processes_share_the_rows_and_draw_their_own_batches(tmp_path, monkeypatch):
     root = _corpus(tmp_path)
     first = lambda seed: next(iter(WindowBatches(root, 6, 256, patch=16, seed=seed, groups=2)))[0]

@@ -12,7 +12,9 @@ Writes <run.out>/<run.name>/{config.yaml, metrics.csv, <run.name>.ckpt}; a run w
 checkpoint exists resumes from it. The checkpoint is Lightning's: `state_dict` holds the
 averaged weights under `model.` (what the evaluation harness loads), `current_model_state`
 the last ones. Every `run.eval_every` steps the averaged weights are scored on the held-out
-subsets, by the first process only.
+subsets, by the first process only; `data.dev_root` names the corpus they are read in when
+it is not the one trained on (an audit against a benchmark that holds them takes their series
+out of a corpus, and the score would silently be that of fewer subsets).
 """
 
 import argparse
@@ -63,7 +65,7 @@ class Trunk(pl.LightningModule):
         if not self.trainer.is_global_zero:
             return
         cfg = self.cfg
-        scores = {f"dev/{k}": v for k, v in dev_score(self.model, cfg.data.root).items()}
+        scores = {f"dev/{k}": v for k, v in dev_score(self.model, cfg.data.get("dev_root") or cfg.data.root).items()}
         if isinstance(self.model, ConditionedSSM):
             if self.held is None:
                 self.held = dev_batches(cfg, self.model, cfg.run.get("dev_batches", 16))
