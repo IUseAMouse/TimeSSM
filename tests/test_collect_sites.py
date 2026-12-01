@@ -130,7 +130,7 @@ def test_pv_days_become_a_year_on_the_axis_of_the_system():
     when, values = S.pvdaq_day(day, [c for c, _, _, _ in channels], [u for _, _, u, _ in channels])
     assert np.isnan(values[2, 0]) and np.isnan(values[:, 2]).all()              # the missing marker; a column this day lacks
     assert np.isnan(values[4:7, :2]).all()                  # the loggers' codes, a power and an irradiance nothing reads
-    assert values[7, 0] == np.float32(-7988.1)              # a production counted below zero, near the code: a reading
+    assert values[7, 0] == -7988.1                          # a production counted below zero, near the code: a reading
     assert np.isfinite(S.pvdaq_day(day.assign(ambient_temp__428=300.0), ["ambient_temp__428"], ["C"])[1]).all()     # kelvins under "C"
     when, values = when[:4], values[:4]
     assert S.pvdaq_step(np.arange(0, 3600, 15)) == 60 and S.pvdaq_step(np.arange(37, 7200, 300)) == 300
