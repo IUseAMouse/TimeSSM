@@ -800,10 +800,10 @@ def t1d_uom(raw: Path, out: Path) -> None:
 W3_COMMIT = "bfa7a6480c16fc14c81e64a5139080a1c6b80980"      # dataset 2.0.0
 W3_GAP = 3600           # seconds without a row that end an item
 W3_INSTANCES = 1119     # instances of real wells at that commit
-# Outside, a failed sensor: T-PDG reads -999, 30,000, 2.9e15 and 1.7e38 degC on seven items (a
-# window that holds the last overflows float32). The pressures of one well, a thousand times
+# Outside, a failed sensor: T-PDG reads -999, -270, 30,000, 2.9e15 and 1.7e38 degC on seven items
+# (a window that holds the last overflows float32). The pressures of one well, a thousand times
 # those of the others, are left: they vary as the others do.
-W3_RANGE = {"degC": (-273.15, 1e3)}
+W3_RANGE = {"degC": (-100.0, 1e3)}
 # Variable -> (unit, role), from dataset/dataset.ini. The file calls the chokes' openings and
 # the valves' states by those names and never says "command": a state can change on its own
 # (the event "spurious closure of DHSV" is one), so these channels keep the role "".

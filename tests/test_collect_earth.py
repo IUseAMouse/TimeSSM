@@ -203,6 +203,8 @@ def test_geosphere_stations_and_answers():
     when, values = E.at_table(io.StringIO(AT_FILE))
     assert when.tolist() == [CC.seconds("2015-01-01 00:00"), CC.seconds("2015-01-01 00:10")] and values.shape == (2, 8)
     np.testing.assert_allclose(values[1], [-6.6, 91, 940.7, 0.5, 0.8, 0.0, 0, 0], rtol=1e-6)
+    broken = E.at_table(io.StringIO(AT_FILE.replace(",0.5,0.8,", ",2890.0,2890.0,").replace(",-6.4,", ",123.1,")))[1]
+    np.testing.assert_allclose(broken, [[NAN, 91, 940.8, 0.4, 0.7, 0.0, 0, 0], [-6.6, 91, 940.7, NAN, NAN, 0.0, 0, 0]], rtol=1e-6)   # failed sensors
     # Two years of the parameters of a station stay under the million values a request may ask for.
     assert 2 * 366 * 144 * len(E.AT_CHANNELS) < 1_000_000 and 3600 / E.AT_PAUSE < 240
 
@@ -295,6 +297,8 @@ def test_ghcnh_reports_become_hours():
     # A file without one of the columns still reads.
     assert np.isnan(channel(E.ghcnh_item("X", frame.drop(columns=["visibility", "sky_condition"])), "visibility")[1]).all()
     assert np.isnan(channel(E.ghcnh_item("X", frame.assign(relative_humidity=-999.0)), "humidity")[1]).all()    # a code, not 999 % below zero
+    scaled = E.ghcnh_item("X", frame.assign(station_level_pressure=1.0235e7, sea_level_pressure=np.nan, temperature=378.0))
+    assert np.isnan(channel(scaled, "temperature")[1]).all() and not [c for c in scaled["channels"] if c[0] == "pressure" and np.isfinite(c[1]).any()]
 
 
 def test_daily_rows_become_a_station_item():

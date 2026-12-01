@@ -417,6 +417,7 @@ AT_CHANNELS = (("tl", "temperature", "degC"), ("rf", "humidity", "%"), ("p", "pr
 # The service answers 240 requests an hour of at most a million values each: two years of
 # eight parameters of one station per request, one request every 15.5 seconds.
 AT_STATIONS, AT_YEARS, AT_PAUSE = 120, (2015, 2024), 15.5
+AT_RANGE = {"tl": (-60, 60), "ffam": (0, 120), "ffx": (0, 120)}      # outside, a failed sensor: 123 degC, a wind of 2,890 m/s
 
 
 def at_stations(metadata: dict, years=AT_YEARS) -> list:
@@ -433,6 +434,8 @@ def at_table(handle, columns=tuple(c for c, _, _ in AT_CHANNELS)):
     frame = pd.read_csv(handle, usecols=lambda c: c in wanted)
     when = pd.to_datetime(frame["time"], format="ISO8601", utc=True, errors="coerce").dt.tz_localize(None)
     values = frame.reindex(columns=list(columns)).apply(pd.to_numeric, errors="coerce").to_numpy(np.float32)
+    lo, hi = np.array([AT_RANGE.get(c, (-np.inf, np.inf)) for c in columns]).T
+    values = np.where((values < lo) | (values > hi), np.nan, values)
     ok = when.notna().to_numpy()
     return stamps(when[ok]), values[ok]
 
@@ -479,6 +482,10 @@ GHCNH_SKY = (("sky_condition",) + tuple(f"sky_cover_summation_{i}" for i in rang
              + tuple(f"sky_cover_layer_{i}" for i in range(1, 5)))
 GHCNH_COLUMNS = (("DATE", "precipitation", "precipitation_Quality_Code") + GHCNH_SKY
                  + tuple(c for c, _, _ in GHCNH_STATE) + tuple(c + "_Quality_Code" for c, _, _ in GHCNH_STATE))
+# What a station can report. Outside: a code (-999 for a humidity or a wind) or a wrong scale (a
+# pressure of 1.02e7 hPa, a temperature of 378 degC); left out before the mean of the hour.
+GHCNH_RANGE = {"temperature": (-90, 60), "relative_humidity": (0, 110), "station_level_pressure": (300, 1100),
+               "sea_level_pressure": (850, 1100), "wind_speed": (0, 115), "visibility": (0, np.inf), "precipitation": (0, 400)}
 GHCND_STATIONS, GHCND_SPAN = 4000, 60
 GHCND_COUNTRIES = None        # a tuple of two-letter id prefixes ("US", "CA") restricts the daily sample
 GHCND_ELEMENTS = (("TMAX", "tmax", "degC", 0.1), ("TMIN", "tmin", "degC", 0.1), ("PRCP", "precipitation", "mm", 0.1),
@@ -532,7 +539,8 @@ def ghcnh_item(station: str, frame):
         if column not in frame:
             return np.full(len(frame), np.nan)
         x = numbers(frame[column], np.float64)
-        x[x <= -999] = np.nan                    # forty stations write -999 for a humidity or a wind they do not have
+        lo, hi = GHCNH_RANGE.get(column, (-np.inf, np.inf))
+        x[(x < lo) | (x > hi)] = np.nan
         if column + "_Quality_Code" in frame:
             x[truth(frame[column + "_Quality_Code"].fillna("").astype(str).str.match(r"[2367a-z]"))] = np.nan
         return x

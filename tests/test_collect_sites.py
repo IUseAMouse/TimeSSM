@@ -169,6 +169,9 @@ def test_overlapping_extracts_of_one_turbine_are_merged_once():
             "2022-08-12 10:30:00;21;3;train;0;19.0;298.0;1.9;0.5\n2022-08-12 10:30:00;11;0;train;0;7.0;10.0;9.0;0.9\n", sep=";")
     items = list(S.turbine_items("care_A", [a, b], list(S.CARE_FARMS["A"]), "asset_id", "time_stamp", 600, lambda asset: int(asset)))
     assert [i["id"] for i in items] == ["care_A_11", "care_A_21"]
+    cut = S.care_table(a.assign(sensor_0_avg=[18.0, -273.15, 1044.0]), S.CARE_FARMS["A"])
+    assert cut["sensor_0_avg"].tolist()[0] == 18.0 and cut["sensor_0_avg"].isna().tolist() == [False, True, True]     # failed readings
+    assert cut["wind_speed_3_avg"].tolist() == [2.1, 1.6, 1.7]
     it = by_name(items[1])
     np.testing.assert_allclose(it["power"][1], [-0.002146, -0.002098, 0.25, np.nan, 0.5], rtol=1e-5)
     np.testing.assert_allclose(it["wind_speed"][1], [2.1, 1.6, 1.7, np.nan, 1.9], rtol=1e-6)

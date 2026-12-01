@@ -842,6 +842,7 @@ def cdip_waves(raw: Path, out: Path) -> None:
 
 # ---------------------------------------------------------------- GML radiation networks
 GML = "https://gml.noaa.gov/aftp/data/radiation/"
+RADIATION_RANGE = {"%": (0.0, 110.0), "degC": (-95.0, 65.0)}       # outside, a failed sensor: a humidity of 747 %
 RADIATION_YEARS = (2019, 2020, 2021, 2022, 2023, 2024)   # one-minute files (three minutes before 2009)
 # name, column of the value, column of its quality flag (None: none), unit, role
 RADIATION_FULL = (("global_irradiance", 8, 9, "W/m2", "target"), ("direct_irradiance", 12, 13, "W/m2", "target"),
@@ -867,7 +868,8 @@ def radiation_day(text: str, layout):
     """One station-day file (two header lines, then one line per minute: year, day of year,
     month, day, hour, minute, decimal hour, zenith angle, then value and quality flag in turn;
     -9999.9 for nothing; times are UTC, at the end of the averaged minute) -> (minutes since
-    1970 [m], values [m, k]) with the channels of `layout`; a value whose flag is not 0 is NaN."""
+    1970 [m], values [m, k]) with the channels of `layout`; a value whose flag is not 0, or
+    outside RADIATION_RANGE for its unit, is NaN."""
     import pandas as pd
     body = text.split("\n", 2)[2] if text.count("\n") >= 2 else ""
     if not body.strip():
@@ -876,10 +878,11 @@ def radiation_day(text: str, layout):
     day = (table[:, 0].astype("int64") - 1970).astype("datetime64[Y]").astype("datetime64[D]").astype(np.int64) + table[:, 1].astype(np.int64) - 1
     when = day * 1440 + table[:, 4].astype(np.int64) * 60 + table[:, 5].astype(np.int64)
     values = np.full((len(table), len(layout)), np.nan, dtype=np.float32)
-    for k, (_, column, flag, _, _) in enumerate(layout):
+    for k, (_, column, flag, unit, _) in enumerate(layout):
         if table.shape[1] > max(column, flag or 0):
             x = table[:, column]
-            bad = x <= -9990
+            lo, hi = RADIATION_RANGE.get(unit, (-9990, np.inf))
+            bad = (x <= -9990) | (x < lo) | (x > hi)
             if flag is not None:
                 bad |= table[:, flag] != 0
             values[:, k] = np.where(bad, np.nan, x)

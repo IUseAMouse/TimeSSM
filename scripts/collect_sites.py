@@ -504,6 +504,15 @@ CARE_FARMS = {
           ("sensor_65_avg", "hub_temperature", "degC", "past")),
 }
 CARE_DATASETS = 95
+CARE_RANGE = {"degC": (-60.0, 300.0)}       # outside, a failed sensor: -273.15, 850, 1,044 and 3,076 degC
+
+
+def care_table(table, channels):
+    """An extract with the readings outside CARE_RANGE for the unit of their channel left out."""
+    for column, _, unit, _ in channels:
+        if unit in CARE_RANGE and column in table:
+            table[column] = table[column].where(table[column].between(*CARE_RANGE[unit]))
+    return table
 
 
 def care(raw: Path, out: Path) -> None:
@@ -524,7 +533,7 @@ def care(raw: Path, out: Path) -> None:
             tables = []
             for name in sorted(n for n in z.namelist() if re.search(rf"Wind Farm {farm}/datasets/\d+\.csv$", n)):
                 with z.open(name) as f:
-                    tables.append(pd.read_csv(f, sep=";", usecols=lambda c: c in wanted, low_memory=False))
+                    tables.append(care_table(pd.read_csv(f, sep=";", usecols=lambda c: c in wanted, low_memory=False), channels))
                 if channels[0][0] not in tables[-1]:
                     raise IOError(f"care: {name} has no {channels[0][0]}")
             read += len(tables)

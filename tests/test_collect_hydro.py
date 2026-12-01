@@ -468,6 +468,10 @@ def test_a_station_day_of_radiation_is_read_by_position_and_flag():
     row = dict(zip(names, values[0]))
     assert when.tolist() == [CC.seconds("2020-01-01") // 60]
     assert np.isnan([row["global_irradiance"], row["direct_irradiance"], row["diffuse_irradiance"], row["solar_zenith_angle"]]).all()
+    # a humidity no hygrometer reads is a hole, flag 0 or not
+    assert np.isfinite(row["humidity"]) and row["humidity"] <= 110
+    wet = H.radiation_day(SURFRAD_DAY.replace("94.0 0", "747.0 0", 1), H.RADIATION_FULL)[1]
+    assert "94.0 0" not in SURFRAD_DAY or np.isnan(wet[:, names.index("humidity")]).sum() == 1
     assert np.allclose([row["temperature"], row["humidity"], row["wind_speed"], row["pressure"]], [-25.4, 77.2, 7.0, 1004.6], atol=1e-4)
     # SOLRAD has its own columns: global, direct, diffuse, and no weather.
     when, values = H.radiation_day(SOLRAD_DAY, H.RADIATION_SOLRAD)
