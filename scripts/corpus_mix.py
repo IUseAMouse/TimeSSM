@@ -18,6 +18,7 @@ import math
 from pathlib import Path
 
 import numpy as np
+import torch
 from omegaconf import OmegaConf
 
 from timessm.corpus import DECIMATION, WindowBatches, data_kwargs, declared, family, train_subsets
@@ -95,10 +96,23 @@ def spread(table: dict) -> dict:
             "passes_quartiles": [float(q) for q in np.quantile(passes, (0.25, 0.5, 0.75))]}
 
 
+def bare_rows(data, batches: int) -> dict:
+    """Of the rows of `batches` drawn batches (single windows, rows of items): the share whose
+    context holds no observed point, and less than a patch of them. The sampler turns no window
+    down: a series of long holes is drawn by its length, holes included."""
+    count = {"windows": np.zeros(3), "items": np.zeros(3)}
+    for (x, _, _, *item), _ in zip(data, range(batches)):
+        seen = torch.isfinite(x).sum(-1)
+        seen = seen[item[1]] if item else seen
+        count["items" if item else "windows"] += np.array([seen.numel(), (seen == 0).sum(), (seen < data.patch).sum()])
+    return {k: {"rows": int(n), "bare": bare / n, "thin": thin / n} for k, (n, bare, thin) in count.items() if n}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--config", required=True)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--draws", type=int, default=0, help="batches drawn to count the rows without an observed point")
     ap.add_argument("overrides", nargs="*")
     a = ap.parse_args()
     cfg = OmegaConf.merge(OmegaConf.load(a.config), OmegaConf.from_dotlist(a.overrides))
@@ -115,6 +129,11 @@ def main():
               "windows": families(data, rows * (1 - p_multi), domain),
               "items": item_families(data, rows * p_multi * (1 - d.get("p_cov_synth", 0.5)), domain) if data.item_pools else {}}
     report["spread"] = {k: spread(report[k]) for k in ("windows", "items") if report[k]}
+    if a.draws:
+        report["bare_rows"] = bare_rows(data, a.draws)
+        for kind, r in report["bare_rows"].items():
+            print(f"{kind}: {r['rows']} rows drawn, {r['bare']:.2%} without an observed point in the context, "
+                  f"{r['thin']:.2%} with less than a patch of them")
     a.out.write_text(json.dumps(report, indent=1))
 
     for kind in report["spread"]:

@@ -53,3 +53,16 @@ def test_the_share_of_synthetic_items_is_the_one_asked_whatever_their_size(tmp_p
     np.testing.assert_allclose(by_span.item_family_p, np.array([3000, 600]) ** 0.3 / (np.array([3000, 600]) ** 0.3).sum())
     np.testing.assert_allclose(asked.item_family_p, [0.6, 0.4])
     assert M.item_families(asked, 1000, {})["synth_mixed_H"]["share"] == pytest.approx(0.4)
+
+
+def test_rows_without_an_observed_point_are_counted_on_drawn_batches(tmp_path):
+    import numpy as np
+    root = G._corpus(tmp_path)
+    draw = lambda: M.bare_rows(WindowBatches(root, 12, 256, patch=16, max_horizon=64, names=["hosts_H", "plant_H"], seed=3,
+                                             p_multi=0.5, p_cov_synth=0.0, max_variates=2), 40)
+    assert all(r["bare"] == 0 and r["rows"] > 100 for r in draw().values())
+    values = np.load(root / "hosts_H.values.npy")
+    np.save(root / "hosts_H.values.npy", np.full_like(values, np.nan))           # a subset of holes only
+    after = draw()
+    assert 0.3 < after["windows"]["bare"] < 0.7 and after["windows"]["thin"] >= after["windows"]["bare"] and after["items"]["bare"] == 0
+
