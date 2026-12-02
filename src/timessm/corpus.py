@@ -66,6 +66,7 @@ DEV_ITEMS = ("urbanev_H", "drammen_buildings_H", "sgcc_renewables_15T", "uci_onl
              "cdc_nhsn_hospital_W", "caravan_camelsgb_D", "nantes_bikes_H", "t1d_uom_5T",
              "causal_chamber_wind_S", "causal_chamber_light_S")
 DECIMATION = (2, 3, 4, 6, 8, 12)
+WIDTHS = (2, 3, 4, 6, 8, 12, 16, 24, 32)    # classes of item widths, each up to its bound (same_width)
 # Draw weight of each rate class.
 RATE_WEIGHT = {"S": 2.5, "5T": 3.5, "15T": 4.5, "H": 5.5, "D": 3.9, "W": 2.8, "M": 2.2,
                "Q": 1.0, "A": 1.0}
@@ -236,7 +237,7 @@ class WindowBatches(IterableDataset):
                  p_cov_synth: float = 0.5, balance_rates: float = 0.0,
                  p_null: float = 0.0, p_smooth: float = 0.0, flip_targets_only: bool = False,
                  p_declared: float = 0.0, p_synth_items: Optional[float] = None,
-                 long_contexts: Sequence[int] = (), p_long: float = 0.0):
+                 long_contexts: Sequence[int] = (), p_long: float = 0.0, same_width: bool = False):
         self.root, self.batch_size, self.context = root, batch_size, context
         self.max_horizon, self.patch = max_horizon, patch
         self.p_decimate, self.p_flip, self.seed = p_decimate, p_flip, seed
@@ -273,6 +274,11 @@ class WindowBatches(IterableDataset):
         self.long_contexts, self.p_long = tuple(int(c) for c in long_contexts or ()), float(p_long)
         if self.p_long > 0 and not self.long_contexts:
             raise ValueError("p_long needs long_contexts")
+        # A batch of items takes its width from the widest item of its first family, and the
+        # items of its other families are cut or padded to it. With same_width it takes the
+        # width class (WIDTHS) of an item of its first family and holds items of that class
+        # only, whatever their family: none is cut but those wider than `max_variates`.
+        self.same_width = bool(same_width)
         # A list here receives, for each synthetic covariate item drawn, its base series and
         # the effect of each covariate (scripts/graft_ceiling.py); None: nothing is kept.
         self.record = None
@@ -319,6 +325,9 @@ class WindowBatches(IterableDataset):
             self.item_families = sorted(self.item_pools)
             self.item_spans = {f: np.array([span(it)[1] - span(it)[0] for it in self.item_pools[f]])
                                for f in self.item_families}
+            self.width_bounds = np.array([b for b in WIDTHS if b < self.max_variates] + [self.max_variates])
+            self.item_class = {f: np.searchsorted(self.width_bounds, np.minimum(
+                [len(it) for it in self.item_pools[f]], self.max_variates)) for f in self.item_families}
             obs = np.array([self.item_spans[f].sum() for f in self.item_families], float)
             p = obs ** self.temperature / (obs ** self.temperature).sum()
             synth = np.array([f.startswith("synth") for f in self.item_families])
@@ -417,14 +426,16 @@ class WindowBatches(IterableDataset):
             mt += np.float32(weight / scale) * pt[:nt]
         return mc, mt
 
-    def _item(self, rng, fam: str, k: int, V: int, horizon: int, exact: int = 0):
+    def _item(self, rng, fam: str, k: int, V: int, horizon: int, exact: int = 0, width=None):
         """A real item of family `fam`: up to V of its variates (padded to V), one window
         on their common span decimated by k (1 when the span or the scale does not allow
         it) -> context [V, c], target [V, h], valid [V], w, declared roles [V]. With
         `p_declared`, a cut item keeps one of its declared targets. With `exact`, an item
-        whose span holds that context."""
+        whose span holds that context; with `width`, an item of that width class."""
         pool, need = self.item_pools[fam], self._need(exact, horizon)
         long = np.flatnonzero(self.item_spans[fam] >= need) if exact else None
+        if width is not None:
+            long = np.flatnonzero((self.item_spans[fam] >= need) & (self.item_class[fam] == width))
         for _ in range(100):
             whole = members = pool[rng.integers(len(pool)) if long is None
                                    else long[rng.integers(len(long))]]
@@ -486,11 +497,19 @@ class WindowBatches(IterableDataset):
         if exact and not synth:         # the families with an item that holds the context
             held = np.array([self.item_spans[f].max() >= need for f in self.item_families])
             synth, p = not held.any(), held * p / max((held * p).sum(), 1e-12)
+        width = None
         if synth:
             V = int(rng.integers(2, 6))
         else:
             fam0 = self.item_families[rng.choice(len(self.item_families), p=p)]
             V = min(self.max_variates, max(len(it) for it in self.item_pools[fam0]))
+            if self.same_width:
+                # The class of an item of fam0, then the families by their share of such items:
+                # every item of the batch is drawn as fam0's was, given its class.
+                fits = {f: self.item_spans[f] >= need for f in self.item_families}
+                width = self.item_class[fam0][rng.choice(np.flatnonzero(fits[fam0]))]
+                p = p * [(fits[f] & (self.item_class[f] == width)).mean() for f in self.item_families]
+                p, V = p / p.sum(), int(self.width_bounds[width])
         B = max(1, self.batch_size * self.context // L // V)
         x = np.full((B, V, L), np.nan, dtype=np.float32)
         y = np.full((B, V, H), np.nan, dtype=np.float32)
@@ -512,7 +531,7 @@ class WindowBatches(IterableDataset):
                 w[b] = s.scale * k
                 roles[b, 1:] = np.where(rng.random(V - 1) < 0.7, FUTURE_COVARIATE, PAST_COVARIATE)
             else:
-                c, t, ok, w[b], said = self._item(rng, fam, k, V, H, exact)
+                c, t, ok, w[b], said = self._item(rng, fam, k, V, H, exact, width)
                 n = int(ok.sum())
                 r = rng.choice([TARGET, PAST_COVARIATE, FUTURE_COVARIATE], size=n,
                                p=[0.5, 0.25, 0.25])
@@ -530,6 +549,9 @@ class WindowBatches(IterableDataset):
             x[b, :, L - c.shape[1]:] = sign * c
             y[b, :, :t.shape[1]] = sign * t
             valid[b] = ok
+        if width is not None:           # no row beyond the widest item drawn
+            n = int(valid.any(0).sum())
+            x, y, roles, valid = x[:, :n], y[:, :n], roles[:, :n], valid[:, :n]
         return tuple(torch.from_numpy(a) for a in (x, y, w, roles, valid))
 
     def __iter__(self):

@@ -193,6 +193,31 @@ def test_items_are_aligned(v10m, kw):
                 assert fy[0] == fx[-1] + 1
 
 
+def test_a_batch_of_one_width_cuts_and_pads_nothing(v10m):
+    # The items of the corpus are 2, 3 and 4 wide. By default a batch takes the width of its first
+    # family's widest item and the others are padded to it or cut.
+    assert any(not valid.all() for *_, valid in multi_batches(v10m, n=40))
+    widths = set()
+    for x, y, w, roles, valid in multi_batches(v10m, n=40, same_width=True):
+        B, V, L = x.shape
+        assert valid.all() and B == 16 // V and y.shape[:2] == roles.shape == (B, V)
+        widths.add(V)
+    assert widths == {2, 3, 4}
+    # Wider than max_variates: the one cut left. A class of several widths is padded to its widest item drawn.
+    assert {x.shape[1] for x, *_ in multi_batches(v10m, n=40, same_width=True, max_variates=3)} == {2, 3}
+    data = WindowBatches(v10m, 16, 256, max_horizon=64, patch=16, p_multi=1.0, p_cov_synth=0.0, same_width=True)
+    data._setup()
+    data.width_bounds, data.item_class = np.array([4]), {f: np.zeros(len(pool), int) for f, pool in data.item_pools.items()}
+    rng = np.random.default_rng(0)
+    shapes = [data._multi_batch(rng, 32)[4] for _ in range(40)]
+    assert {3, 4} <= {v.shape[1] for v in shapes} <= {2, 3, 4} and all(v.any(0).all() and v[:, 0].all() for v in shapes)
+    # The families of a class are drawn by their share of its items: the stream of items is the default one.
+    long = WindowBatches(v10m, 16, 256, max_horizon=64, patch=16, p_multi=1.0, p_cov_synth=0.0, same_width=True,
+                         long_contexts=(512,), p_long=1.0, p_decimate=0.0)
+    for x, y, w, roles, valid in (b for b, _ in zip(long, range(10))):
+        assert x.shape[2] == 512 and valid.all() and torch.isfinite(x[:, 0]).all()
+
+
 def test_synthetic_covariate_items(v10m):
     for x, y, w, roles, valid in multi_batches(v10m, p_cov_synth=1.0):
         assert 2 <= x.shape[1] <= 5 and valid.all()
