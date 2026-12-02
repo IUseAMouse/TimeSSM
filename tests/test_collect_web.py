@@ -333,11 +333,35 @@ def test_an_empty_subset_is_an_error_and_every_collector_says_what_it_is(tmp_pat
                    "web", "CC0-1.0", "https://example.org")
     assert entry["n_series"] == 1 and CC.done(tmp_path, "toy_D")
     assert set(W.FETCHERS) == {"wikipedia_dumps", "wiki_daily_100k", "azure_vm_2019", "ushcn", "nrel_solar", "cesnet_more",
-                               "mlab", "tor_metrics", "steam"}
+                               "mlab", "tor_metrics", "steam", "boom"}
     for name, collector in W.FETCHERS.items():
         first = collector.__doc__.strip().splitlines()[0]
         assert first.endswith(".") and len(first) < 120, name
-    # None of the mandatory exclusions is a collector here: no BOOM, Redset, Bitbrains, BizITObs, M4, M5, mixes.
+    # None of the mandatory exclusions is a collector here: no Redset, Bitbrains, BizITObs, M4, M5, mixes.
+    # BOOM is collected without the datasets fev-bench evaluates on (BOOM_HELD).
     source = (SCRIPTS / "collect_web.py").read_text().lower()
-    for banned in ("boom", "redset", "bitbrains", "bizitobs", "tsmixup", "dominick"):
+    for banned in ("redset", "bitbrains", "bizitobs", "tsmixup", "dominick"):
         assert banned not in source, banned
+
+
+def test_boom_leaves_out_what_fev_bench_evaluates_on_its_twins_and_the_dates_of_its_test_windows():
+    taxonomy = {"ds-619-T": {}, "ds-12-T": {}, "ds-3-T": {}, "ds-1975-H": {}, "ds-7-H": {}, "ds-1064-5T": {}}
+    assert W.boom_names(taxonomy) == {"T": ["ds-3-T", "ds-12-T"], "H": ["ds-7-H"]}
+    assert len(W.BOOM_HELD) == 15 and len(W.BOOM_TWINS) == 144 and not W.BOOM_HELD & W.BOOM_TWINS
+    lo, hi = W.BOOM_TEST[0]
+    # Hourly steps from five hours before a test period to five hours after it: the steps inside go, and one either side.
+    start, n = lo - 5 * 3600, (hi - lo) // 3600 + 10
+    assert W.boom_stretches(start, 3600, n) == [(0, 5), (n - 4, n)]
+    assert W.boom_stretches(hi + 3600, 3600, 30) == [(0, 30)] and W.boom_stretches(lo, 60, 30) == []
+    when = CC.seconds("2024-08-01T00:00:00")
+    alone, = W.boom_items("ds-3-T", "2024-08-01T00:00:00", [1.0, 2.0, 4.0], "count")
+    assert alone["id"] == "ds-3-T/0" and alone["start"] == when and len(alone["channels"]) == 1
+    wide, = W.boom_items("ds-7-H", "2024-08-01T00:00:00", [[1.0, 2.0], [3.0, 5.0]], "gauge")
+    assert [(name, row.tolist(), role) for name, row, _, role in wide["channels"]] == [
+        ("gauge", [1.0, 2.0], ""), ("gauge", [3.0, 5.0], "")]
+    stamp = str(np.datetime64(start, "s"))                               # the source writes its dates as text
+    cut = list(W.boom_items("ds-7-H", stamp, np.arange(2.0 * n).reshape(2, n), "gauge"))
+    assert [it["id"] for it in cut] == ["ds-7-H/0", f"ds-7-H/{n - 4}"] and cut[1]["start"] == start + (n - 4) * 3600
+    assert cut[1]["channels"][1][1].tolist() == np.arange(2.0 * n).reshape(2, n)[1, n - 4:].tolist()
+    with pytest.raises(ValueError, match="3 dimensions"):
+        list(W.boom_items("ds-8-H", "2024-07-16", np.zeros((2, 2, 2)), "gauge"))

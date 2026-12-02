@@ -849,5 +849,78 @@ def steam(raw: Path, out: Path) -> None:
         emit(out, "steam_H", hourly(), "H", "web", licence, origin)
 
 
+# ---------------------------------------------------------------- BOOM
+BOOM = "Datadog/BOOM"
+BOOM_STEP = {"10S": 10, "T": 60, "5T": 300, "30T": 1800, "H": 3600, "D": 86400}
+# The BOOM datasets fev-bench evaluates on (its boomlet tasks): never read.
+BOOM_HELD = frozenset((285, 619, 772, 963, 1062, 1209, 1225, 1230, 1282, 1487, 1631, 1676, 1855, 1975, 2187))
+# Datasets with a row that moves like a row of a held one over their common dates, whatever the cadence (a
+# copy, an average of it, its finer source): never read either. docs/DATA_d.md gives the measure.
+BOOM_TWINS = frozenset((
+    1, 10, 19, 21, 28, 90, 94, 95, 96, 97, 99, 137, 138, 140, 326, 328, 347, 372, 378, 399, 411, 493, 513,
+    535, 574, 618, 620, 621, 763, 764, 767, 768, 769, 770, 773, 808, 809, 921, 967, 968, 969, 1058, 1064,
+    1130, 1156, 1162, 1192, 1195, 1215, 1217, 1226, 1283, 1299, 1312, 1323, 1336, 1410, 1468, 1564, 1613,
+    1619, 1620, 1621, 1622, 1629, 1677, 1678, 1679, 1718, 1719, 1720, 1721, 1722, 1724, 1731, 1733, 1749,
+    1788, 1828, 1830, 1833, 1834, 1853, 1854, 1901, 1902, 1904, 1907, 1909, 1970, 1978, 1981, 2015, 2023,
+    2025, 2054, 2068, 2177, 2178, 2179, 2182, 2183, 2184, 2185, 2186, 2188, 2200, 2213, 2214, 2269, 2294,
+    2305, 2309, 2332, 2529, 2531, 2532, 2533, 2534, 2535, 2536, 2541, 2542, 2543, 2546, 2548, 2566, 2589,
+    2590, 2592, 2595, 2596, 2636, 2654, 2665, 2762, 2777, 2796, 2800, 2802, 2803, 2804, 2805, 2806))
+# The dates of fev-bench's test windows on the held datasets (seconds since 1970, 82.5 days in six
+# periods): no value dated in them is kept from any dataset.
+BOOM_TEST = ((1718111100, 1718183100), (1719094140, 1719166140), (1720387500, 1722115500), (1725975420, 1726047420), (1730217900, 1731945900), (1732579200, 1736035200))
+
+
+def boom_names(taxonomy) -> dict:
+    """Cadence -> the datasets collected (`ds-<number>-<cadence>`), by number: all but the held ones and
+    their twins."""
+    out = {}
+    for name in sorted(taxonomy, key=lambda n: int(n.split("-")[1])):
+        _, number, freq = name.split("-")
+        if int(number) not in BOOM_HELD | BOOM_TWINS:
+            out.setdefault(freq, []).append(name)
+    return out
+
+
+def boom_stretches(start: int, step: int, n: int) -> list:
+    """The stretches [first, end) of an axis of n steps from `start` dated outside BOOM_TEST, a step
+    either side (a value stands for the step before its date or the step after)."""
+    when = start + step * np.arange(n, dtype=np.int64)
+    keep = np.ones(n, bool)
+    for lo, hi in BOOM_TEST:
+        keep &= (when + step <= lo) | (when - step >= hi)
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], keep.astype(np.int8), [0]])))
+    return list(zip(edges[::2].tolist(), edges[1::2].tolist()))
+
+
+def boom_items(name: str, start, target, kind: str):
+    """A BOOM dataset (the series of one metric query, [T] or [V, T] on one axis) -> an item per stretch
+    of its dates outside BOOM_TEST, a row per series, named by the kind of metric its taxonomy gives.
+    No role is declared."""
+    rows = np.atleast_2d(np.asarray(target, dtype=np.float32))
+    if rows.ndim != 2:
+        raise ValueError(f"{name}: a target of {rows.ndim} dimensions")
+    first, step = seconds(start), BOOM_STEP[name.split("-")[-1]]
+    for lo, hi in boom_stretches(first, step, rows.shape[1]):
+        yield {"id": f"{name}/{lo}", "start": first + lo * step,
+               "channels": [(kind, row[lo:hi], "", "") for row in rows]}
+
+
+def boom(raw: Path, out: Path) -> None:
+    """Observability metrics of Datadog's pre-production systems (BOOM), a subset per cadence."""
+    import json
+    import pyarrow as pa
+    taxonomy = json.loads(hub(BOOM, "dataset_taxonomy.json", raw).read_text())
+
+    def items(names):
+        for name in names:
+            table = pa.ipc.open_stream(str(hub(BOOM, f"{name}/data-00000-of-00001.arrow", raw))).read_all()
+            for row in table.to_pylist():
+                yield from boom_items(name, row["start"], row["target"], "+".join(taxonomy[name]["type"]))
+
+    for freq, names in boom_names(taxonomy).items():
+        if not done(out, f"boom_{freq}"):
+            emit(out, f"boom_{freq}", items(names), freq, "cloud computing", "Apache-2.0",
+                 "https://huggingface.co/datasets/Datadog/BOOM")
+
 FETCHERS = {f.__name__: f for f in (wikipedia_dumps, wiki_daily_100k, azure_vm_2019, ushcn, nrel_solar, cesnet_more,
-                                    mlab, tor_metrics, steam)}
+                                    mlab, tor_metrics, steam, boom)}
