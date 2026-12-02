@@ -82,13 +82,21 @@ def test_mixed_rows_move_together_and_a_node_of_a_graph_follows_its_causes():
 
 def test_the_worlds_do_what_their_setting_says():
     rng = np.random.default_rng(1)
-    seen = set()
+    seen, commands = set(), set()
     for _ in range(120):
         world = B.WORLDS[rng.integers(len(B.WORLDS))]
         channels = world(2048, "H", 24.0, rng)
         names = {n for n, _, _, _ in channels}
         roles = {n: r for n, _, _, r in channels}
-        assert "action" in roles.values() or world is B.linear
+        # A setting is an action when it follows a plan; under a rule that watches the quantity it is measured
+        # alongside (given in advance, the thermostat's heater says where the temperature will be).
+        ruled = {B.room: "setpoint" in names, B.tank: "setpoint" in names, B.mover: "goal_x" in names,
+                 B.stock: roles.get("deliveries") == "past"}
+        setting = {B.room: "heater", B.tank: "valve", B.mover: "push_x", B.stock: "orders", B.queue: "servers"}
+        if world in ruled:
+            assert roles[setting[world]] == ("past" if ruled[world] else "action")
+        if world in setting:
+            commands.add((world.__name__, roles[setting[world]]))
         assert all(np.isfinite(np.asarray(x, np.float64)).all() for _, x, _, _ in channels)
         seen.add(world.__name__)
         if world is B.room and "setpoint" in names:        # a thermostat holds the room near what is asked
@@ -110,6 +118,7 @@ def test_the_worlds_do_what_their_setting_says():
         if world is B.queue:
             assert (_row(channels, "waiting") >= 0).all()
     assert seen == {w.__name__ for w in B.WORLDS}
+    assert commands == {(w, r) for w in ("room", "tank", "stock", "queue", "mover") for r in ("action", "past")}
     # A series with one huge value does not make a demand no count can be drawn from.
     spike = np.r_[np.zeros(4000), 1.0]
     assert B.swell(spike).max() == np.exp(3.0) and np.isfinite(B.swell(np.ones(8))).all()

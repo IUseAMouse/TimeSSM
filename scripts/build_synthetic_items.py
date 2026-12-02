@@ -18,7 +18,8 @@ family ties its rows in a way of its own:
   a common cause), and most have next to no life of their own;
 - state: a quantity that accumulates what is done to it (a heated room, a tank, a stock with
   delivery times, a queue, an object pushed between walls, a linear system with inputs). The
-  setting follows a plan of its own, or a rule that watches the quantity;
+  setting follows a plan of its own (an action, given in advance), or a rule that watches the
+  quantity (measured alongside: given in advance, it would give the quantity away);
 - counts: counts whose rate is multiplied by what is known in advance: a price, a promotion
   and the dip after it, a day that comes back and is prepared for, a closure, a V-shaped
   answer to the weather, a ceiling.
@@ -183,7 +184,7 @@ def room(n, freq, season, rng):
         heat[i] = plan[i] if want is None else on
         t += (outside[i] + power * heat[i] - t) / tau + noise[i]
         inside[i] = t
-    rows = [("inside", inside, "degC", "target"), ("heater", heat, "", "action"),
+    rows = [("inside", inside, "degC", "target"), ("heater", heat, "", "action" if want is None else "past"),
             ("outside", outside, "degC", "known" if rng.random() < 0.6 else "past")]
     return rows + ([] if want is None else [("setpoint", want, "degC", "known")])
 
@@ -200,7 +201,8 @@ def tank(n, freq, season, rng):
         valve[i] = plan[i] if want is None else min(1.0, max(0.0, gain * (want[i] - h)))
         h = min(brim, max(0.0, h + valve[i] * inflow[i] - drain * math.sqrt(h)))
         level[i] = h
-    rows = [("level", level, "m", "target"), ("valve", valve, "", "action"), ("inflow", inflow, "m3/s", "past"),
+    rows = [("level", level, "m", "target"), ("valve", valve, "", "action" if want is None else "past"),
+            ("inflow", inflow, "m3/s", "past"),
             ("outflow", drain * np.sqrt(level), "m3/s", "target" if rng.random() < 0.5 else "past")]
     return rows + ([] if want is None else [("setpoint", want, "m", "known")])
 
@@ -223,7 +225,8 @@ def stock(n, freq, season, rng):
         arrivals[i + delay] += orders[i]
         coming += orders[i]
         kept[i] = have
-    return [("sales", sales, "units", "target"), ("stock", kept, "units", "target"), ("orders", orders, "units", "action"),
+    return [("sales", sales, "units", "target"), ("stock", kept, "units", "target"),
+            ("orders", orders, "units", "past" if plan is None else "action"),
             ("deliveries", arrivals[:n], "units", "past" if plan is None else "known")]
 
 
@@ -246,7 +249,7 @@ def queue(n, freq, season, rng):
         line += arrivals[i] - served[i]
         waiting[i], servers[i] = line, s
     return [("waiting", waiting, "", "target"), ("served", served, "", "target"), ("arrivals", arrivals, "", "past"),
-            ("servers", servers, "", "action")]
+            ("servers", servers, "", "past" if plan is None else "action")]
 
 
 def mover(n, freq, season, rng):
@@ -263,7 +266,7 @@ def mover(n, freq, season, rng):
             v = drag * v + (1 - drag) * speed * push[i]
             at = min(wall, max(-wall, at + v + noise[i]))
             where[i] = at
-        rows += [(f"position_{axis}", where, "m", "target"), (f"push_{axis}", push, "", "action")]
+        rows += [(f"position_{axis}", where, "m", "target"), (f"push_{axis}", push, "", "action" if free else "past")]
         rows += [] if free else [(f"goal_{axis}", goal, "m", "known")]
     return rows
 
