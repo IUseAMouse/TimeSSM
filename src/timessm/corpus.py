@@ -235,7 +235,8 @@ class WindowBatches(IterableDataset):
                  series_frac: float = 1.0, p_multi: float = 0.0, max_variates: int = 16,
                  p_cov_synth: float = 0.5, balance_rates: float = 0.0,
                  p_null: float = 0.0, p_smooth: float = 0.0, flip_targets_only: bool = False,
-                 p_declared: float = 0.0, p_synth_items: Optional[float] = None):
+                 p_declared: float = 0.0, p_synth_items: Optional[float] = None,
+                 long_contexts: Sequence[int] = (), p_long: float = 0.0):
         self.root, self.batch_size, self.context = root, batch_size, context
         self.max_horizon, self.patch = max_horizon, patch
         self.p_decimate, self.p_flip, self.seed = p_decimate, p_flip, seed
@@ -266,6 +267,12 @@ class WindowBatches(IterableDataset):
         # Share of the corpus' items drawn among the synthetic families (None: families of
         # both kinds are drawn together, by their span).
         self.p_synth_items = p_synth_items
+        # Share of batches whose rows read exactly one of `long_contexts` steps, in series and
+        # items that hold them: fewer rows for as many steps (batch_size * context // length),
+        # so a long context costs what the usual batch costs in points and nothing in padding.
+        self.long_contexts, self.p_long = tuple(int(c) for c in long_contexts or ()), float(p_long)
+        if self.p_long > 0 and not self.long_contexts:
+            raise ValueError("p_long needs long_contexts")
         # A list here receives, for each synthetic covariate item drawn, its base series and
         # the effect of each covariate (scripts/graft_ceiling.py); None: nothing is kept.
         self.record = None
@@ -310,8 +317,9 @@ class WindowBatches(IterableDataset):
                 self.item_pools.setdefault(item_family(it), []).append(it)
         if self.item_pools:
             self.item_families = sorted(self.item_pools)
-            obs = np.array([sum(span(it)[1] - span(it)[0] for it in self.item_pools[f])
-                            for f in self.item_families], float)
+            self.item_spans = {f: np.array([span(it)[1] - span(it)[0] for it in self.item_pools[f]])
+                               for f in self.item_families}
+            obs = np.array([self.item_spans[f].sum() for f in self.item_families], float)
             p = obs ** self.temperature / (obs ** self.temperature).sum()
             synth = np.array([f.startswith("synth") for f in self.item_families])
             if self.p_synth_items is not None and synth.any() and not synth.all():
@@ -333,44 +341,55 @@ class WindowBatches(IterableDataset):
         group = self.groups[key][rng.choice(len(self.groups[key]), p=self.group_p[key])]
         return group[rng.integers(len(group))]
 
-    def _draw(self, rng):
-        """A subset and a decimation factor."""
-        for _ in range(100):
+    def _need(self, exact: int, horizon: int) -> int:
+        """Steps a series must hold: two patches, or a context of `exact` steps and its horizon."""
+        return max(2 * self.patch, exact and exact + horizon)
+
+    def _draw(self, rng, need: int):
+        """A subset that has a series of `need` steps, and a decimation factor that leaves
+        it that long."""
+        for _ in range(100 if need == 2 * self.patch else 10_000):
             s = self._subset(rng)
-            if s.lengths.max() >= 2 * self.patch:
+            if s.lengths.max() >= need:
                 break
         k = 1
         if rng.random() < self.p_decimate:
             k = int(rng.choice(DECIMATION))
-            if s.lengths.max() // k < 2 * self.patch or s.scale * k > 8:
+            if s.lengths.max() // k < need or s.scale * k > 8:
                 k = 1
         return s, k
 
-    def _window(self, rng, s: Subset, k: int, horizon: int):
+    def _window(self, rng, s: Subset, k: int, horizon: int, exact: int = 0):
+        need = self._need(exact, horizon)
         for _ in range(100):
             i = rng.choice(len(s.lengths), p=self.series_p[s.name]) if len(s.lengths) > 1 else 0
             n = int(s.lengths[i])
-            if n // k >= 2 * self.patch:
+            if n // k >= need:
                 break
-        lo, hi, h = self._bounds(rng, n, k, horizon)
+        if exact and n // k < need:
+            i = int(np.argmax(s.lengths))
+            n = int(s.lengths[i])
+        lo, hi, h = self._bounds(rng, n, k, horizon, exact)
         raw = np.asarray(s.series(i)[lo:hi], dtype=np.float32)
         y = raw if k == 1 else block_mean(raw, k)
         return y[:-h], y[-h:], s.scale * k
 
-    def _bounds(self, rng, n: int, k: int, horizon: int):
-        """A window of a series of n steps decimated by k: raw slice [lo, hi) and horizon h
-        (context length and origin drawn as in `_window`)."""
+    def _bounds(self, rng, n: int, k: int, horizon: int, exact: int = 0):
+        """A window of a series of n steps decimated by k: raw slice [lo, hi) and horizon h.
+        The context is `exact` steps when given (as far as the series goes), else all of
+        `context` with `p_full` or a length drawn log-uniformly; the origin is uniform."""
         steps = n // k
         h = min(horizon, max(1, steps // 4)) if steps < 2 * horizon else horizon
         ctx_min = min(steps - h, self.patch)
-        if self.p_full > 0 and rng.random() < self.p_full:
+        if exact:
+            ctx = min(exact, steps - h)
+        elif self.p_full > 0 and rng.random() < self.p_full:
             ctx = min(self.context, steps - h)
-            origin = int(rng.integers(ctx, steps - h + 1))
         else:
             ctx = int(math.exp(rng.uniform(math.log(ctx_min),
                                            math.log(max(self.context, ctx_min + 1)))))
             ctx = min(ctx, steps - h)
-            origin = int(rng.integers(ctx, steps - h + 1))
+        origin = int(rng.integers(ctx, steps - h + 1))
         lo = max(0, n - (steps - origin + ctx) * k)
         hi = n - (steps - origin - h) * k
         return lo, hi, h
@@ -398,14 +417,17 @@ class WindowBatches(IterableDataset):
             mt += np.float32(weight / scale) * pt[:nt]
         return mc, mt
 
-    def _item(self, rng, fam: str, k: int, V: int, horizon: int):
+    def _item(self, rng, fam: str, k: int, V: int, horizon: int, exact: int = 0):
         """A real item of family `fam`: up to V of its variates (padded to V), one window
         on their common span decimated by k (1 when the span or the scale does not allow
         it) -> context [V, c], target [V, h], valid [V], w, declared roles [V]. With
-        `p_declared`, a cut item keeps one of its declared targets."""
-        pool = self.item_pools[fam]
+        `p_declared`, a cut item keeps one of its declared targets. With `exact`, an item
+        whose span holds that context."""
+        pool, need = self.item_pools[fam], self._need(exact, horizon)
+        long = np.flatnonzero(self.item_spans[fam] >= need) if exact else None
         for _ in range(100):
-            whole = members = pool[rng.integers(len(pool))]
+            whole = members = pool[rng.integers(len(pool)) if long is None
+                                   else long[rng.integers(len(long))]]
             if len(whole) > V:
                 members = [whole[j] for j in sorted(rng.choice(len(whole), V, replace=False))]
                 targets = np.flatnonzero(declared(whole) == TARGET) if self.p_declared else []
@@ -415,9 +437,9 @@ class WindowBatches(IterableDataset):
             if (end - start) // k >= 2 * self.patch:
                 break
         scale = members[0][0].scale
-        if (end - start) // k < 2 * self.patch or scale * k > 8:
+        if (end - start) // k < need or scale * k > 8:
             k = 1
-        lo, hi, h = self._bounds(rng, end - start, k, horizon)
+        lo, hi, h = self._bounds(rng, end - start, k, horizon, exact)
         vals = aligned(members, start + lo, start + hi)
         if k > 1:
             vals = np.stack([block_mean(v, k) for v in vals])
@@ -426,16 +448,16 @@ class WindowBatches(IterableDataset):
         vals = np.concatenate([vals, np.full((pad, vals.shape[1]), np.nan, np.float32)])
         return vals[:, :-h], vals[:, -h:], valid, scale * k, declared(members)
 
-    def _covariate_item(self, rng, s: Subset, k: int, V: int, horizon: int):
+    def _covariate_item(self, rng, s: Subset, k: int, V: int, horizon: int, exact: int = 0):
         """A synthetic item: row 0 the target built by covariate_target from a window of s,
         rows 1.. its V - 1 covariates (windows of s or sparse pulses) on the same axis."""
-        c, t, _ = self._window(rng, s, k, horizon)
+        c, t, _ = self._window(rng, s, k, horizon, exact)
         n_ctx, h = len(c), len(t)
         base = np.concatenate([c, t])
         covs = []
         for _ in range(V - 1):
             if rng.random() < 0.6:
-                cc, ct, _ = self._window(rng, s, k, h)
+                cc, ct, _ = self._window(rng, s, k, h, exact)
                 full = np.full(len(base), np.nan, np.float32)
                 cc, ct = cc[-n_ctx:], ct[:h]
                 full[n_ctx - len(cc):n_ctx] = cc
@@ -457,15 +479,19 @@ class WindowBatches(IterableDataset):
         vals = np.concatenate([y[None], np.stack(covs)])
         return vals[:, :n_ctx], vals[:, n_ctx:], np.ones(V, bool)
 
-    def _multi_batch(self, rng, H: int):
-        L = self.context
+    def _multi_batch(self, rng, H: int, exact: int = 0):
+        L, need = exact or self.context, self._need(exact, H)
         synth = not self.item_pools or rng.random() < self.p_cov_synth
+        p = None if synth else self.item_family_p
+        if exact and not synth:         # the families with an item that holds the context
+            held = np.array([self.item_spans[f].max() >= need for f in self.item_families])
+            synth, p = not held.any(), held * p / max((held * p).sum(), 1e-12)
         if synth:
             V = int(rng.integers(2, 6))
         else:
-            fam0 = self.item_families[rng.choice(len(self.item_families), p=self.item_family_p)]
+            fam0 = self.item_families[rng.choice(len(self.item_families), p=p)]
             V = min(self.max_variates, max(len(it) for it in self.item_pools[fam0]))
-        B = max(1, self.batch_size // V)
+        B = max(1, self.batch_size * self.context // L // V)
         x = np.full((B, V, L), np.nan, dtype=np.float32)
         y = np.full((B, V, H), np.nan, dtype=np.float32)
         w = np.ones(B, dtype=np.float32)
@@ -476,17 +502,17 @@ class WindowBatches(IterableDataset):
                 # A group of items per draw, as for single windows: one family (or subset)
                 # and one decimation factor.
                 if synth:
-                    s, k = self._draw(rng)
+                    s, k = self._draw(rng, need)
                 else:
                     fam = fam0 if b == 0 else self.item_families[
-                        rng.choice(len(self.item_families), p=self.item_family_p)]
+                        rng.choice(len(self.item_families), p=p)]
                     k = int(rng.choice(DECIMATION)) if rng.random() < self.p_decimate else 1
             if synth:
-                c, t, ok = self._covariate_item(rng, s, k, V, H)
+                c, t, ok = self._covariate_item(rng, s, k, V, H, exact)
                 w[b] = s.scale * k
                 roles[b, 1:] = np.where(rng.random(V - 1) < 0.7, FUTURE_COVARIATE, PAST_COVARIATE)
             else:
-                c, t, ok, w[b], said = self._item(rng, fam, k, V, H)
+                c, t, ok, w[b], said = self._item(rng, fam, k, V, H, exact)
                 n = int(ok.sum())
                 r = rng.choice([TARGET, PAST_COVARIATE, FUTURE_COVARIATE], size=n,
                                p=[0.5, 0.25, 0.25])
@@ -511,21 +537,24 @@ class WindowBatches(IterableDataset):
         # `seed`: an integer, or (seed, rank) for the processes of a distributed run.
         rng = np.random.default_rng([*np.atleast_1d(self.seed), info.id if info else 0])
         self._setup()
-        L = self.context
         log_max = math.log(self.max_horizon)
         while True:
             H = int(math.exp(rng.uniform(math.log(self.patch), log_max)))
+            long = self.p_long > 0 and rng.random() < self.p_long
+            exact = int(rng.choice(self.long_contexts)) if long else 0
             if self.p_multi > 0 and rng.random() < self.p_multi:
-                yield self._multi_batch(rng, H)
+                yield self._multi_batch(rng, H, exact)
                 continue
-            x = np.full((self.batch_size, L), np.nan, dtype=np.float32)
-            y = np.full((self.batch_size, H), np.nan, dtype=np.float32)
-            w = np.ones(self.batch_size, dtype=np.float32)
+            L = exact or self.context
+            rows = max(1, self.batch_size * self.context // L)
+            x = np.full((rows, L), np.nan, dtype=np.float32)
+            y = np.full((rows, H), np.nan, dtype=np.float32)
+            w = np.ones(rows, dtype=np.float32)
             s, k = None, 1
-            for b in range(self.batch_size):
-                if b % max(1, self.batch_size // self.n_groups) == 0:
-                    s, k = self._draw(rng)
-                c, t, w[b] = self._window(rng, s, k, H)
+            for b in range(rows):
+                if b % max(1, rows // self.n_groups) == 0:
+                    s, k = self._draw(rng, self._need(exact, H))
+                c, t, w[b] = self._window(rng, s, k, H, exact)
                 if self.p_mix > 0 and rng.random() < self.p_mix:
                     c, t = self._mix(rng, s, k, H, c, t)
                 sign = -1.0 if rng.random() < self.p_flip else 1.0

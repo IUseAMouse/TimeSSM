@@ -87,8 +87,8 @@ def batches(cfg, model, names, seed: int, **kw) -> WindowBatches:
     args = {**data_kwargs(cfg.data), "p_synth": 0.0, "p_multi": 1.0, "flip_targets_only": True,
             "seed": seed, "names": names, **kw}
     rows = args.pop("batch", cfg.training.batch)
-    return WindowBatches(cfg.data.root, rows, model.input_length,
-                         max_horizon=cfg.training.max_horizon, patch=model.patch, **args)
+    return WindowBatches(cfg.data.root, rows, max_horizon=cfg.training.max_horizon,
+                         patch=model.patch, **{"context": model.input_length, **args})
 
 
 def dev_rows(cfg) -> int:
@@ -104,7 +104,7 @@ def dev_batches(cfg, model, n: int):
     if not names:
         return []
     out = []
-    for batch in batches(cfg, model, names, seed=10_007, p_flip=0.0, p_declared=1.0,
+    for batch in batches(cfg, model, names, seed=10_007, p_flip=0.0, p_declared=1.0, p_long=0.0,
                          batch=dev_rows(cfg)):
         out.append(batch)
         if len(out) >= n:

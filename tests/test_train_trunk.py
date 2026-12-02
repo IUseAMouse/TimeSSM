@@ -1,7 +1,8 @@
 """
 train_trunk: on the tiny corpus of test_train_graft (windows, three-variate items) with the
 held-out subsets added, a few steps train the whole model on windows and on items, the
-checkpoint is the one the harness loads, a second call resumes, and two processes share a run.
+checkpoint is the one the harness loads, a second call resumes, two processes share a run,
+and a second phase starts from a run's weights and reads longer contexts.
 """
 
 import csv
@@ -126,6 +127,54 @@ def test_two_processes_share_the_rows_and_draw_their_own_batches(tmp_path, monke
     state, rows, _ = _run(_config(tmp_path, root, steps=3), tmp_path, monkeypatch,
                           "trainer.devices=2", "trainer.strategy=ddp_find_unused_parameters_true")
     assert state["global_step"] == 3 and any(r.get("dev_items/gain") for r in rows)
+
+
+def test_long_batches_hold_fewer_rows_of_the_whole_context(tmp_path):
+    """A share of the batches reads 512 or 1,024 steps where the others read 256: as many
+    points in fewer rows, no padding, windows and items alike. Off, nothing is drawn for them."""
+    root = G._corpus(tmp_path)
+    kw = dict(max_horizon=64, patch=16, seed=0, groups=2, p_decimate=0.0, p_multi=0.5,
+              p_cov_synth=0.5, max_variates=3)
+    data, seen = iter(WindowBatches(root, 24, 256, long_contexts=[512, 1024], p_long=0.5, **kw)), set()
+    for _ in range(60):
+        x, _, _, *item = next(data)
+        L = x.shape[-1]
+        seen.add((L, bool(item)))
+        if L > 256:
+            rows = x[item[1]] if item else x
+            assert len(rows) <= 24 * 256 // L and not rows.isnan().any()
+            assert item or len(rows) == 24 * 256 // L
+    assert seen == {(L, items) for L in (256, 512, 1024) for items in (False, True)}
+    first = lambda **more: next(iter(WindowBatches(root, 24, 256, **kw, **more)))
+    assert all(torch.equal(a.nan_to_num(), b.nan_to_num())
+               for a, b in zip(first(), first(long_contexts=[512])))
+    with pytest.raises(ValueError):
+        WindowBatches(root, 24, 256, p_long=0.5)
+
+
+def test_a_second_phase_starts_from_a_run_and_reads_longer_contexts(tmp_path, monkeypatch):
+    root = _corpus(tmp_path)
+    cfg = _config(tmp_path, root, steps=3)
+    _, _, run = _run(cfg, tmp_path, monkeypatch)
+    start, lengths, step = trunk_weights(run / "t.ckpt"), [], TT.Trunk.training_step
+
+    def watched(self, batch, i):
+        if not lengths:         # before any update: the averaged weights of the first run
+            assert all(torch.equal(v, start[k]) for k, v in self.model.state_dict().items())
+        lengths.append(batch[0].shape[-1])
+        return step(self, batch, i)
+
+    monkeypatch.setattr(TT.Trunk, "training_step", watched)
+    cfg.run.name, cfg.run.init = "long", str(run / "t.ckpt")
+    cfg.model.seq_length, cfg.data.context = 1024, 256
+    cfg.data.long_contexts, cfg.data.p_long, cfg.training.steps = [512, 1024], 0.6, 6
+    path = tmp_path / "long.yaml"
+    OmegaConf.save(cfg, path)
+    monkeypatch.setattr(sys, "argv", ["train_trunk.py", "--config", str(path)])
+    TT.main()
+    state = torch.load(Path(cfg.run.out) / "long" / "long.ckpt", weights_only=False)
+    assert state["global_step"] == 6 and set(lengths) > {256} and max(lengths) <= 1024
+    assert any(not torch.equal(v, start[k[len("model."):]]) for k, v in state["state_dict"].items())
 
 
 def test_declared_roles_are_kept_and_drivers_are_not_windows(tmp_path):

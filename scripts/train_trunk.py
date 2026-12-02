@@ -9,7 +9,10 @@ scores it, a batch of items as train_graft does; `training.batch` rows are share
 processes of a distributed run, each drawing its own batches.
 
 Writes <run.out>/<run.name>/{config.yaml, metrics.csv, <run.name>.ckpt}; a run whose
-checkpoint exists resumes from it. The checkpoint is Lightning's: `state_dict` holds the
+checkpoint exists resumes from it, and a new one starts from the averaged weights of the
+checkpoint or export `run.init` names (a second phase, with its own optimizer and schedule:
+`model.seq_length` is then the longest context read, `data.context` that of the usual batches
+and `data.long_contexts` those of a share `data.p_long` of them). The checkpoint is Lightning's: `state_dict` holds the
 averaged weights under `model.` (what the evaluation harness loads), `current_model_state`
 the last ones. Every `run.eval_every` steps the averaged weights are scored on the held-out
 subsets, by the first process only; `data.dev_root` names the corpus they are read in when
@@ -29,7 +32,7 @@ from pytorch_lightning.utilities import grad_norm
 from torch.optim.swa_utils import get_ema_multi_avg_fn
 from torch.utils.data import DataLoader
 
-from timessm.conditioned import ConditionedSSM
+from timessm.conditioned import ConditionedSSM, trunk_weights
 from timessm.corpus import WindowBatches, data_kwargs, train_subsets
 from timessm.hub import _builder
 
@@ -65,7 +68,9 @@ class Trunk(pl.LightningModule):
         if not self.trainer.is_global_zero:
             return
         cfg = self.cfg
-        scores = {f"dev/{k}": v for k, v in dev_score(self.model, cfg.data.get("dev_root") or cfg.data.root).items()}
+        scores = dev_score(self.model, cfg.data.get("dev_root") or cfg.data.root,
+                           batch=cfg.run.get("score_batch", 128))
+        scores = {f"dev/{k}": v for k, v in scores.items()}
         if isinstance(self.model, ConditionedSSM):
             if self.held is None:
                 self.held = dev_batches(cfg, self.model, cfg.run.get("dev_batches", 16))
@@ -87,12 +92,12 @@ class Trunk(pl.LightningModule):
         cfg, t, tr = self.cfg, self.cfg.training, self.trainer
         seed = cfg.run.seed + self.global_step
         data = WindowBatches(
-            cfg.data.root, t.batch // tr.world_size, self.model.input_length,
+            cfg.data.root, t.batch // tr.world_size,
             max_horizon=t.max_horizon, patch=self.model.patch,
             seed=(seed, tr.global_rank) if tr.global_rank else seed,
             names=train_subsets(cfg.data.root, multivariate=cfg.data.get("p_multi", 0) > 0,
                                 dev_items=cfg.data.get("train_on_dev_items", False)),
-            **data_kwargs(cfg.data))
+            **{"context": self.model.input_length, **data_kwargs(cfg.data)})
         workers = cfg.data.workers // tr.world_size
         return DataLoader(data, batch_size=None, num_workers=workers, pin_memory=True,
                           prefetch_factor=4 if workers else None, persistent_workers=workers > 0)
@@ -142,6 +147,8 @@ def main():
         check_val_every_n_epoch=None, num_sanity_val_steps=0, use_distributed_sampler=False,
         enable_progress_bar=False, default_root_dir=run)
     last = run / f"{name}.ckpt"
+    if cfg.run.get("init") and not last.exists():
+        module.model.load_state_dict(trunk_weights(cfg.run.init))
     trainer.fit(module, ckpt_path=cfg.run.get("resume") or (last if last.exists() else None),
                 weights_only=False)
 
