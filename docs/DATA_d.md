@@ -87,6 +87,44 @@ Règles fixes, appliquées en code avec un test par exclusion :
 L'audit par valeur (étape `audit` de la reconstruction) ne trouve que les copies. Deux mesures de la même
 grandeur par deux organismes lui échappent : c'est pourquoi ces exclusions sont écrites par nom, source par source.
 
+### BOOM (règle du 2 décembre 2026)
+
+Depuis le 2 décembre 2026, une série entre dès qu'elle ne fuit pas directement sur un jeu de test. BOOM
+(`Datadog/BOOM`, Apache-2.0, 2 807 jeux, 350.6 M de points) entre donc, sous trois exclusions écrites dans
+`collect_web.py` et vérifiées par un test :
+
+- les 15 jeux que fev-bench évalue (`BOOM_HELD`, ses tâches `boomlet_*`) : 2.9 % des points ;
+- 144 jumeaux (`BOOM_TWINS`) : 15.2 % des points. Retirer les 15 jeux ne suffit pas, BOOM contient leurs copies,
+  leurs moyennes et leurs sources plus fines sous d'autres numéros (`ds-1064-5T` reprend les 21 lignes de
+  `ds-1062-5T`). Mesure : pour chaque jeu qui recouvre un jeu tenu à l'écart dans le temps, les deux sont moyennés
+  sur la cadence la plus grossière aux dates communes ; un jeu est un jumeau si une de ses lignes est corrélée à
+  une ligne tenue à l'écart à 0.98 ou plus en niveau, ou à 0.9 ou plus sur les variations d'un pas au suivant.
+  Les seuils sont un choix : à 0.9 en niveau ou 0.5 sur les variations, 1 130 jeux sortiraient, dont la plupart ne
+  partagent qu'un cycle journalier. Un jeu à 10 secondes ne recouvre un jeu horaire que sur 45 cellules : cette
+  mesure ne le compare pas, la troisième exclusion le couvre ;
+- toute valeur datée dans une fenêtre de test de fev-bench sur ces 15 jeux (`BOOM_TEST`, 82.5 jours en six
+  périodes de juin 2024 à janvier 2025), un pas de marge de chaque côté, dans tous les jeux : 31.3 % des points,
+  287 jeux en entier. Un jeu devient un item par tronçon hors de ces périodes ; les séries horaires et
+  journalières y perdent leur longueur (médiane 252 et 43 points).
+
+Il reste 50 700 séries et 175.4 M de points dans 2 350 jeux (dossier d'attente `ext_e_stage`) :
+
+| Sous-ensemble | Cadence | Items | Séries | Points |
+|---|---|---|---|---|
+| `boom_10S` | 10S | 297 | 3514 | 55456778 |
+| `boom_T` | T | 374 | 3374 | 49546350 |
+| `boom_5T` | 5T | 1053 | 10516 | 49032081 |
+| `boom_30T` | 30T | 1882 | 13972 | 14601433 |
+| `boom_H` | H | 1792 | 12225 | 6405877 |
+| `boom_D` | D | 771 | 7099 | 314164 |
+
+Contrôles du 2 décembre : relecture indépendante du dossier (`boom_dates_check.py`, aucune série d'un jeu tenu à
+l'écart ou d'un jumeau, aucune valeur datée à moins d'un pas d'une période de test) ; audit par valeur contre
+GIFT-Eval et fev-bench, 7 séries de `boom_10S` signalées à 5-8 fenêtres, toutes sur deux rampes d'interpolation
+jointes par un coude (rapport constant avec la série de test, cadences de 10 secondes contre 15 minutes ou une
+heure) : des coïncidences, retirées à la fusion comme toute série signalée. Les autres sources d'observabilité
+des jeux de test (Redset, Bitbrains, BizITObs) restent hors du corpus.
+
 ## Faire entrer un collecteur dans la reconstruction
 
 Un collecteur écrit n'est pas un collecteur validé. La plupart n'ont d'abord tourné que sur des extraits réels,
