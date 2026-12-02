@@ -128,9 +128,10 @@ def main():
     p_multi = d.get("p_multi", 0.0)
     manifest = json.loads((Path(d.root) / "manifest.json").read_text())
     domain = {n: e.get("domain", "") for n, e in manifest.items()}
-    data = WindowBatches(d.root, t.batch, cfg.model.seq_length, max_horizon=t.max_horizon, patch=cfg.model.patch,
+    data = WindowBatches(d.root, t.batch, max_horizon=t.max_horizon, patch=cfg.model.patch,
                          names=train_subsets(d.root, multivariate=p_multi > 0,
-                                             dev_items=d.get("train_on_dev_items", False)), **data_kwargs(d))
+                                             dev_items=d.get("train_on_dev_items", False)),
+                         **{"context": cfg.model.seq_length, **data_kwargs(d)})
     data._setup()
     rows = t.steps * t.batch
     report = {"window_points": window_points(data), "rows": rows,

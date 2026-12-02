@@ -107,3 +107,15 @@ def test_favored_families_hold_the_share_asked_of_the_real_draws_and_the_others_
             before if len(names) > 2 else {"hosts_H": 0.5, "plant_H": 0.5})
     with pytest.raises(ValueError):
         WindowBatches(root, 12, 256, p_favored=0.1, **kw)
+
+
+def test_a_config_that_sets_the_usual_context_is_read_as_the_trainer_reads_it(tmp_path, monkeypatch):
+    import json
+    from omegaconf import OmegaConf
+    root = G._corpus(tmp_path)
+    OmegaConf.save({"model": {"seq_length": 1024, "patch": 16}, "training": {"steps": 10, "batch": 12, "max_horizon": 64},
+                    "data": {"root": str(root), "context": 256, "p_decimate": 0.0, "p_full": 1.0, "p_multi": 0.5,
+                             "p_cov_synth": 0.0, "max_variates": 2}}, tmp_path / "run.yaml")
+    monkeypatch.setattr(sys, "argv", ["corpus_mix.py", "--config", str(tmp_path / "run.yaml"), "--out", str(tmp_path / "mix.json")])
+    M.main()
+    assert json.loads((tmp_path / "mix.json").read_text())["window_points"] == pytest.approx(256 + (64 - 16) / 1.3862943611198906)
