@@ -4,12 +4,14 @@
 #
 #   scripts/train_patched_loop.sh <config.yaml> run.name=<name> [overrides...]
 #   TRAIN=train_trunk.py scripts/train_patched_loop.sh configs/patched/trunk.yaml run.name=<name>
+#   TRAIN=train_trunk.py scripts/train_patched_loop.sh configs/patched/trunk_32k.yaml    (a config that names its run)
 set -u
 CONFIG=$1; shift
+said() { python -c "from omegaconf import OmegaConf; print(OmegaConf.load('$CONFIG').run.get('$1') or '')"; }
 NAME=$(printf '%s\n' "$@" | sed -n 's/^run\.name=//p' | tail -1)
 OUT=$(printf '%s\n' "$@" | sed -n 's/^run\.out=//p' | tail -1)
-OUT=${OUT:-$(python -c "from omegaconf import OmegaConf; print(OmegaConf.load('$CONFIG').run.out)")}
-[ -n "$NAME" ] || { echo "usage: $0 <config> run.name=<name> [overrides...]" >&2; exit 2; }
+NAME=${NAME:-$(said name)}; OUT=${OUT:-$(said out)}
+[ -n "$NAME" ] || { echo "usage: $0 <config> [run.name=<name>] [overrides...]: the run has no name" >&2; exit 2; }
 CKPT="$OUT/$NAME/$NAME.ckpt"
 MAX_TRIES=${MAX_TRIES:-5}
 TRAIN=${TRAIN:-train_patched.py}

@@ -26,7 +26,7 @@ import test_train_graft as G  # noqa: E402
 from timessm import from_pretrained, sidecar  # noqa: E402
 from timessm.conditioned import (ACTION, FUTURE_COVARIATE, TARGET, ConditionedSSM,  # noqa: E402
                                  trunk_weights)
-from timessm.corpus import DEV_SUBSETS, WindowBatches  # noqa: E402
+from timessm.corpus import DEV_SUBSETS, WindowBatches, data_kwargs  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("train_trunk", ROOT / "scripts" / "train_trunk.py")
 TT = importlib.util.module_from_spec(spec)
@@ -233,3 +233,14 @@ def test_a_control_leaves_the_held_out_sources_of_the_fourth_batch_and_a_final_r
         assert "plant_H" in names and not set(names) & set(DEV_ITEMS)
     # A final run reads them too: nothing collected is left unused.
     assert DEV_ITEMS[0] in train_subsets(root, multivariate=True, dev_items=True)
+
+
+def test_the_recipe_of_the_second_phase_leaves_no_setting_of_the_batches_to_a_default():
+    import inspect
+    cfg = OmegaConf.load(ROOT / "configs" / "patched" / "trunk_32k.yaml")
+    passed = {"self", "root", "batch_size", "max_horizon", "patch", "seed", "names"}     # what the trainer gives itself
+    assert set(data_kwargs(cfg.data)) == set(inspect.signature(WindowBatches.__init__).parameters) - passed
+    # Launched with the file alone: it names its run and the weights it starts from.
+    assert cfg.run.name and cfg.run.init and max(cfg.data.long_contexts) == cfg.model.seq_length > cfg.data.context
+    model = TT._builder(cfg.model)(cfg)
+    assert sum(p.numel() for p in model.parameters()) == 9_622_576 <= cfg.model.max_params

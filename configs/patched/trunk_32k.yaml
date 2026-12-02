@@ -1,0 +1,109 @@
+# @package _global_
+# Second phase of the trunk: 40,000 steps from the final averaged weights of trunk_v13
+# (trunk.yaml, 200,000 steps on corpus v13), with contexts of up to 32,768 steps.
+#
+# This file is the whole recipe. The run is launched with it alone, without an override:
+#
+#   TRAIN=train_trunk.py scripts/train_patched_loop.sh configs/patched/trunk_32k.yaml
+#
+# Every setting of the batches is written here, those left at the default of the code
+# included (tests/test_train_trunk.py: none is missing). It was agreed on 2 December 2026 and
+# changes only by a decision, noted on the line it changes. [changed] marks what differs from
+# trunk.yaml, the recipe of the first phase, with what it was; the other lines are its own.
+# Five things change at once (corpus, batches of one width, declared roles, covariates that
+# act on real windows, long contexts): the run tells what they are worth together, not each.
+model:
+  name: "timessm_trunk"
+  builder: "timessm.conditioned:build_from_config"
+  seq_length: 32768        # [changed] 4096: the longest context read
+  prediction_length: 256
+  patch: 16
+  d_model: 224
+  n_layers: 8
+  d_state: 32
+  expand: 2
+  n_heads: 8
+  attention: true
+  dropout: 0.0
+  causal: true
+  causal_horizon: true
+  loops: 2
+  head_quantiles: 9
+  checkpoint: true
+  cond:
+    sites: [0, 1, 2, 3, 4, 5, 6, 7]
+    qk: 112
+    v: 224
+    heads: 8
+    code: 64
+    recall: false
+    kind: "causal"
+  max_params: 9999999
+
+run:
+  name: "trunk_32k"
+  out: "/workspace/runs"
+  seed: 0
+  init: "/workspace/runs/trunk_v13/trunk_v13_200000.ckpt"   # [changed] none: the weights the phase starts from
+  resume: null
+  log_every: 200
+  eval_every: 5000
+  keep_every: 10000        # [changed] 20000: a checkpoint kept at each quarter of the phase
+  dev_batches: 16
+  dev_batch: 256
+  score_batch: 32          # [changed] 128: rows per batch of the held-out score, whose contexts reach 32,768
+
+trainer:
+  accelerator: "auto"
+  devices: 1
+  strategy: "auto"
+
+training:
+  steps: 40000             # [changed] 200000
+  batch: 256               # rows per step at the usual context; a long batch holds as many points in fewer rows
+  lr: 2.0e-4               # [changed] 5.0e-4: weights already trained, and more to learn than the long contexts
+  weight_decay: 0.02
+  decay_rule: "matrices"
+  s4d_decay: null
+  warmup: 1000
+  max_horizon: 720
+  loss: "asinh"
+  ema: 0.999
+  context_loss: 1.0
+  context_skip: 2
+  schedule: "wsd"
+  decay: 0.2
+
+data:
+  root: "/workspace/data/corpus_v14"   # [changed] corpus v13: v14 adds BOOM under its three exclusions and stores the synthetic items again (docs/corpus/v14.fingerprint.json)
+  dev_root: "/workspace/data/v11"
+  train_on_dev_items: true
+  workers: 16
+  context: 4096            # [changed] the model's seq_length, then 4096 too: the usual batches keep it
+  long_contexts: [8192, 16384, 32768]   # [changed] none
+  p_long: 0.6              # [changed] 0: the share of batches at one of the long contexts
+  p_decimate: 0.5
+  p_flip: 0.5
+  flip_targets_only: true
+  p_synth: 0.5
+  p_full: 0.5
+  p_mix: 0.0
+  series_frac: 1.0
+  balance_rates: 0.0
+  temperature: 0.3
+  groups: 12
+  p_multi: 0.5
+  max_variates: 32
+  same_width: true         # [changed] false: a batch of items holds one class of widths, none cut or padded to another's
+  p_declared: 1.0          # [changed] 0.7: an item keeps the roles its source declares, always
+  p_cov_synth: 0.5         # [changed] 0.0: half the batches of items are covariates that act on real windows
+  p_null: 0.4              # [changed] 0.0: of those covariates, the share that does nothing (the graft's setting)
+  p_smooth: 0.5            # [changed] 0.0: the share of effects with memory (the graft's setting)
+  p_synth_items: 0.4
+  favored: "boom"          # [changed] none: BOOM, 1.6% of the real windows by the rule of sizes, holds
+  p_favored: 0.1           # [changed] 0: a tenth of the real draws, windows and items. Chosen after a look at fev-bench
+
+wandb:
+  project: "TimeSSM"
+  entity: iuseamouse
+  tags: ["v3", "trunk", "32k"]
