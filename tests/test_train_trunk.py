@@ -8,6 +8,7 @@ import csv
 import importlib.util
 import json
 import os
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -21,8 +22,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 
 import test_train_graft as G  # noqa: E402
-from timessm import sidecar  # noqa: E402
-from timessm.conditioned import ACTION, FUTURE_COVARIATE, TARGET, trunk_weights  # noqa: E402
+from timessm import from_pretrained, sidecar  # noqa: E402
+from timessm.conditioned import (ACTION, FUTURE_COVARIATE, TARGET, ConditionedSSM,  # noqa: E402
+                                 trunk_weights)
 from timessm.corpus import DEV_SUBSETS, WindowBatches  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("train_trunk", ROOT / "scripts" / "train_trunk.py")
@@ -88,6 +90,13 @@ def test_a_few_steps_train_the_whole_model_and_resume(tmp_path, monkeypatch):
     assert set(live) == set(state["state_dict"]) and all(k.startswith("model.") for k in live)
     moved = [k for k in live if not torch.equal(live[k], state["state_dict"][k])]
     assert any("ssm" in k for k in moved) and any("cond.read" in k for k in moved)
+    # Its export is the model that reads items, with the averaged weights.
+    monkeypatch.setattr(sys, "argv", ["export", "--config", str(run / "config.yaml"), "--checkpoint",
+                                      str(run / "t.ckpt"), "--out", str(tmp_path / "export")])
+    runpy.run_path(str(ROOT / "scripts" / "export_patched_hf.py"), run_name="__main__")
+    back = from_pretrained(str(tmp_path / "export"))
+    assert isinstance(back, ConditionedSSM)
+    assert all(torch.equal(v, back.state_dict()[k]) for k, v in model.state_dict().items())
     cfg.training.steps = 8
     state, rows, _ = _run(cfg, tmp_path, monkeypatch)
     assert state["global_step"] == 6                # saved every 3 steps: 6 is the last multiple

@@ -1,4 +1,4 @@
-"""Write a Hugging Face model directory from a train_patched.py run.
+"""Write a Hugging Face model directory from a train_patched.py or train_trunk.py run.
 
     python scripts/export_patched_hf.py --config runs/timessm_10m_d160k/config.yaml \
         --checkpoint runs/timessm_10m_d160k/timessm_10m_d160k.ckpt --out export/timessm-10m \
@@ -20,8 +20,7 @@ from omegaconf import OmegaConf
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from timessm import from_pretrained  # noqa: E402
-from timessm.hub import export  # noqa: E402
-from timessm.patched import build_from_config  # noqa: E402
+from timessm.hub import _builder, export  # noqa: E402
 
 
 def main():
@@ -36,7 +35,7 @@ def main():
     cfg = OmegaConf.load(a.config)
     if a.name:
         cfg.model.name = a.name
-    model = build_from_config(cfg).eval()
+    model = _builder(cfg.model)(cfg).eval()
     state = torch.load(a.checkpoint, map_location="cpu", weights_only=False)["state_dict"]
     model.load_state_dict({k[len("model."):]: v for k, v in state.items()})
     out = export(model, cfg.model, a.out)
