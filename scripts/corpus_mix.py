@@ -47,6 +47,14 @@ def window_shares(data) -> dict:
             for group, p_group in zip(data.groups[key], data.group_p[key]):
                 for s in group:
                     share[s.name] += p_rate * p * p_group / len(group)
+    if data.favor:
+        extra, groups, p = data.favor
+        real = sum(v for n, v in share.items() if not data.subsets[n].synthetic)
+        for n in share:
+            share[n] *= 1 if data.subsets[n].synthetic else 1 - extra
+        for group, p_group in zip(groups, p):
+            for s in group:
+                share[s.name] += real * extra * p_group / len(group)
     return share
 
 

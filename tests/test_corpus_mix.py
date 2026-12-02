@@ -66,3 +66,44 @@ def test_rows_without_an_observed_point_are_counted_on_drawn_batches(tmp_path):
     after = draw()
     assert 0.3 < after["windows"]["bare"] < 0.7 and after["windows"]["thin"] >= after["windows"]["bare"] and after["items"]["bare"] == 0
 
+
+
+def test_favored_families_hold_the_share_asked_of_the_real_draws_and_the_others_keep_their_proportions(tmp_path):
+    import collections
+    import json
+    import numpy as np
+    root = G._corpus(tmp_path)
+    manifest = json.loads((root / "manifest.json").read_text())
+    rng = np.random.default_rng(0)
+    G._store(root, "boom_H", [rng.normal(size=600)], "H", manifest)
+    for name, freq in (("boom_T", "T"), ("synth_mixed_H", "H")):                       # 2 items x 2 each, short
+        G._store(root, name, [rng.normal(size=300) for _ in range(4)], freq, manifest)
+        sidecar.save(root, name, items=["a", "b"], start=[0, 0], freq=[freq] * 2, width=[2, 2],
+                     item=[0, 0, 1, 1], channel=[0, 1, 0, 1], shift=[0] * 4)
+    (root / "manifest.json").write_text(json.dumps(manifest))
+    kw = dict(patch=16, names=["boom_H", "boom_T", "hosts_H", "plant_H", "synth_mixed_H"], p_multi=0.5, p_cov_synth=0.0,
+              max_variates=3, p_synth_items=0.4)
+    by_size, asked = WindowBatches(root, 12, 256, **kw), WindowBatches(root, 12, 256, favored="boom", p_favored=0.8, **kw)
+    by_size._setup(), asked._setup()
+    before, after = M.window_shares(by_size), M.window_shares(asked)
+    real = lambda shares: sum(v for n, v in shares.items() if not n.startswith("synth"))
+    boom = lambda shares: shares["boom_H"] + shares["boom_T"]
+    assert boom(before) / real(before) < 0.7 and boom(after) / real(after) == pytest.approx(0.8)
+    assert sum(after.values()) == pytest.approx(1.0) and after["synth_mixed_H"] == pytest.approx(before["synth_mixed_H"])
+    for a, b in (("boom_H", "boom_T"), ("hosts_H", "plant_H")):
+        assert after[a] / after[b] == pytest.approx(before[a] / before[b])
+    draws, rng = collections.Counter(), np.random.default_rng(1)
+    for _ in range(20000):
+        draws[asked._subset(rng).name] += 1
+    assert all(draws[n] / 20000 == pytest.approx(p, abs=0.015) for n, p in after.items())
+    # The items: 40% synthetic as asked, the rest shared between the favored family and the other.
+    assert asked.item_families == ["boom_T", "plant_H", "synth_mixed_H"] and by_size.item_family_p[0] < 0.3
+    np.testing.assert_allclose(asked.item_family_p, [0.8 * 0.6, 0.2 * 0.6, 0.4])
+    # Nothing changes where the favored families are not, or already hold more than is asked.
+    for names, p in ((["hosts_H", "plant_H"], 0.8), (kw["names"], 0.3)):
+        same = WindowBatches(root, 12, 256, favored="boom", p_favored=p, **{**kw, "names": names})
+        same._setup()
+        assert same.favor is None and M.window_shares(same) == pytest.approx(
+            before if len(names) > 2 else {"hosts_H": 0.5, "plant_H": 0.5})
+    with pytest.raises(ValueError):
+        WindowBatches(root, 12, 256, p_favored=0.1, **kw)

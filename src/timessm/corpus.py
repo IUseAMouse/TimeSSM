@@ -23,7 +23,9 @@ the other variates of a real item are targets, past covariates or future covaria
 `p_declared`, an item whose source says what its variates are (the `role` of its sidecar)
 keeps those roles with that probability, a variate without one drawing its own as before.
 With `p_synth_items`, that share of the corpus' items comes from its synthetic families
-(the subsets named synth*), whatever their size beside the real ones.
+(the subsets named synth*), whatever their size beside the real ones. With `p_favored`, the
+real families whose names start with `favored` hold that share of the real draws, windows and
+items alike, the other real families keeping their proportions.
 
 A series its source declares known in advance or decided is never drawn as a window of its
 own: one does not forecast a calendar or a setting.
@@ -237,7 +239,8 @@ class WindowBatches(IterableDataset):
                  p_cov_synth: float = 0.5, balance_rates: float = 0.0,
                  p_null: float = 0.0, p_smooth: float = 0.0, flip_targets_only: bool = False,
                  p_declared: float = 0.0, p_synth_items: Optional[float] = None,
-                 long_contexts: Sequence[int] = (), p_long: float = 0.0, same_width: bool = False):
+                 long_contexts: Sequence[int] = (), p_long: float = 0.0, same_width: bool = False,
+                 favored: str = "", p_favored: float = 0.0):
         self.root, self.batch_size, self.context = root, batch_size, context
         self.max_horizon, self.patch = max_horizon, patch
         self.p_decimate, self.p_flip, self.seed = p_decimate, p_flip, seed
@@ -279,6 +282,13 @@ class WindowBatches(IterableDataset):
         # width class (WIDTHS) of an item of its first family and holds items of that class
         # only, whatever their family: none is cut but those wider than `max_variates`.
         self.same_width = bool(same_width)
+        # The real families whose names start with `favored` are raised to a share `p_favored`
+        # of the real draws (single windows, and the corpus' items), among themselves as
+        # before; the other real families keep their proportions. A source that the rule by
+        # size leaves at a hundredth of the draws is read as much as is asked.
+        self.favored, self.p_favored = str(favored), float(p_favored)
+        if self.p_favored > 0 and not self.favored:
+            raise ValueError("p_favored needs favored")
         # A list here receives, for each synthetic covariate item drawn, its base series and
         # the effect of each covariate (scripts/graft_ceiling.py); None: nothing is kept.
         self.record = None
@@ -334,6 +344,11 @@ class WindowBatches(IterableDataset):
             if self.p_synth_items is not None and synth.any() and not synth.all():
                 p = np.where(synth, self.p_synth_items * p / p[synth].sum(),
                              (1 - self.p_synth_items) * p / p[~synth].sum())
+            own = ~synth & [self.p_favored > 0 and f.startswith(self.favored) for f in self.item_families]
+            rest, real = ~synth & ~own, p[~synth].sum()
+            if own.any() and rest.any() and p[own].sum() < self.p_favored * real:
+                p = np.where(own, self.p_favored * real * p / p[own].sum(),
+                             np.where(rest, (1 - self.p_favored) * real * p / p[rest].sum(), p))
             self.item_family_p = p
             self.item_rate_p = np.zeros(len(self.rates))
             for f, p in zip(self.item_families, self.item_family_p):
@@ -342,12 +357,27 @@ class WindowBatches(IterableDataset):
                 self.rate_p = compensated_rates(self.rate_p, self.item_rate_p,
                                                 self.balance_rates * self.p_multi
                                                 * (1 - self.p_cov_synth))
+        # The real families as _subset draws them, and the share of those draws to hand to the
+        # favored ones for them to hold p_favored: (share, families, their probabilities).
+        self.favor = None
+        real = [(g, self.rate_p[i] * (1 - self.p_synth if (r, True) in self.pools else 1) * p)
+                for i, r in enumerate(self.rates) if (r, False) in self.pools
+                for g, p in zip(self.groups[r, False], self.group_p[r, False])]
+        p = np.array([p for _, p in real])
+        own = np.array([self.p_favored > 0 and g[0].name.startswith(self.favored) for g, _ in real])
+        if own.any() and p[own].sum() < self.p_favored * p.sum():
+            now = p[own].sum() / p.sum()
+            self.favor = ((self.p_favored - now) / (1 - now),
+                          [g for (g, _), o in zip(real, own) if o], p[own] / p[own].sum())
 
     def _subset(self, rng) -> Subset:
         rate = self.rates[rng.choice(len(self.rates), p=self.rate_p)]
         synthetic = rng.random() < self.p_synth
         key = (rate, synthetic) if (rate, synthetic) in self.pools else (rate, not synthetic)
-        group = self.groups[key][rng.choice(len(self.groups[key]), p=self.group_p[key])]
+        groups, p = self.groups[key], self.group_p[key]
+        if self.favor and not key[1] and rng.random() < self.favor[0]:
+            groups, p = self.favor[1:]
+        group = groups[rng.choice(len(groups), p=p)]
         return group[rng.integers(len(group))]
 
     def _need(self, exact: int, horizon: int) -> int:
