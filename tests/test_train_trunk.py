@@ -83,7 +83,7 @@ def test_a_few_steps_train_the_whole_model_and_resume(tmp_path, monkeypatch):
     seen = lambda key: [float(r[key]) for r in rows if r.get(key)]
     assert seen("train/windows") and seen("train/items") and np.isfinite(seen("train/grad")).all()
     assert len(seen("dev/all")) == 2 and len(seen("dev/LOS_LOOP")) == 2
-    assert len(seen("dev_items/gain")) == 2
+    assert len(seen("dev_items/gain")) == 2 and len(seen("dev_effects/gain")) == 2 and not seen("dev_unseen/gain")
     # The averaged weights are what a harness loads; the last ones are kept beside them.
     model = TT._builder(cfg.model)(cfg)
     model.load_state_dict(trunk_weights(run / "t.ckpt"))

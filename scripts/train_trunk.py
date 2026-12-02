@@ -33,11 +33,11 @@ from torch.optim.swa_utils import get_ema_multi_avg_fn
 from torch.utils.data import DataLoader
 
 from timessm.conditioned import ConditionedSSM, trunk_weights
-from timessm.corpus import WindowBatches, data_kwargs, train_subsets
+from timessm.corpus import DEV_ITEMS, WindowBatches, data_kwargs, train_subsets
 from timessm.hub import _builder
 
 from dev_eval import dev_score
-from train_graft import dev_batches, gain, has_wandb_key, item_losses, wandb_id
+from train_graft import GRAFT_DEV, dev_batches, gain, has_wandb_key, item_losses, wandb_id
 from train_patched import decay_groups, schedule, step_loss
 
 
@@ -73,10 +73,19 @@ class Trunk(pl.LightningModule):
         scores = {f"dev/{k}": v for k, v in scores.items()}
         if isinstance(self.model, ConditionedSSM):
             if self.held is None:
-                self.held = dev_batches(cfg, self.model, cfg.run.get("dev_batches", 16))
-            if self.held:
-                read = gain(self.model, self.held, self.levels, self.device)
-                scores.update({f"dev_items/{k}": v for k, v in read.items()})
+                # The same batches whatever the data block of the run: the items of the held-out
+                # sources (dev_items; dev_unseen leaves out those a run trains on), and
+                # covariates that act on their windows (dev_effects: every one acts, half with memory).
+                n, same = cfg.run.get("dev_batches", 16), {"same_width": False, "p_null": 0.0, "p_smooth": 0.5}
+                seen = DEV_ITEMS if cfg.data.get("train_on_dev_items", False) else ()
+                self.held = {"dev_items": dev_batches(cfg, self.model, n, p_cov_synth=0.0, **same),
+                             "dev_unseen": dev_batches(cfg, self.model, n, [s for s in GRAFT_DEV if s not in seen],
+                                                       p_cov_synth=0.0, **same) if seen else [],
+                             "dev_effects": dev_batches(cfg, self.model, n, p_cov_synth=1.0, **same)}
+            for name, held in self.held.items():
+                if held:
+                    read = gain(self.model, held, self.levels, self.device)
+                    scores.update({f"{name}/{k}": v for k, v in read.items()})
         self.log_dict(scores, rank_zero_only=True, batch_size=1)
 
     def configure_optimizers(self):

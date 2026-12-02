@@ -97,15 +97,16 @@ def dev_rows(cfg) -> int:
     return int(cfg.run.get("dev_batch", None) or cfg.training.batch)
 
 
-def dev_batches(cfg, model, n: int):
-    """Fixed batches of the held-out subsets present in the corpus (no flip, fixed seed)."""
+def dev_batches(cfg, model, n: int, names=GRAFT_DEV, **kw):
+    """Fixed batches of the held-out subsets present in the corpus (no flip, fixed seed);
+    `kw` sets what the config's data block would (a share of synthetic covariate items)."""
     manifest = json.loads((Path(cfg.data.root) / "manifest.json").read_text())
-    names = sorted(s for s in GRAFT_DEV if s in manifest and manifest[s]["n_obs"])
+    names = sorted(s for s in names if s in manifest and manifest[s]["n_obs"])
     if not names:
         return []
     out = []
     for batch in batches(cfg, model, names, seed=10_007, p_flip=0.0, p_declared=1.0, p_long=0.0,
-                         batch=dev_rows(cfg)):
+                         batch=dev_rows(cfg), **kw):
         out.append(batch)
         if len(out) >= n:
             break
