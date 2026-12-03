@@ -20,9 +20,10 @@ from omegaconf import OmegaConf
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from timessm.corpus import (DEV_MULTI, WindowBatches, compensated_rates,  # noqa: E402
-                            covariate_target,
-                            load_subsets, train_subsets)
+from timessm import sidecar  # noqa: E402
+from timessm.corpus import (DEV_MULTI, WindowBatches, calendar, compensated_rates,  # noqa: E402
+                            covariate_target, graph,
+                            load_subsets, mixed, train_subsets)
 from timessm.groups import aligned, load_groups, span  # noqa: E402
 from timessm.patched import FUTURE_COVARIATE, PAST_COVARIATE, TARGET, PatchedSSM  # noqa: E402
 
@@ -223,6 +224,104 @@ def test_synthetic_covariate_items(v10m):
         assert 2 <= x.shape[1] <= 5 and valid.all()
         assert (roles[:, 0] == TARGET).all()
         assert set(roles[:, 1:].unique().tolist()) <= {PAST_COVARIATE, FUTURE_COVARIATE}
+
+
+def test_windows_are_tied_on_the_fly_as_the_stored_synthetic_items_are(v10m):
+    for kw, widths in (({"p_mixed": 1.0}, set(range(2, 17))), ({"p_chain": 1.0}, set(range(2, 17)))):
+        seen = set()
+        for x, y, w, roles, valid in multi_batches(v10m, n=30, p_cov_synth=1.0, **kw):
+            B, V, L = x.shape
+            assert valid.all() and B == max(1, 16 // V) and (roles == TARGET).any(1).all()
+            assert torch.isfinite(x[:, :, -16:]).any(-1).all()
+            seen.add(V)
+        assert len(seen) > 3 and seen <= widths
+    # Shares of the synthetic items: the others are a target and its covariates, as before.
+    shapes = [roles for *_, roles, _ in multi_batches(v10m, n=60, p_cov_synth=1.0, p_mixed=0.3, p_chain=0.3)]
+    graft = np.mean([bool((r[:, 0] == TARGET).all() and (r[:, 1:] != TARGET).all()) for r in shapes])
+    assert 0.2 < graft < 0.7
+
+
+def test_a_copied_row_is_another_row_up_to_a_gain_and_a_level(v10m):
+    def follows(u, v):
+        A = np.stack([v, np.ones_like(v)], 1)
+        return np.abs(A @ np.linalg.lstsq(A, u, rcond=None)[0] - u).max() <= 1e-4 * (1 + np.abs(u).max())
+
+    def share(p_copy):
+        found = []
+        for x, y, w, roles, valid in multi_batches(v10m, n=10, p_cov_synth=1.0, p_copy=p_copy):
+            for item in torch.cat([x, y], -1).double().numpy():
+                item = item[:, np.isfinite(item).all(0)]
+                found.append(any(follows(item[i], item[j]) for i in range(len(item)) for j in range(len(item))
+                                 if i != j and np.ptp(item[i]) > 0))
+        return np.mean(found)
+
+    assert share(1.0) > 0.9 > 0.3 > share(0.0)          # the copy of a row that does not move tells nothing
+
+
+@pytest.mark.parametrize("family", [mixed, graph])
+def test_tied_rows_read_nothing_of_the_horizon_and_are_missing_where_their_own_part_is(family):
+    n, n_ctx = 300, 220
+
+    def rows(seed, change):
+        rng, draws = np.random.default_rng(seed), np.random.default_rng(seed + 1)
+        def series():
+            x = np.cumsum(draws.normal(size=n)).astype(np.float32)
+            x[:int(draws.integers(0, 40))] = np.nan
+            x[n_ctx:] += change
+            return x
+        return family(n, rng, series, width=5, n_context=n_ctx)
+
+    for seed in range(20):
+        a, b = rows(seed, 0.0), rows(seed, 50.0)
+        assert [r for *_, r in a] == [r for *_, r in b] and "target" in [r for *_, r in a]
+        for (_, x, _, _), (_, z, _, _) in zip(a, b):
+            np.testing.assert_array_equal(np.asarray(x)[:n_ctx], np.asarray(z)[:n_ctx])
+    # A row is missing where the series it is built on is, and nowhere a source alone is.
+    gaps = [np.isnan(np.asarray(x, np.float64)) for seed in range(20) for _, x, _, _ in rows(seed, 0.0)]
+    assert any(g.any() for g in gaps) and all(not g[40:].any() for g in gaps)
+    # A series of three steps is tied as well: no delay is longer than it.
+    for seed in range(40):
+        short = family(3, np.random.default_rng(seed), lambda: np.arange(3, dtype=np.float32), width=4, n_context=2)
+        assert all(len(x) == 3 for _, x, _, _ in short)
+
+
+def test_the_calendar_says_where_an_instant_stands_in_its_day_its_week_and_its_year():
+    start = int(np.datetime64("2024-02-28T22:00:00", "s").astype(np.int64))         # a Wednesday of a leap year
+    rows = calendar(start + 3600.0 * np.arange(48), 3600)
+    np.testing.assert_allclose(rows[:, 0], [22 / 24, (2 + 22 / 24) / 7, (58 + 22 / 24) / 366], rtol=1e-6)
+    assert np.flatnonzero(np.diff(rows[0]) < 0).tolist() == [1, 25] and (0 <= rows).all() and (rows < 1).all()
+    # A cycle is given when it holds two steps or more: none of the day for a daily series, the year alone for a week.
+    assert [len(calendar(start + s * np.arange(9.0), s)) for s in (43200, 86400, 7 * 86400, 91 * 86400, 365 * 86400)] == [3, 2, 1, 1, 0]
+
+
+@pytest.mark.parametrize("p_decimate", [0.0, 1.0])
+def test_a_dated_window_comes_with_the_calendar_of_its_own_dates(tmp_path, p_decimate):
+    monday = int(np.datetime64("2024-03-04T00:00:00", "s").astype(np.int64))
+    shifts, n = [0, 5, 0], 900
+    values = np.concatenate([np.arange(n) + s for s in shifts]).astype(np.float32)     # hours since its item began
+    np.save(tmp_path / "clock_H.values.npy", values)
+    np.save(tmp_path / "clock_H.offsets.npy", np.arange(4) * n)
+    (tmp_path / "manifest.json").write_text(json.dumps({"clock_H": {"freq": "H", "n_series": 3, "n_obs": 3 * n}}))
+    sidecar.save(tmp_path, "clock_H", ["a", "b"], [monday, sidecar.NO_DATE], ["H", "H"], [2, 1], [0, 0, 1], [0, 1, 0], shifts)
+    data = WindowBatches(tmp_path, 32, 128, max_horizon=48, patch=16, names=["clock_H"], p_multi=1.0, p_cov_synth=1.0,
+                         p_calendar=1.0, p_decimate=p_decimate, p_flip=0.0, groups=4)
+    dated = 0
+    for (x, y, w, roles, valid), _ in zip(data, range(20)):
+        assert x.shape[1] == 4 and (roles[:, 0] == TARGET).all() and (roles[:, 1:] == FUTURE_COVARIATE).all()
+        for b in range(len(x)):
+            row, k = torch.cat([x[b], y[b]], -1).double(), float(w[b])
+            seen = torch.isfinite(row[0])
+            hours = row[0, seen] - (k - 1) / 2                      # the first hour of each block
+            cycles = [(hours % 24) / 24, (hours / 24 % 7) / 7][k * 3600 > 43200:]
+            assert valid[b].tolist() in ([True, False, False, False], [True] * (len(cycles) + 2) + [False] * (2 - len(cycles)))
+            if valid[b, 1]:
+                dated += 1
+                for got, want in zip(row[1:], cycles):
+                    assert torch.allclose(got[seen], want, atol=1e-5)
+                assert (row[1 + len(cycles), seen] > 0.17).all() and (row[1 + len(cycles), seen] < 0.29).all()     # March
+    assert dated > 20
+    with pytest.raises(ValueError, match="shares of the same items"):
+        WindowBatches(tmp_path, 32, 128, names=["clock_H"], p_mixed=0.6, p_calendar=0.6)
 
 
 def test_rates_are_compensated_for_the_items(v10m):

@@ -40,7 +40,8 @@ import numpy as np
 from scipy.signal import lfilter
 
 from timejepa.data.frequency import season_length
-from timessm.corpus import covariate_target
+from timessm import corpus
+from timessm.corpus import GAIN, LAGS, P_SMOOTH, covariate_target, driver, held, pulses, standard
 
 from build_synthetic_template import sample_template
 from build_synthetic_v4 import GRID
@@ -48,16 +49,10 @@ from build_synthetic_v8 import kinds, sample
 from collect_common import emit_items
 
 ITEMS = 24                      # one item per this many series of a v4 generator, at each rate
-# Probability of the delay of an effect, in steps (0, 1, 2 to 6, 7 to 24), and of a memory:
-# for a driver, and for a setting, which acts after a while and gradually.
-LAGS, P_SMOOTH, GAIN = np.r_[0.65, 0.15, np.full(5, 0.024), np.full(18, 0.08 / 18)], 0.25, (0.75, 3.0)
+# Probability of the delay of an effect, in steps (0, 1, 2 to 6, 7 to 24), and of a memory, for a
+# setting, which acts after a while and gradually (LAGS, P_SMOOTH and GAIN are a driver's).
 SLOW, P_SLOW, GAIN_SLOW = np.r_[0.15, 0.15, np.full(5, 0.08), np.full(18, 0.3 / 18)], 0.6, (0.5, 2.0)
 P_HEARD, P_NULL = 0.85, 0.15
-RESPONSES = (lambda z: z, lambda z: np.tanh(2 * z), lambda z: np.maximum(z, 0), np.abs, np.square)
-
-
-def standard(x):
-    return (x - x.mean()) / (x.std() or 1.0)
 
 
 def swell(x) -> np.ndarray:
@@ -73,38 +68,16 @@ def series(n: int, freq: str, season: float, rng) -> np.ndarray:
     return sample(options[rng.integers(len(options))], n, freq, season, rng)
 
 
-def pulses(n: int, rng) -> np.ndarray:
-    """A train of pulses of a few steps (a promotion, a holiday)."""
-    x = np.zeros(n, np.float32)
-    for start in np.flatnonzero(rng.random(n) < rng.uniform(0.005, 0.05)):
-        x[start:start + int(rng.integers(1, 6))] = 1.0
-    return x
-
-
-def held(n: int, rng, lo: float = None, hi: float = None) -> np.ndarray:
-    """A level held between changes that come at a rate of its own: a rounded normal draw,
-    or a draw between lo and hi."""
-    changes = np.flatnonzero(rng.random(n) < rng.uniform(0.002, 0.03))
-    k = len(changes) + 1
-    levels = rng.normal(size=k).round(1) if lo is None else rng.uniform(lo, hi, k)
-    return levels[np.searchsorted(changes, np.arange(n), side="right")].astype(np.float32)
-
-
-def driver(n: int, freq: str, season: float, rng):
-    """(values, role): a series, a train of pulses, or a setting held between its changes."""
-    u = rng.random()
-    if u < 0.55:
-        return series(n, freq, season, rng), "known" if rng.random() < 0.7 else "past"
-    if u < 0.8:
-        return pulses(n, rng), "known"
-    return held(n, rng), "action"
+def tied(family):
+    """A family of timessm.corpus on series of the generators."""
+    return lambda n, freq, season, rng: family(n, rng, lambda: series(n, freq, season, rng))
 
 
 # ---------------------------------------------------------------- items: targets that listen to drivers
 def driven(n: int, freq: str, season: float, rng) -> list:
     n_targets = int(rng.choice(4, p=[0.6, 0.2, 0.1, 0.1])) + 1
     widest = 29 if rng.random() < 0.1 else 7
-    drivers = [driver(n, freq, season, rng) for _ in range(rng.integers(n_targets == 1, widest))]
+    drivers = [driver(n, rng, lambda: series(n, freq, season, rng)) for _ in range(rng.integers(n_targets == 1, widest))]
     hidden = standard(series(n, freq, season, rng)) if n_targets > 1 and rng.random() < 0.5 else None
     channels = []
     for k in range(n_targets):
@@ -126,45 +99,6 @@ def driven(n: int, freq: str, season: float, rng) -> list:
             channels.append((f"answer_{k}", own + rng.choice([-1, 1]) * rng.uniform(0.5, 2.0)
                              * own.std() * follow, "", "past"))
     return channels + [(f"driver_{j}", d, "", role) for j, (d, role) in enumerate(drivers)]
-
-
-# ---------------------------------------------------------------- mixed: rows that share hidden sources
-def mixed(n: int, freq: str, season: float, rng) -> list:
-    sources = []
-    for _ in range(rng.integers(1, 5)):
-        z = standard(series(n, freq, season, rng).astype(np.float64))
-        sources.append(standard(np.cumsum(z)) if rng.random() < 0.25 else z)        # a drift the rows share
-    width = int(rng.integers(8, 25) if rng.random() < 0.1 else rng.integers(2, 8))
-    rows = []
-    for _ in range(width):
-        mix = np.zeros(n)
-        for k in rng.choice(len(sources), min(len(sources), int(rng.integers(1, 4))), replace=False):
-            lag = int(rng.choice(len(LAGS), p=LAGS))
-            heard = np.concatenate([np.full(lag, sources[k][0]), sources[k][:n - lag]])
-            mix += rng.normal() * RESPONSES[rng.integers(len(RESPONSES))](heard)
-        own, share = series(n, freq, season, rng).astype(np.float64), rng.uniform(0.0, 0.9)
-        rows.append(own.mean() + (own.std() or 1.0) * (math.sqrt(share) * standard(own)
-                                                      + math.sqrt(1 - share) * standard(mix)))
-    if width > 2 and rng.random() < 0.2:
-        rows.append(np.sum(rows[:int(rng.integers(2, width + 1))], axis=0))          # the total of some rows
-    roles = rng.choice(["target", "known", "past"], len(rows), p=[0.6, 0.2, 0.2])
-    roles[rng.integers(len(rows))] = "target"
-    return [(f"row_{j}", row, "", role) for j, (row, role) in enumerate(zip(rows, roles))]
-
-
-# ---------------------------------------------------------------- graph: causes in a chain
-def graph(n: int, freq: str, season: float, rng) -> list:
-    width = int(rng.integers(9, 21) if rng.random() < 0.1 else rng.integers(3, 9))
-    nodes = [driver(n, freq, season, rng) for _ in range(rng.integers(1, width // 2 + 1))]
-    roots = len(nodes)
-    for j in range(roots, width):
-        causes = rng.choice(len(nodes), min(len(nodes), int(rng.integers(1, 4))), replace=False)
-        alone = rng.random() < 0.3              # a life of its own beside its causes, or next to none
-        base = series(n, freq, season, rng).astype(np.float64) if alone else rng.normal(size=n)
-        y, _ = covariate_target(rng, base, np.stack([np.asarray(nodes[c][0], np.float64) for c in causes]), n,
-                                len(LAGS) - 1, 0.0, P_SMOOTH, lag_p=LAGS, gain=GAIN if alone else (3.0, 10.0))
-        nodes.append((y, "target" if j == width - 1 or rng.random() < 0.7 else "past"))
-    return [(f"{'root' if j < roots else 'node'}_{j}", x, "", role) for j, (x, role) in enumerate(nodes)]
 
 
 # ---------------------------------------------------------------- state: quantities that accumulate
@@ -277,7 +211,7 @@ def linear(n, freq, season, rng):
     d = int(rng.integers(2, 7))
     a = rng.normal(size=(d, d))
     a *= (1 - math.exp(rng.uniform(math.log(0.003), math.log(0.3)))) / np.abs(np.linalg.eigvals(a)).max()
-    drivers = [driver(n, freq, season, rng) for _ in range(rng.integers(1, 4))]
+    drivers = [driver(n, rng, lambda: series(n, freq, season, rng)) for _ in range(rng.integers(1, 4))]
     reach = rng.normal(size=(d, len(drivers))) * (rng.random((d, len(drivers))) < 0.6)
     push = reach @ np.stack([standard(np.asarray(u, np.float64)) for u, _ in drivers])
     push += rng.normal(0, rng.uniform(0.05, 1), (d, n))
@@ -344,6 +278,7 @@ def counts(n: int, freq: str, season: float, rng) -> list:
 
 # The names are those of the subsets: none may be a kind of the families of series alone
 # (synth_calendar_<freq> is one of build_synthetic_v8).
+mixed, graph = tied(corpus.mixed), tied(corpus.graph)
 FAMILIES = {"items": driven, "mixed": mixed, "graph": graph, "state": state, "counts": counts}
 
 

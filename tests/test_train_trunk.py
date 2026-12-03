@@ -239,7 +239,12 @@ def test_the_recipe_of_the_second_phase_leaves_no_setting_of_the_batches_to_a_de
     import inspect
     cfg = OmegaConf.load(ROOT / "configs" / "patched" / "trunk_32k.yaml")
     passed = {"self", "root", "batch_size", "max_horizon", "patch", "seed", "names"}     # what the trainer gives itself
-    assert set(data_kwargs(cfg.data)) == set(inspect.signature(WindowBatches.__init__).parameters) - passed
+    # Settings the sampler gained after the file was agreed on: each is off by default, so the file,
+    # which does not move, still says all that its run draws.
+    later = {"p_mixed", "p_chain", "p_copy", "p_calendar"}
+    args = inspect.signature(WindowBatches.__init__).parameters
+    assert set(data_kwargs(cfg.data)) == set(args) - passed - later
+    assert all(args[k].default == 0.0 for k in later)
     # Launched with the file alone: it names its run and the weights it starts from.
     assert cfg.run.name and cfg.run.init and max(cfg.data.long_contexts) == cfg.model.seq_length > cfg.data.context
     model = TT._builder(cfg.model)(cfg)

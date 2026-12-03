@@ -20,6 +20,12 @@ decimation, one sign) or, with probability `p_cov_synth`, a synthetic target bui
 a real window and 1-4 covariates (see covariate_target). Roles: at least one target;
 the other variates of a real item are targets, past covariates or future covariates
 (their known horizon is y); synthetic covariates are future (p 0.7) or past ones. With
+`p_mixed` and `p_chain`, those shares of the synthetic items are instead windows of the
+corpus tied as the stored synthetic items are (mixed: mixes of hidden sources; graph: causes
+in a chain), 2 to 24 rows with the roles the family gives, and with `p_calendar` a window
+whose dates the corpus knows, beside where each of its steps stands in the day, the week and
+the year (calendar), known in advance; with `p_copy`, a synthetic item has that chance that
+one of its rows is another's, up to a gain and a level. With
 `p_declared`, an item whose source says what its variates are (the `role` of its sidecar)
 keeps those roles with that probability, a variate without one drawing its own as before.
 With `p_synth_items`, that share of the corpus' items comes from its synthetic families
@@ -125,12 +131,32 @@ class Subset:
         self.values = np.load(root / f"{name}.values.npy", mmap_mode="r")
         self.offsets = np.load(root / f"{name}.offsets.npy")
         self.lengths = np.diff(self.offsets)
+        self.clock = None               # sidecar.dates, read by the runs that ask for calendars
         said = sidecar.roles(root, name)
         self.roles = None if said is None else np.select([said == r for r in ROLE],
                                                          list(ROLE.values()), -1)
 
     def series(self, i: int) -> np.ndarray:
         return self.values[self.offsets[i]:self.offsets[i + 1]]
+
+    def when(self, i: int, steps: np.ndarray):
+        """(seconds since 1970 of the stored steps `steps` of series i, seconds of one step);
+        None when the source gives no date, or counts in business days."""
+        if self.clock is None:
+            return None
+        start, freq, item, shift = self.clock
+        j = item[i]
+        if start[j] == sidecar.NO_DATE or str(freq[j]).lstrip("0123456789 ").lower().startswith("b"):
+            return None                 # "B" reads as a day, and its steps skip the weekends
+        unit, n = parse_frequency(str(freq[j])) or ("", 0)
+        if not n:
+            return None
+        steps = steps + int(shift[i])
+        if unit in MONTHS:
+            first = np.datetime64(int(start[j]), "s").astype("datetime64[M]")
+            return ((first + steps * (n * MONTHS[unit])).astype("datetime64[s]").astype(np.float64),
+                    n * MONTHS[unit] * 30.44 * 86400)
+        return start[j] + steps * float(n * SECONDS[unit]), n * SECONDS[unit]
 
 
 def declared(members) -> np.ndarray:
@@ -191,6 +217,7 @@ def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: i
     for c in covariates:
         kind = int(rng.integers(4))
         lag = int(rng.integers(0, max_lag + 1) if lag_p is None else rng.choice(len(lag_p), p=lag_p))
+        lag = min(lag, len(base) - 1)
         a = float(rng.normal(0.0, scale))
         z = standard(c)
         z = np.concatenate([np.full(lag, z[0]), z[:len(z) - lag]]) if lag else z
@@ -209,6 +236,123 @@ def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: i
         if parts is not None:
             parts.append((sd_b * a * g).astype(np.float64))
     return (base + sd_b * effect).astype(np.float32), spec
+
+
+SECONDS = {"S": 1, "T": 60, "H": 3600, "D": 86400, "W": 7 * 86400}     # of one step; the others
+MONTHS = {"M": 1, "Q": 3, "A": 12}                                      # count in months
+
+
+def calendar(seconds: np.ndarray, step: float) -> np.ndarray:
+    """Where instants stand in their day, their week (0 on Monday) and their year, each from 0
+    to 1: one row per cycle that holds two steps of `step` seconds or more -> [0 to 3, T]."""
+    t = np.asarray(seconds, np.float64)
+    year = t.astype("datetime64[s]").astype("datetime64[Y]")
+    lo, hi = (y.astype("datetime64[s]").astype(np.float64) for y in (year, year + 1))
+    day = t / 86400
+    rows = ((day % 1, 86400), ((day + 3) % 7 / 7, 7 * 86400), ((t - lo) / (hi - lo), 365 * 86400))
+    return np.array([r for r, cycle in rows if cycle >= 2 * step], np.float32).reshape(-1, len(t))
+
+
+# Rows tied to one another. The stored synthetic items (scripts/build_synthetic_items.py) and
+# the items built on the fly from windows of the corpus share what follows: `series` is a call
+# that gives a series of n steps, a generator's there and a window here. The delays are those
+# the real items of the corpus show (0, 1, 2 to 6, 7 to 24 steps); a quarter of the effects have
+# a memory.
+LAGS, P_SMOOTH, GAIN = np.r_[0.65, 0.15, np.full(5, 0.024), np.full(18, 0.08 / 18)], 0.25, (0.75, 3.0)
+RESPONSES = (lambda z: z, lambda z: np.tanh(2 * z), lambda z: np.maximum(z, 0), np.abs, np.square)
+
+
+def moments(x: np.ndarray, n: Optional[int] = None):
+    """Mean and deviation of x over its first n steps (all of them by default), where it is
+    observed."""
+    ref = x[:n]
+    seen = np.isfinite(ref)
+    ref = ref if seen.all() else ref[seen]
+    return (ref.mean(), ref.std()) if len(ref) else (0.0, 0.0)
+
+
+def standard(x: np.ndarray, n: Optional[int] = None) -> np.ndarray:
+    """x less its mean over its deviation (moments); a step that is missing reads 0."""
+    mu, sd = moments(x, n)
+    z = (x - mu) / (sd or 1.0)
+    return z if np.isfinite(z).all() else np.nan_to_num(z)
+
+
+def pulses(n: int, rng) -> np.ndarray:
+    """A train of pulses of a few steps (a promotion, a holiday)."""
+    x = np.zeros(n, np.float32)
+    for start in np.flatnonzero(rng.random(n) < rng.uniform(0.005, 0.05)):
+        x[start:start + int(rng.integers(1, 6))] = 1.0
+    return x
+
+
+def held(n: int, rng, lo: float = None, hi: float = None) -> np.ndarray:
+    """A level held between changes that come at a rate of its own: a rounded normal draw,
+    or a draw between lo and hi."""
+    changes = np.flatnonzero(rng.random(n) < rng.uniform(0.002, 0.03))
+    k = len(changes) + 1
+    levels = rng.normal(size=k).round(1) if lo is None else rng.uniform(lo, hi, k)
+    return levels[np.searchsorted(changes, np.arange(n), side="right")].astype(np.float32)
+
+
+def driver(n: int, rng, series):
+    """(values, role): a series, a train of pulses, or a setting held between its changes."""
+    u = rng.random()
+    if u < 0.55:
+        return series(), "known" if rng.random() < 0.7 else "past"
+    if u < 0.8:
+        return pulses(n, rng), "known"
+    return held(n, rng), "action"
+
+
+def mixed(n: int, rng, series, width: Optional[int] = None, n_context: Optional[int] = None) -> list:
+    """Rows that are mixes of one to four hidden sources, each read at a delay and through a
+    response of its own, beside a part of their own: rows that lead others, rows that drift
+    together (a source in four is summed over time), a row that is the total of others. No row
+    is a driver by nature. -> [(name, values [n], unit, role)], `width` rows (2 to 24 by
+    default) or one more. Means and deviations are read on the first `n_context` steps."""
+    sources = []
+    for _ in range(rng.integers(1, 5)):
+        z = standard(series().astype(np.float64), n_context)
+        sources.append(standard(np.cumsum(z), n_context) if rng.random() < 0.25 else z)
+    if width is None:
+        width = int(rng.integers(8, 25) if rng.random() < 0.1 else rng.integers(2, 8))
+    rows = []
+    for _ in range(width):
+        mix = np.zeros(n)
+        for k in rng.choice(len(sources), min(len(sources), int(rng.integers(1, 4))), replace=False):
+            lag = min(int(rng.choice(len(LAGS), p=LAGS)), n - 1)
+            heard = np.concatenate([np.full(lag, sources[k][0]), sources[k][:n - lag]])
+            mix += rng.normal() * RESPONSES[rng.integers(len(RESPONSES))](heard)
+        own, share = series().astype(np.float64), rng.uniform(0.0, 0.9)
+        mu, sd = moments(own, n_context)            # the row is missing where its own part is
+        rows.append(mu + (sd or 1.0) * (math.sqrt(share) * ((own - mu) / (sd or 1.0))
+                                        + math.sqrt(1 - share) * standard(mix, n_context)))
+    if width > 2 and rng.random() < 0.2:
+        rows.append(np.sum(rows[:int(rng.integers(2, width + 1))], axis=0))
+    roles = rng.choice(["target", "known", "past"], len(rows), p=[0.6, 0.2, 0.2])
+    roles[rng.integers(len(rows))] = "target"
+    return [(f"row_{j}", row, "", role) for j, (row, role) in enumerate(zip(rows, roles))]
+
+
+def graph(n: int, rng, series, width: Optional[int] = None, n_context: Optional[int] = None) -> list:
+    """Causes in a chain: the first rows are drivers, each of the others listens to one to
+    three rows before it (a mediator, a common cause) through covariate_target, and most
+    have next to no life of their own. -> as mixed, `width` rows (3 to 20 by default), the
+    last one a target."""
+    if width is None:
+        width = int(rng.integers(9, 21) if rng.random() < 0.1 else rng.integers(3, 9))
+    nodes = [driver(n, rng, series) for _ in range(rng.integers(1, width // 2 + 1))]
+    roots = len(nodes)
+    for j in range(roots, width):
+        causes = rng.choice(len(nodes), min(len(nodes), int(rng.integers(1, 4))), replace=False)
+        alone = rng.random() < 0.3
+        base = series().astype(np.float64) if alone else rng.normal(size=n)
+        y, _ = covariate_target(rng, base, np.stack([np.asarray(nodes[c][0], np.float64) for c in causes]),
+                                n if n_context is None else n_context, len(LAGS) - 1, 0.0, P_SMOOTH,
+                                lag_p=LAGS, gain=GAIN if alone else (3.0, 10.0))
+        nodes.append((y, "target" if j == width - 1 or rng.random() < 0.7 else "past"))
+    return [(f"{'root' if j < roots else 'node'}_{j}", x, "", role) for j, (x, role) in enumerate(nodes)]
 
 
 def compensated_rates(target: np.ndarray, item: np.ndarray, share: float) -> np.ndarray:
@@ -240,7 +384,8 @@ class WindowBatches(IterableDataset):
                  p_null: float = 0.0, p_smooth: float = 0.0, flip_targets_only: bool = False,
                  p_declared: float = 0.0, p_synth_items: Optional[float] = None,
                  long_contexts: Sequence[int] = (), p_long: float = 0.0, same_width: bool = False,
-                 favored: str = "", p_favored: float = 0.0):
+                 favored: str = "", p_favored: float = 0.0, p_mixed: float = 0.0,
+                 p_chain: float = 0.0, p_copy: float = 0.0, p_calendar: float = 0.0):
         self.root, self.batch_size, self.context = root, batch_size, context
         self.max_horizon, self.patch = max_horizon, patch
         self.p_decimate, self.p_flip, self.seed = p_decimate, p_flip, seed
@@ -289,6 +434,15 @@ class WindowBatches(IterableDataset):
         self.favored, self.p_favored = str(favored), float(p_favored)
         if self.p_favored > 0 and not self.favored:
             raise ValueError("p_favored needs favored")
+        # Shares of the synthetic items whose rows are windows of the corpus tied by mixed and
+        # by graph (the others are a target and its covariates, as before), and the chance
+        # that a synthetic item holds a row that is another's (the identity).
+        self.p_mixed, self.p_chain, self.p_copy = float(p_mixed), float(p_chain), float(p_copy)
+        # Share of the synthetic items that are a window of a series whose dates are known and
+        # the calendar of those dates: nothing is built, the rows say when.
+        self.p_calendar = float(p_calendar)
+        if self.p_mixed + self.p_chain + self.p_calendar > 1:
+            raise ValueError("p_mixed, p_chain and p_calendar are shares of the same items")
         # A list here receives, for each synthetic covariate item drawn, its base series and
         # the effect of each covariate (scripts/graft_ceiling.py); None: nothing is kept.
         self.record = None
@@ -325,6 +479,9 @@ class WindowBatches(IterableDataset):
                 keep[np.argmax(w * keep) if keep.any() else 0] = True
                 w = w * keep
             self.series_p[s.name] = w / w.sum()
+        for s in self.subsets.values() if self.p_calendar > 0 else ():
+            clock = sidecar.dates(self.root, s.name)
+            s.clock = clock if clock is not None and (clock[0] != sidecar.NO_DATE).any() else None
         self.items = load_groups(self.root, self.subsets) if self.p_multi > 0 else []
         self.item_pools, self.item_p = {}, {}
         for it in self.items:
@@ -398,7 +555,8 @@ class WindowBatches(IterableDataset):
                 k = 1
         return s, k
 
-    def _window(self, rng, s: Subset, k: int, horizon: int, exact: int = 0):
+    def _window(self, rng, s: Subset, k: int, horizon: int, exact: int = 0, at: Optional[list] = None):
+        """`at`, when given, receives (series, stored steps of the window's steps)."""
         need = self._need(exact, horizon)
         for _ in range(100):
             i = rng.choice(len(s.lengths), p=self.series_p[s.name]) if len(s.lengths) > 1 else 0
@@ -411,6 +569,8 @@ class WindowBatches(IterableDataset):
         lo, hi, h = self._bounds(rng, n, k, horizon, exact)
         raw = np.asarray(s.series(i)[lo:hi], dtype=np.float32)
         y = raw if k == 1 else block_mean(raw, k)
+        if at is not None:
+            at.append((i, hi - k * np.arange(len(y), 0, -1)))
         return y[:-h], y[-h:], s.scale * k
 
     def _bounds(self, rng, n: int, k: int, horizon: int, exact: int = 0):
@@ -489,6 +649,44 @@ class WindowBatches(IterableDataset):
         vals = np.concatenate([vals, np.full((pad, vals.shape[1]), np.nan, np.float32)])
         return vals[:, :-h], vals[:, -h:], valid, scale * k, declared(members)
 
+    def _like(self, rng, s: Subset, k: int, n_ctx: int, h: int, exact: int = 0) -> np.ndarray:
+        """A window of s on an axis of n_ctx steps of context then h of horizon, missing where
+        it does not reach."""
+        c, t, _ = self._window(rng, s, k, h, exact)
+        full = np.full(n_ctx + h, np.nan, np.float32)
+        c, t = c[-n_ctx:], t[:h]
+        full[n_ctx - len(c):n_ctx] = c
+        full[n_ctx:n_ctx + len(t)] = t
+        return full
+
+    def _tied_item(self, rng, s: Subset, k: int, V: int, horizon: int, exact: int, family):
+        """A synthetic item of V rows: windows of s on one axis, tied by `family` (mixed or
+        graph) -> context [V, c], target [V, h], valid [V], roles [V]."""
+        c, t, _ = self._window(rng, s, k, horizon, exact)
+        n_ctx, h = len(c), len(t)
+        first = [np.concatenate([c, t])]
+        series = lambda: first.pop() if first else self._like(rng, s, k, n_ctx, h, n_ctx)
+        rows = family(n_ctx + h, rng, series, width=V, n_context=n_ctx)[-V:]
+        vals = np.stack([np.asarray(x, np.float32) for _, x, _, _ in rows])
+        roles = np.array([ROLE[role] for _, _, _, role in rows])
+        if TARGET not in roles:
+            roles[rng.integers(V)] = TARGET
+        return vals[:, :n_ctx], vals[:, n_ctx:], np.ones(V, bool), roles
+
+    def _dated_item(self, rng, s: Subset, k: int, V: int, horizon: int, exact: int = 0):
+        """A window of s beside the calendar of its dates: row 0 the window, then a row per
+        cycle its rate shows (calendar), as far as V goes; the window alone when its series
+        has no date -> context [V, c], target [V, h], valid [V]."""
+        at = []
+        c, t, _ = self._window(rng, s, k, horizon, exact, at)
+        vals = np.full((V, len(c) + len(t)), np.nan, np.float32)
+        vals[0] = np.concatenate([c, t])
+        when = s.when(*at[0])
+        if when:
+            rows = calendar(when[0], k * when[1])[:V - 1]
+            vals[1:1 + len(rows)] = rows
+        return vals[:, :len(c)], vals[:, len(c):], np.isfinite(vals).any(1) | (np.arange(V) == 0)
+
     def _covariate_item(self, rng, s: Subset, k: int, V: int, horizon: int, exact: int = 0):
         """A synthetic item: row 0 the target built by covariate_target from a window of s,
         rows 1.. its V - 1 covariates (windows of s or sparse pulses) on the same axis."""
@@ -498,11 +696,7 @@ class WindowBatches(IterableDataset):
         covs = []
         for _ in range(V - 1):
             if rng.random() < 0.6:
-                cc, ct, _ = self._window(rng, s, k, h, exact)
-                full = np.full(len(base), np.nan, np.float32)
-                cc, ct = cc[-n_ctx:], ct[:h]
-                full[n_ctx - len(cc):n_ctx] = cc
-                full[n_ctx:n_ctx + len(ct)] = ct
+                full = self._like(rng, s, k, n_ctx, h, exact)
             else:
                 # Promotion or holiday flags: pulses of a few steps at a low rate.
                 full = np.zeros(len(base), np.float32)
@@ -527,8 +721,15 @@ class WindowBatches(IterableDataset):
         if exact and not synth:         # the families with an item that holds the context
             held = np.array([self.item_spans[f].max() >= need for f in self.item_families])
             synth, p = not held.any(), held * p / max((held * p).sum(), 1e-12)
-        width = None
-        if synth:
+        width = tie = None
+        if synth and self.p_mixed + self.p_chain + self.p_calendar > 0:
+            shares = np.cumsum([self.p_calendar, self.p_mixed, self.p_chain])
+            tie = ("dated", mixed, graph, None)[np.searchsorted(shares, rng.random(), side="right")]
+        if tie == "dated":
+            V = 4
+        elif tie:
+            V = min(self.max_variates, int(rng.integers(8, 25) if rng.random() < 0.1 else rng.integers(2, 9)))
+        elif synth:
             V = int(rng.integers(2, 6))
         else:
             fam0 = self.item_families[rng.choice(len(self.item_families), p=p)]
@@ -552,11 +753,22 @@ class WindowBatches(IterableDataset):
                 # and one decimation factor.
                 if synth:
                     s, k = self._draw(rng, need)
+                    for _ in range(50 if tie == "dated" else 0):    # a subset that says when
+                        if s.clock is not None:
+                            break
+                        s, k = self._draw(rng, need)
                 else:
                     fam = fam0 if b == 0 else self.item_families[
                         rng.choice(len(self.item_families), p=p)]
                     k = int(rng.choice(DECIMATION)) if rng.random() < self.p_decimate else 1
-            if synth:
+            if tie == "dated":
+                c, t, ok = self._dated_item(rng, s, k, V, H, exact)
+                w[b] = s.scale * k
+                roles[b, 1:] = FUTURE_COVARIATE
+            elif tie:
+                c, t, ok, roles[b] = self._tied_item(rng, s, k, V, H, exact, tie)
+                w[b] = s.scale * k
+            elif synth:
                 c, t, ok = self._covariate_item(rng, s, k, V, H, exact)
                 w[b] = s.scale * k
                 roles[b, 1:] = np.where(rng.random(V - 1) < 0.7, FUTURE_COVARIATE, PAST_COVARIATE)
@@ -572,6 +784,12 @@ class WindowBatches(IterableDataset):
                         past = np.flatnonzero(r == PAST_COVARIATE)
                         r[rng.choice(past) if len(past) else rng.integers(n)] = TARGET
                 roles[b, :n] = r
+            if synth and tie != "dated" and self.p_copy > 0 and rng.random() < self.p_copy:
+                i, j = rng.choice(V, 2, replace=False)      # row i becomes row j's
+                gain = rng.choice([-1, 1]) * math.exp(rng.uniform(-1, 1))
+                level = rng.normal() * (moments(c[j])[1] or 1.0)
+                c, t = c.copy(), t.copy()
+                c[i], t[i] = gain * c[j] + level, gain * t[j] + level
             sign = -1.0 if rng.random() < self.p_flip else 1.0
             c = c[:, -L:]
             if self.flip_targets_only:

@@ -82,6 +82,16 @@ def roles(root, subset: str) -> Optional[np.ndarray]:
         return f["role"] if "role" in f.files else None
 
 
+def dates(root, subset: str):
+    """(start [I], freq [I], item [S], shift [S]) of a subset: when its series were observed.
+    None for a subset without the file."""
+    path = path_of(root, subset)
+    if not path.exists():
+        return None
+    with np.load(path, allow_pickle=False) as f:
+        return f["start"], f["freq"], f["item"], f["shift"]
+
+
 def kept(side: Dict[str, np.ndarray], keep: np.ndarray) -> Dict[str, np.ndarray]:
     """The sidecar of the series `keep` (indices, in the order they are stored again)."""
     out = {k: side[k] for k in PER_ITEM}
