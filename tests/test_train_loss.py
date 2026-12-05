@@ -30,6 +30,36 @@ def test_score_losses_are_scale_invariant():
         assert a == pytest.approx(b.item(), rel=1e-3) and torch.isfinite(a)
 
 
+def test_the_relative_loss_weighs_each_group_by_the_inverse_of_its_own():
+    torch.manual_seed(0)
+    q = (torch.randn(4, 8, 3) * torch.tensor([1.0, 1.0, 30.0, 30.0])[:, None, None]).requires_grad_()
+    y, mask = torch.zeros(4, 8), torch.ones(4, 8, dtype=torch.bool)
+    each = lambda groups: tp.group_pinball(q, y, mask, LEVELS, groups)[0]
+    # Without a floor it is the harmonic mean of the groups' losses, and its gradient that of the
+    # mean of their logs: a group thirty times further off pulls as much as the others.
+    loss = tp.relative_loss((q, y, mask), None, 0.0, LEVELS, 4, 0.0)
+    assert loss.item() == pytest.approx(4 / (1 / each(4)).sum().item(), rel=1e-5)
+    grad, = torch.autograd.grad(loss, q, retain_graph=True)
+    logs, = torch.autograd.grad(each(4).log().sum(), q, retain_graph=True)
+    torch.testing.assert_close(grad, logs / (1 / each(4)).sum().detach(), rtol=1e-4, atol=1e-8)
+    pulls = (grad * q.detach()).flatten(1).sum(1)
+    torch.testing.assert_close(pulls, pulls[:1].expand(4), rtol=1e-4, atol=0)
+    # Rows of one group are pooled over their points; the context counts `lam` times.
+    pooled = tp.relative_loss((q, y, mask), None, 0.0, LEVELS, 1, 0.0)
+    assert pooled.item() == pytest.approx(tp.pinball(q, y, mask, LEVELS).item(), rel=1e-5)
+    both = tp.relative_loss((q, y, mask), (q, y, mask), 0.5, LEVELS, 1, 0.0)
+    assert both.item() == pytest.approx(1.5 * pooled.item(), rel=1e-5)
+    # The floor: a group nearly without error weighs no more than the inverse of a quarter of the
+    # median; a group without a point weighs nothing.
+    q = torch.tensor([1.0, 1.0, 1e-6, 5.0])[:, None, None].expand(4, 8, 3)
+    mask = torch.ones(4, 8, dtype=torch.bool)
+    mask[3] = False
+    one, tiny = tp.group_pinball(q, y, mask, LEVELS, 4)[0][[0, 2]].tolist()
+    got = tp.relative_loss((q, y, mask), None, 0.0, LEVELS, 4, 0.25).item()
+    assert got == pytest.approx((1 + 1 + tiny / (0.25 * one)) / (1 / one + 1 / one + 1 / (0.25 * one)), rel=1e-5)
+    assert tp.relative_loss((q, y, torch.zeros_like(mask)), None, 0.0, LEVELS, 4, 0.25) == 0
+
+
 def test_schedule_is_continuous_and_ends_low():
     assert tp.schedule(0, 10, 100) == pytest.approx(0.1)
     assert tp.schedule(99, 10, 100) < 0.01

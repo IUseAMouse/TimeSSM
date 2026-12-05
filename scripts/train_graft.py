@@ -34,6 +34,7 @@ import os
 import time
 import uuid
 from pathlib import Path
+from typing import Optional
 
 import numpy as np
 import torch
@@ -45,7 +46,7 @@ from timessm.conditioned import (TARGET, ConditionedSSM, build_from_config,
 from timessm.corpus import DEV_ITEMS, DEV_MULTI, WindowBatches, data_kwargs, train_subsets
 from timessm.patched import PatchedSSM, next_patch_targets
 
-from train_patched import decay_groups, pinball, schedule
+from train_patched import decay_groups, pinball, relative_loss, schedule
 
 # Held-out subsets the graft is watched on: those of the corpus' dev sets whose dataset is
 # not a task of fev-bench (favorita, fred_md, the GEFCom loads, kdd2022 and m5 are), so that
@@ -55,9 +56,11 @@ GRAFT_DEV = ("alibaba_cluster_trace_2018", "LOS_LOOP", "cif_2016_12") + tuple(
 
 
 def item_losses(model: ConditionedSSM, x, y, w, roles, valid, levels, context_loss: float,
-                context_skip: int = 2, alone: bool = False):
+                context_skip: int = 2, alone: bool = False, relative: Optional[float] = None):
     """(loss, horizon pinball) of the target rows of a batch of items; x [B, V, L],
-    y [B, V, H] raw. `alone`: every row read alone, the published model."""
+    y [B, V, H] raw. `alone`: every row read alone, the published model. `relative`: the loss
+    weighs each item by the inverse of its own (relative_loss, that floor); the horizon pinball
+    returned stays the pooled one."""
     B, V, H = y.shape
     item = model.prepare_items(x, w, roles, y, valid)
     targets = ((item.roles == TARGET) & item.valid).reshape(-1, 1)
@@ -73,13 +76,15 @@ def item_losses(model: ConditionedSSM, x, y, w, roles, valid, levels, context_lo
             out = model.read(item, H, return_context=lam > 0)
     q, qc = out if lam > 0 else (out, None)
     horizon = pinball(q.float(), target, ymask, levels)
-    loss = horizon
+    context = None
     if qc is not None:
         xr = model._pad(x.reshape(B * V, -1))
         ct, cm = next_patch_targets(xr, item.mask, item.center, item.scale, model.patch,
                                     context_skip)
-        loss = loss + lam * pinball(qc[:, :-1].float().flatten(1, 2), ct, cm & targets, levels)
-    return loss, horizon
+        context = (qc[:, :-1].float().flatten(1, 2), ct, cm & targets)
+    if relative is not None:
+        return relative_loss((q.float(), target, ymask), context, lam, levels, B, relative), horizon
+    return horizon if context is None else horizon + lam * pinball(*context, levels), horizon
 
 
 def batches(cfg, model, names, seed: int, **kw) -> WindowBatches:

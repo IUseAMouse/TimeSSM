@@ -33,6 +33,33 @@ def pinball(q: torch.Tensor, y: torch.Tensor, mask: torch.Tensor, levels: torch.
             / len(levels))
 
 
+def group_pinball(q, y, mask, levels, groups: int):
+    """pinball of each of `groups` runs of consecutive rows over its own points -> ([groups],
+    whether it has any)."""
+    e = (y[..., None] - q) * mask[..., None]
+    loss = torch.maximum(levels * e, (levels - 1) * e).reshape(groups, -1).sum(1)
+    n = mask.reshape(groups, -1).sum(1)
+    return loss / n.clamp_min(1) / len(levels), n > 0
+
+
+def relative_loss(horizon, context, lam: float, levels, groups: int, floor: float) -> torch.Tensor:
+    """The loss of `training.relative`: horizon and context are (q, y, mask), context None
+    without a context loss. Each of the `groups` runs of consecutive rows (a window; the rows of
+    an item) has its own pinball, horizon plus `lam` times context, and weighs the inverse of
+    it, detached and no lower than `floor` times the batch median (ci-proto's post-training).
+    The gradient is that of the mean of the logs of the groups' losses: a group counts the same
+    whatever its level of error, where the pooled mean leaves a series nearly without error
+    nearly without weight. The weights sum to 1, so the value is a mean of the groups' losses."""
+    loss, seen = group_pinball(*horizon, levels, groups)
+    if context is not None:
+        more, some = group_pinball(*context, levels, groups)
+        loss, seen = loss + lam * more, seen | some
+    level = loss.detach()
+    low = floor * level[seen].median() if seen.any() else 0.0
+    weight = seen / level.clamp_min(low).clamp_min(1e-9)
+    return (weight * loss).sum() / weight.sum().clamp_min(1e-9)
+
+
 def naive_loss(x: torch.Tensor, y: torch.Tensor, ymask: torch.Tensor, w: torch.Tensor,
                levels: torch.Tensor):
     """Pinball of the seasonal naive per item, raw units, its forecast copied at every level."""
@@ -135,14 +162,19 @@ def step_loss(model, x, y, w, levels, t, patch: int, passes=None, roles=None,
         out = model.forward_normalized(z, mask, y.shape[1], w, stats, patch,
                                        return_context=lam > 0, passes=passes)
     q, qc = out if lam > 0 else (out, None)
+    context = None
+    if qc is not None:
+        ct, cm = next_patch_targets(x, mask, center, scale, patch, t.get("context_skip", 2))
+        context = (qc[:, :-1].float().flatten(1, 2), ct, cm)
+    if t.get("relative") is not None:
+        if t.loss != "asinh":
+            raise ValueError("training.relative weighs the asinh pinball")
+        return relative_loss((q.float(), target, ymask), context, lam, levels, len(x), t.relative)
     if t.loss == "asinh":
         loss = pinball(q.float(), target, ymask, levels)
     else:
         loss = score_loss(q, mean, std, y, ymask, x, w, levels, t.loss)
-    if qc is not None:
-        ct, cm = next_patch_targets(x, mask, center, scale, patch, t.get("context_skip", 2))
-        loss = loss + lam * pinball(qc[:, :-1].float().flatten(1, 2), ct, cm, levels)
-    return loss
+    return loss if context is None else loss + lam * pinball(*context, levels)
 
 
 def _step_loss_variates(model, x, y, w, levels, t, patch, passes, roles, valid):
@@ -164,12 +196,14 @@ def _step_loss_variates(model, x, y, w, levels, t, patch, passes, roles, valid):
         out = model.forward_normalized(z, mask, H, wr, stats, patch, return_context=lam > 0,
                                        passes=passes, layout=layout, future=fut)
     q, qc = out if lam > 0 else (out, None)
-    loss = pinball(q.float(), target, ymask, levels)
+    context = None
     if qc is not None:
         ct, cm = next_patch_targets(xr, mask, center, scale, patch, t.get("context_skip", 2))
-        cm = cm & layout.valid.reshape(-1, 1)
-        loss = loss + lam * pinball(qc[:, :-1].float().flatten(1, 2), ct, cm, levels)
-    return loss
+        context = (qc[:, :-1].float().flatten(1, 2), ct, cm & layout.valid.reshape(-1, 1))
+    if t.get("relative") is not None:
+        return relative_loss((q.float(), target, ymask), context, lam, levels, B, t.relative)
+    loss = pinball(q.float(), target, ymask, levels)
+    return loss if context is None else loss + lam * pinball(*context, levels)
 
 
 def main():
