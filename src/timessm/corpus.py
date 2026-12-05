@@ -22,7 +22,8 @@ the other variates of a real item are targets, past covariates or future covaria
 (their known horizon is y); synthetic covariates are future (p 0.7) or past ones. With
 `p_mixed` and `p_chain`, those shares of the synthetic items are instead windows of the
 corpus tied as the stored synthetic items are (mixed: mixes of hidden sources; graph: causes
-in a chain), 2 to 24 rows with the roles the family gives, and with `p_calendar` a window
+in a chain), 2 to 24 rows with the roles the family gives, with `p_blend` windows tied by
+blend (plain sums of series that are rows themselves), and with `p_calendar` a window
 whose dates the corpus knows, beside where each of its steps stands in the day, the week and
 the year (calendar), known in advance; with `p_copy`, a synthetic item has that chance that
 one of its rows is another's, up to a gain and a level. With
@@ -31,7 +32,9 @@ keeps those roles with that probability, a variate without one drawing its own a
 With `p_synth_items`, that share of the corpus' items comes from its synthetic families
 (the subsets named synth*), whatever their size beside the real ones. With `p_favored`, the
 real families whose names start with `favored` hold that share of the real draws, windows and
-items alike, the other real families keeping their proportions.
+items alike, the other real families keeping their proportions. With `p_driven`, the real
+families of items that declare a driver hold that share of the draws of real items outside the
+favored ones.
 
 A series its source declares known in advance or decided is never drawn as a window of its
 own: one does not forecast a calendar or a setting.
@@ -188,7 +191,7 @@ def train_subsets(root, multivariate: bool = False, dev_items: bool = False) -> 
 def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: int,
                      max_lag: int, p_null: float = 0.0, p_smooth: float = 0.0,
                      parts: Optional[list] = None, lag_p: Optional[Sequence[float]] = None,
-                     gain: Sequence[float] = (0.5, 2.0)):
+                     gain: Sequence[float] = (0.5, 2.0), kinds: int = 4):
     """A target driven by covariates: y = b + sd(b) * sum_j a_j g_j(c_j delayed by l_j).
 
     base [T] (context then horizon), covariates [C, T] on the same axis; each c_j is
@@ -202,7 +205,9 @@ def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: i
     Returns (y [T], spec), spec the draws (kinds, lags, weights) for the record. A list
     given as `parts` receives the effect of each covariate, sd(b) * a_j * g_j [T] (their sum
     is y - b); the draws do not change. `lag_p` gives the probability of each delay 0, 1, ...
-    in place of the even draw over [0, max_lag]."""
+    in place of the even draw over [0, max_lag]. With `kinds` 6, g_j is also |x - c| or
+    max(x - c, 0), c ~ N(0, 0.7^2): a target that rises on either side of a level of the
+    covariate, or beyond it only (cold and heat on a load; the first four draws are unchanged)."""
     def standard(x):
         ref = x[:n_context]
         mu = np.nanmean(ref) if np.isfinite(ref).any() else 0.0
@@ -215,13 +220,16 @@ def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: i
     spec = []
     scale = rng.uniform(*gain)
     for c in covariates:
-        kind = int(rng.integers(4))
+        kind = int(rng.integers(kinds))
         lag = int(rng.integers(0, max_lag + 1) if lag_p is None else rng.choice(len(lag_p), p=lag_p))
         lag = min(lag, len(base) - 1)
         a = float(rng.normal(0.0, scale))
         z = standard(c)
         z = np.concatenate([np.full(lag, z[0]), z[:len(z) - lag]]) if lag else z
-        g = (z, np.tanh(2 * z), (z > 0).astype(np.float64), z * b_hat)[kind]
+        if kind >= 4:
+            z = z - rng.normal(0.0, 0.7)
+        g = (z, np.tanh(2 * z), (z > 0).astype(np.float64), z * b_hat, np.abs(z),
+             np.maximum(z, 0))[kind]
         if p_null > 0 and rng.random() < p_null:
             a = 0.0
         if p_smooth > 0 and rng.random() < p_smooth:
@@ -305,6 +313,19 @@ def driver(n: int, rng, series):
     return held(n, rng), "action"
 
 
+def delayed(x: np.ndarray, lag: int) -> np.ndarray:
+    """x read `lag` steps late, its first value repeated."""
+    return np.concatenate([np.full(lag, x[0]), x[:len(x) - lag]])
+
+
+def beside(own: np.ndarray, mix: np.ndarray, share: float, n_context: Optional[int]) -> np.ndarray:
+    """A row at the level and deviation of `own`: `share` of its variance its own part, the rest
+    `mix`. It is missing where its own part is."""
+    mu, sd = moments(own, n_context)
+    return mu + (sd or 1.0) * (math.sqrt(share) * ((own - mu) / (sd or 1.0))
+                               + math.sqrt(1 - share) * standard(mix, n_context))
+
+
 def mixed(n: int, rng, series, width: Optional[int] = None, n_context: Optional[int] = None) -> list:
     """Rows that are mixes of one to four hidden sources, each read at a delay and through a
     response of its own, beside a part of their own: rows that lead others, rows that drift
@@ -321,18 +342,37 @@ def mixed(n: int, rng, series, width: Optional[int] = None, n_context: Optional[
     for _ in range(width):
         mix = np.zeros(n)
         for k in rng.choice(len(sources), min(len(sources), int(rng.integers(1, 4))), replace=False):
-            lag = min(int(rng.choice(len(LAGS), p=LAGS)), n - 1)
-            heard = np.concatenate([np.full(lag, sources[k][0]), sources[k][:n - lag]])
+            heard = delayed(sources[k], min(int(rng.choice(len(LAGS), p=LAGS)), n - 1))
             mix += rng.normal() * RESPONSES[rng.integers(len(RESPONSES))](heard)
         own, share = series().astype(np.float64), rng.uniform(0.0, 0.9)
-        mu, sd = moments(own, n_context)            # the row is missing where its own part is
-        rows.append(mu + (sd or 1.0) * (math.sqrt(share) * ((own - mu) / (sd or 1.0))
-                                        + math.sqrt(1 - share) * standard(mix, n_context)))
+        rows.append(beside(own, mix, share, n_context))
     if width > 2 and rng.random() < 0.2:
         rows.append(np.sum(rows[:int(rng.integers(2, width + 1))], axis=0))
     roles = rng.choice(["target", "known", "past"], len(rows), p=[0.6, 0.2, 0.2])
     roles[rng.integers(len(rows))] = "target"
     return [(f"row_{j}", row, "", role) for j, (row, role) in enumerate(zip(rows, roles))]
+
+
+def blend(n: int, rng, series, width: Optional[int] = None, n_context: Optional[int] = None) -> list:
+    """Rows that are plain weighted sums of one to three series, the series themselves among
+    the rows and most of them known in advance: what `mixed` hides is shown and no response
+    bends it, so a target is read off the rows beside it as far as its own part goes (up to
+    half of its variance). A source in four is summed over time: rows that drift together.
+    -> as mixed, `width` rows (2 to 24 by default), the sources first."""
+    if width is None:
+        width = int(rng.integers(8, 25) if rng.random() < 0.1 else rng.integers(2, 8))
+    rows = []
+    for _ in range(rng.integers(1, min(3, width - 1) + 1)):
+        x = series().astype(np.float64)
+        x = np.cumsum(standard(x, n_context)) if rng.random() < 0.25 else x
+        rows.append((x, "known" if rng.random() < 0.7 else "past"))
+    sources = [standard(x, n_context) for x, _ in rows]
+    for _ in range(width - len(sources)):
+        mix = np.zeros(n)
+        for k in rng.choice(len(sources), int(rng.integers(1, len(sources) + 1)), replace=False):
+            mix += rng.normal() * delayed(sources[k], min(int(rng.choice(len(LAGS), p=LAGS)), n - 1))
+        rows.append((beside(series().astype(np.float64), mix, rng.uniform(0.0, 0.5), n_context), "target"))
+    return [(f"row_{j}", x, "", role) for j, (x, role) in enumerate(rows)]
 
 
 def graph(n: int, rng, series, width: Optional[int] = None, n_context: Optional[int] = None) -> list:
@@ -385,7 +425,9 @@ class WindowBatches(IterableDataset):
                  p_declared: float = 0.0, p_synth_items: Optional[float] = None,
                  long_contexts: Sequence[int] = (), p_long: float = 0.0, same_width: bool = False,
                  favored: str = "", p_favored: float = 0.0, p_mixed: float = 0.0,
-                 p_chain: float = 0.0, p_copy: float = 0.0, p_calendar: float = 0.0):
+                 p_chain: float = 0.0, p_copy: float = 0.0, p_calendar: float = 0.0,
+                 p_blend: float = 0.0, real_lags: bool = False, responses: int = 4,
+                 p_driven: float = 0.0):
         self.root, self.batch_size, self.context = root, batch_size, context
         self.max_horizon, self.patch = max_horizon, patch
         self.p_decimate, self.p_flip, self.seed = p_decimate, p_flip, seed
@@ -441,8 +483,19 @@ class WindowBatches(IterableDataset):
         # Share of the synthetic items that are a window of a series whose dates are known and
         # the calendar of those dates: nothing is built, the rows say when.
         self.p_calendar = float(p_calendar)
-        if self.p_mixed + self.p_chain + self.p_calendar > 1:
-            raise ValueError("p_mixed, p_chain and p_calendar are shares of the same items")
+        # Share of the synthetic items whose rows are windows tied by blend: sums of series that
+        # are rows themselves.
+        self.p_blend = float(p_blend)
+        if self.p_mixed + self.p_chain + self.p_calendar + self.p_blend > 1:
+            raise ValueError("p_mixed, p_chain, p_calendar and p_blend are shares of the same items")
+        # The covariates that act on a window (covariate_target): with real_lags their delays
+        # are those the real items show (LAGS: two in three act at once) in place of an even
+        # draw up to 24 steps; `responses` 6 adds the two responses around a level.
+        self.real_lags, self.responses = bool(real_lags), int(responses)
+        # The real families of items whose source declares a driver (a row known in advance or
+        # an action) are raised to a share `p_driven` of the draws of real items outside the
+        # favored families, among themselves as before.
+        self.p_driven = float(p_driven)
         # A list here receives, for each synthetic covariate item drawn, its base series and
         # the effect of each covariate (scripts/graft_ceiling.py); None: nothing is kept.
         self.record = None
@@ -506,6 +559,15 @@ class WindowBatches(IterableDataset):
             if own.any() and rest.any() and p[own].sum() < self.p_favored * real:
                 p = np.where(own, self.p_favored * real * p / p[own].sum(),
                              np.where(rest, (1 - self.p_favored) * real * p / p[rest].sum(), p))
+            if self.p_driven > 0:
+                rest = ~synth & ~own
+                led = rest & [any(np.isin(declared(it), (FUTURE_COVARIATE, ACTION)).any()
+                                  for it in self.item_pools[f]) for f in self.item_families]
+                rest &= ~led
+                mass = p[led].sum() + p[rest].sum()
+                if led.any() and rest.any() and p[led].sum() < self.p_driven * mass:
+                    p = np.where(led, self.p_driven * mass * p / p[led].sum(),
+                                 np.where(rest, (1 - self.p_driven) * mass * p / p[rest].sum(), p))
             self.item_family_p = p
             self.item_rate_p = np.zeros(len(self.rates))
             for f, p in zip(self.item_families, self.item_family_p):
@@ -660,8 +722,8 @@ class WindowBatches(IterableDataset):
         return full
 
     def _tied_item(self, rng, s: Subset, k: int, V: int, horizon: int, exact: int, family):
-        """A synthetic item of V rows: windows of s on one axis, tied by `family` (mixed or
-        graph) -> context [V, c], target [V, h], valid [V], roles [V]."""
+        """A synthetic item of V rows: windows of s on one axis, tied by `family` (mixed, graph
+        or blend) -> context [V, c], target [V, h], valid [V], roles [V]."""
         c, t, _ = self._window(rng, s, k, horizon, exact)
         n_ctx, h = len(c), len(t)
         first = [np.concatenate([c, t])]
@@ -705,7 +767,8 @@ class WindowBatches(IterableDataset):
             covs.append(full)
         parts = [] if self.record is not None else None
         y, spec = covariate_target(rng, base, np.stack(covs), n_ctx, min(h, 24),
-                                   self.p_null, self.p_smooth, parts)
+                                   self.p_null, self.p_smooth, parts,
+                                   LAGS if self.real_lags else None, kinds=self.responses)
         if parts is not None:
             self.record.append({"n_context": n_ctx, "base": base, "parts": np.stack(parts),
                                 "kinds": [k for k, _, _ in spec],
@@ -722,9 +785,9 @@ class WindowBatches(IterableDataset):
             held = np.array([self.item_spans[f].max() >= need for f in self.item_families])
             synth, p = not held.any(), held * p / max((held * p).sum(), 1e-12)
         width = tie = None
-        if synth and self.p_mixed + self.p_chain + self.p_calendar > 0:
-            shares = np.cumsum([self.p_calendar, self.p_mixed, self.p_chain])
-            tie = ("dated", mixed, graph, None)[np.searchsorted(shares, rng.random(), side="right")]
+        if synth and self.p_mixed + self.p_chain + self.p_calendar + self.p_blend > 0:
+            shares = np.cumsum([self.p_calendar, self.p_mixed, self.p_chain, self.p_blend])
+            tie = ("dated", mixed, graph, blend, None)[np.searchsorted(shares, rng.random(), side="right")]
         if tie == "dated":
             V = 4
         elif tie:

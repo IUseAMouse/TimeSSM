@@ -41,6 +41,13 @@ from train_graft import GRAFT_DEV, dev_batches, gain, has_wandb_key, item_losses
 from train_patched import decay_groups, schedule, step_loss
 
 
+# What the held-out batches of items set whatever the data block of the run says: they are the
+# same from one run to the next.
+HELD = {"same_width": False, "p_null": 0.0, "p_smooth": 0.5, "p_mixed": 0.0, "p_chain": 0.0,
+        "p_calendar": 0.0, "p_blend": 0.0, "p_copy": 0.0, "real_lags": False, "responses": 4,
+        "p_driven": 0.0}
+
+
 class Trunk(pl.LightningModule):
     def __init__(self, cfg):
         super().__init__()
@@ -55,7 +62,7 @@ class Trunk(pl.LightningModule):
         t = self.cfg.training
         if item and isinstance(self.model, ConditionedSSM):
             loss = item_losses(self.model, x, y, w, *item, self.levels, t.context_loss,
-                               t.get("context_skip", 2))[0]
+                               t.get("context_skip", 2), relative=t.get("relative"))[0]
         else:
             loss = step_loss(self.model, x, y, w, self.levels, t, self.model.patch, None, *item)
         self.log("train/items" if item else "train/windows", loss)
@@ -73,15 +80,17 @@ class Trunk(pl.LightningModule):
         scores = {f"dev/{k}": v for k, v in scores.items()}
         if isinstance(self.model, ConditionedSSM):
             if self.held is None:
-                # The same batches whatever the data block of the run: the items of the held-out
-                # sources (dev_items; dev_unseen leaves out those a run trains on), and
+                # The same batches whatever the data block of the run (HELD): the items of the
+                # held-out sources (dev_items; dev_unseen leaves out those a run trains on), and
                 # covariates that act on their windows (dev_effects: every one acts, half with memory).
-                n, same = cfg.run.get("dev_batches", 16), {"same_width": False, "p_null": 0.0, "p_smooth": 0.5}
+                # dev_built follows the run: the items its own data block builds on those windows.
+                n = cfg.run.get("dev_batches", 16)
                 seen = DEV_ITEMS if cfg.data.get("train_on_dev_items", False) else ()
-                self.held = {"dev_items": dev_batches(cfg, self.model, n, p_cov_synth=0.0, **same),
+                self.held = {"dev_items": dev_batches(cfg, self.model, n, p_cov_synth=0.0, **HELD),
                              "dev_unseen": dev_batches(cfg, self.model, n, [s for s in GRAFT_DEV if s not in seen],
-                                                       p_cov_synth=0.0, **same) if seen else [],
-                             "dev_effects": dev_batches(cfg, self.model, n, p_cov_synth=1.0, **same)}
+                                                       p_cov_synth=0.0, **HELD) if seen else [],
+                             "dev_effects": dev_batches(cfg, self.model, n, p_cov_synth=1.0, **HELD),
+                             "dev_built": dev_batches(cfg, self.model, n, p_cov_synth=1.0, same_width=False)}
             for name, held in self.held.items():
                 if held:
                     read = gain(self.model, held, self.levels, self.device)

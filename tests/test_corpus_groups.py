@@ -21,8 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from timessm import sidecar  # noqa: E402
-from timessm.corpus import (DEV_MULTI, WindowBatches, calendar, compensated_rates,  # noqa: E402
-                            covariate_target, graph,
+from timessm.corpus import (DEV_MULTI, LAGS, WindowBatches, blend, calendar,  # noqa: E402
+                            compensated_rates, covariate_target, graph,
                             load_subsets, mixed, train_subsets)
 from timessm.groups import aligned, load_groups, span  # noqa: E402
 from timessm.patched import FUTURE_COVARIATE, PAST_COVARIATE, TARGET, PatchedSSM  # noqa: E402
@@ -227,7 +227,8 @@ def test_synthetic_covariate_items(v10m):
 
 
 def test_windows_are_tied_on_the_fly_as_the_stored_synthetic_items_are(v10m):
-    for kw, widths in (({"p_mixed": 1.0}, set(range(2, 17))), ({"p_chain": 1.0}, set(range(2, 17)))):
+    for kw, widths in (({"p_mixed": 1.0}, set(range(2, 17))), ({"p_chain": 1.0}, set(range(2, 17))),
+                       ({"p_blend": 1.0}, set(range(2, 17)))):
         seen = set()
         for x, y, w, roles, valid in multi_batches(v10m, n=30, p_cov_synth=1.0, **kw):
             B, V, L = x.shape
@@ -258,7 +259,7 @@ def test_a_copied_row_is_another_row_up_to_a_gain_and_a_level(v10m):
     assert share(1.0) > 0.9 > 0.3 > share(0.0)          # the copy of a row that does not move tells nothing
 
 
-@pytest.mark.parametrize("family", [mixed, graph])
+@pytest.mark.parametrize("family", [mixed, graph, blend])
 def test_tied_rows_read_nothing_of_the_horizon_and_are_missing_where_their_own_part_is(family):
     n, n_ctx = 300, 220
 
@@ -283,6 +284,57 @@ def test_tied_rows_read_nothing_of_the_horizon_and_are_missing_where_their_own_p
     for seed in range(40):
         short = family(3, np.random.default_rng(seed), lambda: np.arange(3, dtype=np.float32), width=4, n_context=2)
         assert all(len(x) == 3 for _, x, _, _ in short)
+
+
+def test_the_targets_of_a_blend_are_read_off_the_rows_shown_beside_them():
+    """The rows a blend shows, read at the delays it draws, explain most of a target; those a
+    mix of hidden sources happens to show explain little of it."""
+    n = 600
+
+    def explained(family, seed):
+        rng, draws = np.random.default_rng(seed), np.random.default_rng(seed + 1000)
+        rows = family(n, rng, lambda: np.cumsum(draws.normal(size=n)) + 5 * draws.normal(size=n), width=5, n_context=n)
+        shown = [np.asarray(x, np.float64) for _, x, _, role in rows if role != "target"]
+        A = np.stack([np.ones(n)] + [np.concatenate([np.full(lag, x[0]), x[:n - lag]])
+                                     for x in shown for lag in range(len(LAGS))], 1)
+        out = []
+        for _, y, _, role in rows:
+            if role == "target":
+                y = np.asarray(y, np.float64)
+                out.append(1 - np.var(y - A @ np.linalg.lstsq(A, y, rcond=None)[0]) / np.var(y))
+        return out
+
+    read = lambda family: np.mean([r for seed in range(40) for r in explained(family, seed)])
+    assert read(blend) > 0.7 > 0.45 > read(mixed)
+    roles = [role for seed in range(40) for *_, role in blend(n, np.random.default_rng(seed), lambda: np.zeros(n), width=5)]
+    assert 0.2 < np.mean([r == "known" for r in roles]) and "target" in roles and "past" in roles
+
+
+def test_effects_at_the_delays_real_items_show_and_around_a_level(v10m):
+    def drawn(**kw):
+        data = WindowBatches(v10m, 16, 256, max_horizon=64, patch=16, groups=2, p_decimate=0.0, p_multi=1.0,
+                             p_cov_synth=1.0, **kw)
+        data.record = []
+        batches = iter(data)
+        for _ in range(40):
+            next(batches)
+        return (np.concatenate([r["lags"] for r in data.record]), np.concatenate([r["kinds"] for r in data.record]))
+
+    lags, kinds = drawn()
+    assert (lags == 0).mean() < 0.15 and kinds.max() == 3
+    lags, kinds = drawn(real_lags=True, responses=6)
+    assert (lags == 0).mean() > 0.5 and lags.max() <= 24 and set(kinds) == set(range(6))
+    # Around a level: the effect of a covariate that only rises falls then rises, or stays flat then rises.
+    base, cov = np.zeros(200, np.float32) + np.sin(np.arange(200.0)).astype(np.float32), np.arange(200.0)[None]
+    shapes = {}
+    for seed in range(200):
+        parts = []
+        _, spec = covariate_target(np.random.default_rng(seed), base, cov, 200, 0, parts=parts, kinds=6)
+        if spec[0][0] >= 4 and spec[0][2] != 0:
+            steps = np.sign(np.round(np.diff(parts[0]) / abs(spec[0][2]), 9))
+            shapes.setdefault(spec[0][0], []).append(tuple(sorted(set(np.abs(steps)))) + (len(set(steps[steps != 0])),))
+    assert shapes[4] and all(s[-1] <= 2 for s in shapes[4]) and any(s[-1] == 2 for s in shapes[4])
+    assert shapes[5] and all(s[-1] <= 1 for s in shapes[5]) and any(0.0 in s[:-1] and s[-1] == 1 for s in shapes[5])
 
 
 def test_the_calendar_says_where_an_instant_stands_in_its_day_its_week_and_its_year():

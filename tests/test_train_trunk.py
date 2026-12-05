@@ -204,6 +204,35 @@ def test_declared_roles_are_kept_and_drivers_are_not_windows(tmp_path):
     assert (next(iter(bare))[3] == torch.tensor([TARGET, FUTURE_COVARIATE, ACTION])).all()
 
 
+def test_the_families_that_declare_a_driver_are_raised_among_the_real_items(tmp_path):
+    root = G._corpus(tmp_path)
+    manifest = json.loads((root / "manifest.json").read_text())
+    rng = np.random.default_rng(2)
+    for name in ("mill_H", "boomyard_H"):
+        G._store(root, name, [10 + rng.normal(size=1500) for _ in range(6)], "H", manifest)
+        sidecar.save(root, name, items=["a", "b"], start=[0, 0], freq=["H", "H"], width=[3, 3],
+                     item=[0, 0, 0, 1, 1, 1], channel=[0, 1, 2, 0, 1, 2], shift=[0] * 6)
+    (root / "manifest.json").write_text(json.dumps(manifest))
+    side = sidecar.load(root, "plant_H")
+    sidecar.save(root, "plant_H", **{k: side[k] for k in side if k != "role"},
+                 role=["target", "known", "past"] * 2)
+
+    def shares(**kw):
+        data = WindowBatches(root, 12, 256, patch=16, seed=0, groups=2, p_multi=1.0, p_cov_synth=0.0,
+                             names=["plant_H", "mill_H", "boomyard_H"], max_variates=3, **kw)
+        data._setup()
+        return dict(zip(data.item_families, data.item_family_p))
+
+    even = shares()
+    assert even["plant_H"] == pytest.approx(1 / 3)
+    led = shares(p_driven=0.8)
+    assert led["plant_H"] == pytest.approx(0.8) and led["mill_H"] == pytest.approx(led["boomyard_H"]) == pytest.approx(0.1)
+    assert shares(p_driven=0.2) == pytest.approx(even)          # never lowered
+    # The favored families keep their share: the driven ones are raised among the others.
+    both = shares(p_driven=0.8, favored="boom", p_favored=0.5)
+    assert both["boomyard_H"] == pytest.approx(0.5) and both["plant_H"] == pytest.approx(0.4) and both["mill_H"] == pytest.approx(0.1)
+
+
 def test_recomputed_layers_give_the_same_loss_and_gradients():
     cfg = OmegaConf.create({"model": G.MODEL})
     torch.manual_seed(0)
@@ -235,17 +264,51 @@ def test_a_control_leaves_the_held_out_sources_of_the_fourth_batch_and_a_final_r
     assert DEV_ITEMS[0] in train_subsets(root, multivariate=True, dev_items=True)
 
 
-def test_the_recipe_of_the_second_phase_leaves_no_setting_of_the_batches_to_a_default():
+# Settings the sampler gained after trunk_32k.yaml was agreed on, and the value that leaves each off:
+# the default, so the file, which does not move, still says all that its run draws.
+LATER = {"p_mixed": 0.0, "p_chain": 0.0, "p_copy": 0.0, "p_calendar": 0.0, "p_blend": 0.0,
+         "real_lags": False, "responses": 4, "p_driven": 0.0}
+
+
+@pytest.mark.parametrize("file, later", [("trunk_32k", LATER), ("trunk_3", {}), ("trunk_3_boom", {})])
+def test_the_recipe_of_a_later_phase_leaves_no_setting_of_the_batches_to_a_default(file, later):
     import inspect
-    cfg = OmegaConf.load(ROOT / "configs" / "patched" / "trunk_32k.yaml")
+    cfg, name = OmegaConf.load(ROOT / "configs" / "patched" / f"{file}.yaml"), file.removesuffix("_boom")
     passed = {"self", "root", "batch_size", "max_horizon", "patch", "seed", "names"}     # what the trainer gives itself
-    # Settings the sampler gained after the file was agreed on: each is off by default, so the file,
-    # which does not move, still says all that its run draws.
-    later = {"p_mixed", "p_chain", "p_copy", "p_calendar"}
     args = inspect.signature(WindowBatches.__init__).parameters
-    assert set(data_kwargs(cfg.data)) == set(args) - passed - later
-    assert all(args[k].default == 0.0 for k in later)
+    assert set(data_kwargs(cfg.data)) == set(args) - passed - set(later)
+    assert all(args[k].default == v for k, v in later.items())
     # Launched with the file alone: it names its run and the weights it starts from.
-    assert cfg.run.name and cfg.run.init and max(cfg.data.long_contexts) == cfg.model.seq_length > cfg.data.context
+    assert cfg.run.name == name and cfg.run.init and max(cfg.data.long_contexts) == cfg.model.seq_length > cfg.data.context
     model = TT._builder(cfg.model)(cfg)
     assert sum(p.numel() for p in model.parameters()) == 9_622_576 <= cfg.model.max_params
+
+
+def test_the_two_files_of_the_third_phase_differ_by_the_share_of_boom_alone():
+    one, two = (OmegaConf.to_container(OmegaConf.load(ROOT / "configs" / "patched" / f"{f}.yaml"))
+                for f in ("trunk_3", "trunk_3_boom"))
+    assert (one["data"].pop("p_favored"), two["data"].pop("p_favored")) == (0.1, 0.2) and one == two
+
+
+def test_the_held_out_items_are_the_same_whatever_a_run_builds(tmp_path):
+    root = _corpus(tmp_path)
+    cfg = _config(tmp_path, root, steps=1)
+    model = TT._builder(cfg.model)(cfg)
+    new = OmegaConf.merge(cfg, {"data": {"p_blend": 0.3, "p_chain": 0.2, "p_calendar": 0.1, "p_copy": 0.5,
+                                         "real_lags": True, "responses": 6, "p_driven": 0.7}})
+    held = lambda c, **kw: TT.dev_batches(c, model, 3, p_cov_synth=1.0, **kw)
+    same = lambda a, b: all(torch.equal(u.nan_to_num(), v.nan_to_num()) for x, y in zip(a, b) for u, v in zip(x, y))
+    assert same(held(cfg, **TT.HELD), held(new, **TT.HELD))
+    assert not same(held(cfg, same_width=False), held(new, same_width=False))
+
+
+def test_a_run_weighs_each_group_by_its_own_loss_and_builds_its_items(tmp_path, monkeypatch):
+    root = _corpus(tmp_path)
+    cfg = _config(tmp_path, root, steps=6)
+    cfg.training.relative = 0.25
+    cfg.data.update({"p_blend": 0.3, "p_chain": 0.2, "p_calendar": 0.1, "p_copy": 0.5, "real_lags": True,
+                     "responses": 6, "p_driven": 0.7})
+    state, rows, run = _run(cfg, tmp_path, monkeypatch)
+    seen = lambda key: [float(r[key]) for r in rows if r.get(key)]
+    assert state["global_step"] == 6 and np.isfinite(seen("train/windows") + seen("train/items") + seen("train/grad")).all()
+    assert len(seen("dev_effects/gain")) == 2 and len(seen("dev_built/gain")) == 2

@@ -1,0 +1,120 @@
+# @package _global_
+# Third phase of the trunk: 40,000 steps from the final averaged weights of trunk_32k
+# (trunk_32k.yaml, 40,000 steps on corpus v14 with contexts of up to 32,768 steps).
+#
+# This file is the whole recipe. The run is launched with it alone, without an override:
+#
+#   TRAIN=train_trunk.py scripts/train_patched_loop.sh configs/patched/trunk_3.yaml
+#
+# Every setting of the batches is written here, those left at the default of the code
+# included (tests/test_train_trunk.py: none is missing). It changes only by a decision, noted
+# on the line it changes. [changed] and [new] mark what differs from trunk_32k.yaml, the recipe
+# of the second phase, with what it was; the other lines are its own. What changes at once:
+# the loss (each group over its own), the share of items, what the items built on the fly are
+# (delays, responses, sums of shown windows, chains, calendar, copied row), and the share of
+# the real items that declare a driver. The run tells what they are worth together, not each.
+# trunk_3_boom.yaml is this file with BOOM at two tenths of the real draws instead of one.
+model:
+  name: "timessm_trunk"
+  builder: "timessm.conditioned:build_from_config"
+  seq_length: 32768
+  prediction_length: 256
+  patch: 16
+  d_model: 224
+  n_layers: 8
+  d_state: 32
+  expand: 2
+  n_heads: 8
+  attention: true
+  dropout: 0.0
+  causal: true
+  causal_horizon: true
+  loops: 2
+  head_quantiles: 9
+  checkpoint: true
+  cond:
+    sites: [0, 1, 2, 3, 4, 5, 6, 7]
+    qk: 112
+    v: 224
+    heads: 8
+    code: 64
+    recall: false
+    kind: "causal"
+  max_params: 9999999
+
+run:
+  name: "trunk_3"
+  out: "/workspace/runs"
+  seed: 1                  # [changed] 0: the batches of the second phase are not drawn again
+  init: "/workspace/runs/trunk_32k/trunk_32k_40000.ckpt"   # [changed] the final weights of trunk_v13: those of the second phase
+  resume: null
+  log_every: 200
+  eval_every: 5000
+  keep_every: 10000
+  dev_batches: 16
+  dev_batch: 256
+  score_batch: 32
+
+trainer:
+  accelerator: "auto"
+  devices: 1
+  strategy: "auto"
+
+training:
+  steps: 40000
+  batch: 256               # rows per step at the usual context; a long batch holds as many points in fewer rows
+  lr: 2.0e-4
+  weight_decay: 0.02
+  decay_rule: "matrices"
+  s4d_decay: null
+  warmup: 1000
+  max_horizon: 720
+  loss: "asinh"
+  ema: 0.999
+  context_loss: 1.0
+  relative: 0.25           # [new] none: each window and each item weighs the inverse of its own loss, no lower than a quarter of the batch median (ci-proto's post-training), where the loss was pooled over the points of the batch
+  context_skip: 2
+  schedule: "wsd"
+  decay: 0.2
+
+data:
+  root: "/workspace/data/corpus_v14"
+  dev_root: "/workspace/data/v11"
+  train_on_dev_items: true
+  workers: 16
+  context: 4096
+  long_contexts: [8192, 16384, 32768]
+  p_long: 0.6
+  p_decimate: 0.5
+  p_flip: 0.5
+  flip_targets_only: true
+  p_synth: 0.5
+  p_full: 0.5
+  p_mix: 0.0
+  series_frac: 1.0
+  balance_rates: 0.0
+  temperature: 0.3
+  groups: 12
+  p_multi: 0.6             # [changed] 0.5: six batches in ten hold items, four single windows
+  max_variates: 32
+  same_width: true
+  p_declared: 1.0
+  p_cov_synth: 0.5
+  p_null: 0.4
+  p_smooth: 0.5
+  p_synth_items: 0.4
+  real_lags: true          # [new] false: a covariate that acts does so at the delays the real items show (two in three at once), not at a delay drawn evenly up to 24 steps
+  responses: 6             # [new] 4: two more responses, around a level of the covariate (either side of it, or beyond it only)
+  p_blend: 0.25            # [new] 0: of the items built on the fly, the share that is plain sums of windows shown beside them
+  p_chain: 0.15            # [new] 0: the share that is windows in a chain of causes
+  p_calendar: 0.1          # [new] 0: the share that is a window beside the calendar of its dates
+  p_mixed: 0.0             # mixes of hidden sources: left off, the rows they show say little of their targets
+  p_copy: 0.15             # [new] 0: the chance that a row of a built item is another's, up to a gain and a level
+  p_driven: 0.7            # [new] 0: the real items whose source declares a driver hold seven draws in ten of the real items outside BOOM (they held 4.9)
+  favored: "boom"          # BOOM, 1.6% of the real windows by the rule of sizes, holds p_favored of the real draws, windows and items
+  p_favored: 0.1
+
+wandb:
+  project: "TimeSSM"
+  entity: iuseamouse
+  tags: ["v3", "trunk", "phase3"]
