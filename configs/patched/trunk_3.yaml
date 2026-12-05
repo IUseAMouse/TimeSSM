@@ -13,7 +13,7 @@
 # the loss (each group over its own), the share of items, what the items built on the fly are
 # (delays, responses, sums of shown windows, chains, calendar, copied row), and the share of
 # the real items that declare a driver; and the run itself, as long as the first phase and at
-# its rate, with half as many long batches. The run tells what they are worth together, not each.
+# its rate, with long batches four steps in ten instead of six. The run tells what they are worth together, not each.
 # trunk_3_boom.yaml is this file with BOOM at two tenths of the real draws instead of one.
 model:
   name: "timessm_trunk"
@@ -85,7 +85,7 @@ data:
   workers: 16
   context: 4096
   long_contexts: [8192, 16384, 32768]
-  p_long: 0.3              # [changed] 0.6: a long batch draws no short series and holds few items; the usual batches are 70 % of the steps
+  p_long: 0.4              # [changed] 0.6: a long batch draws no short series and holds few items; the usual batches are 60 % of the steps
   p_decimate: 0.5
   p_flip: 0.5
   flip_targets_only: true
