@@ -1,5 +1,5 @@
 # @package _global_
-# Third phase of the trunk: 40,000 steps from the final averaged weights of trunk_32k
+# Third phase of the trunk: a full run of 200,000 steps from the final averaged weights of trunk_32k
 # (trunk_32k.yaml, 40,000 steps on corpus v14 with contexts of up to 32,768 steps).
 #
 # This file is the whole recipe. The run is launched with it alone, without an override:
@@ -12,7 +12,8 @@
 # of the second phase, with what it was; the other lines are its own. What changes at once:
 # the loss (each group over its own), the share of items, what the items built on the fly are
 # (delays, responses, sums of shown windows, chains, calendar, copied row), and the share of
-# the real items that declare a driver. The run tells what they are worth together, not each.
+# the real items that declare a driver; and the run itself, as long as the first phase and at
+# its rate, with half as many long batches. The run tells what they are worth together, not each.
 # trunk_3_boom.yaml is this file with BOOM at two tenths of the real draws instead of one.
 model:
   name: "timessm_trunk"
@@ -61,9 +62,9 @@ trainer:
   strategy: "auto"
 
 training:
-  steps: 40000
+  steps: 200000            # [changed] 40000: a full run, the rate held to step 160,000 then decayed (decision of 5 December)
   batch: 256               # rows per step at the usual context; a long batch holds as many points in fewer rows
-  lr: 2.0e-4
+  lr: 5.0e-4               # [changed] 2.0e-4: the rate of the first phase, under which what reading an item brings rose for 160,000 steps
   weight_decay: 0.02
   decay_rule: "matrices"
   s4d_decay: null
@@ -84,7 +85,7 @@ data:
   workers: 16
   context: 4096
   long_contexts: [8192, 16384, 32768]
-  p_long: 0.6
+  p_long: 0.3              # [changed] 0.6: a long batch draws no short series and holds few items; the usual batches are 70 % of the steps
   p_decimate: 0.5
   p_flip: 0.5
   flip_targets_only: true
