@@ -22,6 +22,7 @@ Chaque évaluation est consignée ici, avec ce qu'elle a servi à décider.
 | 14 | 2026-11-13 | Multivarié from scratch sur v10m (timessm_10m_mv, d336, 9.81M, 200 000 pas, décroissance WSD comprise) | `+multivariate` : brut ; flip ; pile RateIN publiée | 0.4992 / 0.4967 / 0.4846 | 0.7248 / 0.7209 / 0.7063 | évaluation de fin de run ; le dev l'avait déjà placé derrière l'univarié (0.5731 contre 0.5256 pour d160k) ; rien choisi sur GIFT |
 | 15 | 2026-11-14 | 25M en largeur seule (timessm_25m, d560, 4 couches, 24.6M, recette du 10M sur v8) : plateau arrêté à 80 000 pas, branche de décroissance de 40 000 pas (timessm_25m_d80k) | brut ; flip (pile RateIN arrêtée à 6/97) | 0.5006 / 0.4964 | 0.7255 / 0.7196 | évaluation de clôture ; le dev l'avait déjà placé derrière le 10M (0.5748 contre 0.5256 pour d160k) ; rien choisi sur GIFT |
 | 16 | 2026-11-28 | Checkpoint publié (d160k) sur la nouvelle machine, et la même inférence avec `causal_horizon` (un jeton d'horizon ne lit rien après sa position), sans réentraînement | flip ; flip + masque causal sur l'horizon | 0.4904 / 0.4907 | 0.7118 / 0.7122 | contrôle de reproduction et contrôle d'absence de coût ; le critère (moins de 0.5 % de perte) était écrit avant ; rien de réglé sur GIFT, à revérifier sur le dev dès que le corpus est reconstruit |
+| 17 | 2026-12-06 | Tronc v3 (`ConditionedSSM`, 9.62M, corpus v13 puis v14), chaque série lue seule : poids finaux du premier temps (`trunk_v13`, 200 000 pas, contexte 4 096) ; poids finaux du second temps (`trunk_32k`, 40 000 pas de plus à contextes mêlés jusqu'à 32 768) lus jusqu'à 4 096, puis jusqu'à 32 768 | brut | 0.4898 / 0.4876 / 0.4752 | 0.7115 / 0.7092 / 0.6970 | regard demandé pendant le troisième temps, pour voir ce que la recette à items fait à l'univarié ; rien choisi dessus, le troisième temps tournait déjà sur une config figée |
 
 Regard 1 contre TimeSSM-2.5M nu (0.5451) : écart total +0.2 % en log. Gains sur les horizons
 longs (−1.4 %) et moyens (−0.8 %), bizitobs en tête ; perte sur les horizons courts (+2.4 %).
@@ -146,3 +147,29 @@ long −0.04 % ; la pire config est bizitobs_application/10S/short (+9 %), la me
 (−1.7 %). La prévision publiée ne se sert donc presque pas du droit qu'a un jeton d'horizon de lire les suivants.
 Le masque est retenu pour les items de la greffe (branche v3), pour une raison de structure : la prévision d'un
 pas ne doit pas dépendre du plan d'actions qui le suit. Le modèle publié reste évalué sans lui.
+
+Regard 17 : le tronc v3, entraîné pour lire des items (un pas sur deux), lu ici une série à la fois, en brut
+seulement (ni flip ni RateIN : la pile n'a pas été passée). À contexte égal (4 096), le premier temps est à
+0.4898 contre 0.4934 pour d160k en brut (−0.7 %, MASE −0.5 %) : −1.1 % sur les 54 configs univariées (MASE à
+égalité), −0.3 % sur les 43 multivariées (MASE −1.2 %). L'avance tient à W (−12.7 % sur 8 configs :
+electricity/W 0.58, ett2/W 0.77, ett1/W 0.86, solar/W 0.91) ; sur les 89 autres configs le tronc est à +0.4 %.
+Derrière : 5T +3.5 % (bitbrains_fast_storage/5T +8 à +17 %), m4_hourly +17 %, bizitobs_service/10S/medium +22 %.
+Trois choses changent à la fois contre d160k (corpus, tronc plus profond et plus étroit, items) : le regard dit
+leur somme, pas la part de chacune.
+
+Le second temps gagne 3.0 % sur le premier (0.4752 contre 0.4898, MASE −2.0 %), en deux parts mesurées
+séparément. Les poids, lus au même contexte de 4 096 : −0.45 % (0.4876 ; M −2.6 %, W −1.3 %, le reste à moins de
+1 %). Le contexte long, mêmes poids lus jusqu'à 32 768 : −2.5 % (MASE −1.7 %), sur 10S (−16.4 %), 5T (−7.1 %)
+et H (−1.4 %), aux termes moyen (−6.2 %) et long (−3.8 %) ; rien sur W, M, Q, A, dont les séries tiennent
+dans 4 096 pas, +0.1 % sur D. Les 12 configs bizitobs portent 78 % de ce gain (bizitobs_service/10S/medium 0.55,
+bizitobs_l2c/5T/long 0.61, /medium 0.73, bizitobs_application/10S/medium 0.76) ; sans elles le contexte long
+vaut −0.7 %. Il coûte sur ett1/H (+7 % au terme moyen, +10 % au long) et bitbrains_fast_storage/5T (+5 à +8 %).
+BOOM, entré dans le corpus au second temps (un dixième des tirages réels), ne se voit pas à contexte égal sur 10S ni sur 5T (+0.3 % et 0.0 %).
+Contre d160k en brut, le second temps lu long est à −3.7 % (MASE −2.6 %) : −2.5 % sur les univariées, −5.1 % sur
+les multivariées ; 61 configs devant de plus de 1 %, 20 derrière. Couverture de l'intervalle à 80 % : 0.808
+(premier temps), 0.808 (second temps à 4 096), 0.813 (à 32 768 ; q10 0.085, q90 0.898).
+
+Ce 0.4752 brut n'est pas comparable aux 0.4763 de la pile publiée : au regard 12, le gain brut du contexte 8192
+disparaissait sous la pile, le contexte long et la remontée de cadence de RateIN prenant la même chose (10S et
+5T, termes moyen et long). Outils : `gift_raw.py` (bloc `model` de la config du run passé au harnais), passes
+faites à côté du troisième temps, harnais TimeJEPA 14899ec, TimeSSM 312ae51.
