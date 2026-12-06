@@ -275,11 +275,13 @@ def test_a_control_leaves_the_held_out_sources_of_the_fourth_batch_and_a_final_r
 
 # Settings the sampler gained after trunk_32k.yaml was agreed on, and the value that leaves each off:
 # the default, so the file, which does not move, still says all that its run draws.
+# AFTER_3: those it gained after the files of the third phase were.
+AFTER_3 = {"p_gate": 0.0}
 LATER = {"p_mixed": 0.0, "p_chain": 0.0, "p_copy": 0.0, "p_calendar": 0.0, "p_blend": 0.0,
-         "real_lags": False, "responses": 4, "p_driven": 0.0}
+         "real_lags": False, "responses": 4, "p_driven": 0.0, **AFTER_3}
 
 
-@pytest.mark.parametrize("file, later", [("trunk_32k", LATER), ("trunk_3", {}), ("trunk_3_boom", {})])
+@pytest.mark.parametrize("file, later", [("trunk_32k", LATER), ("trunk_3", AFTER_3), ("trunk_3_boom", AFTER_3)])
 def test_the_recipe_of_a_later_phase_leaves_no_setting_of_the_batches_to_a_default(file, later):
     import inspect
     cfg, name = OmegaConf.load(ROOT / "configs" / "patched" / f"{file}.yaml"), file.removesuffix("_boom")

@@ -191,7 +191,7 @@ def train_subsets(root, multivariate: bool = False, dev_items: bool = False) -> 
 def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: int,
                      max_lag: int, p_null: float = 0.0, p_smooth: float = 0.0,
                      parts: Optional[list] = None, lag_p: Optional[Sequence[float]] = None,
-                     gain: Sequence[float] = (0.5, 2.0), kinds: int = 4):
+                     gain: Sequence[float] = (0.5, 2.0), kinds: int = 4, p_gate: float = 0.0):
     """A target driven by covariates: y = b + sd(b) * sum_j a_j g_j(c_j delayed by l_j).
 
     base [T] (context then horizon), covariates [C, T] on the same axis; each c_j is
@@ -207,7 +207,13 @@ def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: i
     is y - b); the draws do not change. `lag_p` gives the probability of each delay 0, 1, ...
     in place of the even draw over [0, max_lag]. With `kinds` 6, g_j is also |x - c| or
     max(x - c, 0), c ~ N(0, 0.7^2): a target that rises on either side of a level of the
-    covariate, or beyond it only (cold and heat on a load; the first four draws are unchanged)."""
+    covariate, or beyond it only (cold and heat on a load; the first four draws are unchanged).
+    With probability `p_gate` a covariate of zeros and ones is a gate instead of a term of the
+    sum (kind GATE, no delay): where it leaves the value it mostly has over the context, the
+    target is r + m (y - r), r its rest level (0 for a base never negative over the context,
+    else the lowest value there), m = 0 half the time (a closed day), else m ~ logU(0.25, 3)
+    (activity cut or raised in proportion to its level: a holiday, a promotion). Off by
+    default, and the draws are then those of before."""
     def standard(x):
         ref = x[:n_context]
         mu = np.nanmean(ref) if np.isfinite(ref).any() else 0.0
@@ -219,7 +225,15 @@ def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: i
     effect = np.zeros_like(base, dtype=np.float64)
     spec = []
     scale = rng.uniform(*gain)
+    gates = []
     for c in covariates:
+        if p_gate > 0 and np.isin(c, (0.0, 1.0)).all() and rng.random() < p_gate:
+            m = 0.0 if rng.random() < 0.5 else math.exp(rng.uniform(math.log(0.25), math.log(3.0)))
+            gates.append((len(spec), c != np.round(c[:n_context].mean()), m))
+            spec.append((GATE, 0, m))
+            if parts is not None:
+                parts.append(None)
+            continue
         kind = int(rng.integers(kinds))
         lag = int(rng.integers(0, max_lag + 1) if lag_p is None else rng.choice(len(lag_p), p=lag_p))
         lag = min(lag, len(base) - 1)
@@ -243,7 +257,15 @@ def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: i
         spec.append((kind, lag, a))
         if parts is not None:
             parts.append((sd_b * a * g).astype(np.float64))
-    return (base + sd_b * effect).astype(np.float32), spec
+    y = base + sd_b * effect
+    low = np.nanmin(base[:n_context]) if np.isfinite(base[:n_context]).any() else 0.0
+    rest = min(float(low), 0.0)
+    for j, on, m in gates:
+        gated = np.where(on, rest + m * (y - rest), y)
+        if parts is not None:
+            parts[j] = gated - y
+        y = gated
+    return y.astype(np.float32), spec
 
 
 SECONDS = {"S": 1, "T": 60, "H": 3600, "D": 86400, "W": 7 * 86400}     # of one step; the others
@@ -266,6 +288,7 @@ def calendar(seconds: np.ndarray, step: float) -> np.ndarray:
 # that gives a series of n steps, a generator's there and a window here. The delays are those
 # the real items of the corpus show (0, 1, 2 to 6, 7 to 24 steps); a quarter of the effects have
 # a memory.
+GATE = 6                # the kind of a covariate that gates its target (covariate_target)
 LAGS, P_SMOOTH, GAIN = np.r_[0.65, 0.15, np.full(5, 0.024), np.full(18, 0.08 / 18)], 0.25, (0.75, 3.0)
 RESPONSES = (lambda z: z, lambda z: np.tanh(2 * z), lambda z: np.maximum(z, 0), np.abs, np.square)
 
@@ -427,7 +450,7 @@ class WindowBatches(IterableDataset):
                  favored: str = "", p_favored: float = 0.0, p_mixed: float = 0.0,
                  p_chain: float = 0.0, p_copy: float = 0.0, p_calendar: float = 0.0,
                  p_blend: float = 0.0, real_lags: bool = False, responses: int = 4,
-                 p_driven: float = 0.0):
+                 p_driven: float = 0.0, p_gate: float = 0.0):
         self.root, self.batch_size, self.context = root, batch_size, context
         self.max_horizon, self.patch = max_horizon, patch
         self.p_decimate, self.p_flip, self.seed = p_decimate, p_flip, seed
@@ -492,6 +515,9 @@ class WindowBatches(IterableDataset):
         # are those the real items show (LAGS: two in three act at once) in place of an even
         # draw up to 24 steps; `responses` 6 adds the two responses around a level.
         self.real_lags, self.responses = bool(real_lags), int(responses)
+        # The share of their flags that gate the target (a closed day, activity cut or raised in
+        # proportion to its level); half the flags are then shown as the flag of the usual state.
+        self.p_gate = float(p_gate)
         # The real families of items whose source declares a driver (a row known in advance or
         # an action) are raised to a share `p_driven` of the draws of real items outside the
         # favored families, among themselves as before.
@@ -764,11 +790,14 @@ class WindowBatches(IterableDataset):
                 full = np.zeros(len(base), np.float32)
                 for start in np.flatnonzero(rng.random(len(base)) < rng.uniform(0.005, 0.05)):
                     full[start:start + int(rng.integers(1, 6))] = 1.0
+                if self.p_gate > 0 and rng.random() < 0.5:
+                    full = 1 - full
             covs.append(full)
         parts = [] if self.record is not None else None
         y, spec = covariate_target(rng, base, np.stack(covs), n_ctx, min(h, 24),
                                    self.p_null, self.p_smooth, parts,
-                                   LAGS if self.real_lags else None, kinds=self.responses)
+                                   LAGS if self.real_lags else None, kinds=self.responses,
+                                   p_gate=self.p_gate)
         if parts is not None:
             self.record.append({"n_context": n_ctx, "base": base, "parts": np.stack(parts),
                                 "kinds": [k for k, _, _ in spec],

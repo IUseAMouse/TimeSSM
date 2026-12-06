@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from timessm import sidecar  # noqa: E402
-from timessm.corpus import (DEV_MULTI, LAGS, WindowBatches, blend, calendar,  # noqa: E402
+from timessm.corpus import (DEV_MULTI, GATE, LAGS, WindowBatches, blend, calendar,  # noqa: E402
                             compensated_rates, covariate_target, graph,
                             load_subsets, mixed, train_subsets)
 from timessm.groups import aligned, load_groups, span  # noqa: E402
@@ -324,6 +324,8 @@ def test_effects_at_the_delays_real_items_show_and_around_a_level(v10m):
     assert (lags == 0).mean() < 0.15 and kinds.max() == 3
     lags, kinds = drawn(real_lags=True, responses=6)
     assert (lags == 0).mean() > 0.5 and lags.max() <= 24 and set(kinds) == set(range(6))
+    _, kinds = drawn(p_gate=0.5)
+    assert 0.1 < (kinds == GATE).mean() < 0.3          # half of the flags, four covariates in ten
     # Around a level: the effect of a covariate that only rises falls then rises, or stays flat then rises.
     base, cov = np.zeros(200, np.float32) + np.sin(np.arange(200.0)).astype(np.float32), np.arange(200.0)[None]
     shapes = {}
@@ -397,6 +399,34 @@ def test_rates_are_compensated_for_the_items(v10m):
     np.testing.assert_allclose(stream[kept] / stream[kept].sum(),
                                off.rate_p[kept] / off.rate_p[kept].sum())
     assert (stream[~kept] >= off.rate_p[~kept]).all()
+
+
+def test_a_flag_that_gates_closes_the_target_or_scales_what_stands_above_its_rest_level():
+    base = (np.sin(np.arange(200) / 5) * 3 + 10).astype(np.float32)
+    flag = (np.arange(200) % 9 == 0).astype(np.float32)
+    closed = set()
+    for seed in range(40):
+        for shown in (flag, 1 - flag):              # the flag of the event, or of the usual state
+            parts = []
+            y, ((kind, lag, m),) = covariate_target(np.random.default_rng(seed), base, shown[None], 150, 24,
+                                                    parts=parts, p_gate=1.0)
+            assert (kind, lag) == (GATE, 0) and (m == 0 or 0.25 <= m <= 3)
+            np.testing.assert_allclose(y, np.where(flag == 1, m * base, base), rtol=1e-5)
+            np.testing.assert_allclose(parts[0], y - base, atol=1e-5)
+            closed.add(m == 0)
+    assert closed == {True, False}
+    # A base that goes below zero rests at the lowest value of its context.
+    low = base - 10
+    y, ((_, _, m),) = covariate_target(np.random.default_rng(1), low, flag[None], 150, 24, p_gate=1.0)
+    r = low[:150].min()
+    np.testing.assert_allclose(y, np.where(flag == 1, r + m * (low - r), low), rtol=1e-5, atol=1e-5)
+    # A covariate that is not a flag is never a gate, and a gate comes on top of the sum of the others.
+    parts = []
+    y, spec = covariate_target(np.random.default_rng(2), base, np.stack([np.arange(200.0), flag]), 150, 24,
+                               parts=parts, p_gate=1.0)
+    assert [k == GATE for k, _, _ in spec] == [False, True]
+    np.testing.assert_allclose(y, np.where(flag == 1, spec[1][2] * (base + parts[0]), base + parts[0]), rtol=1e-4)
+    np.testing.assert_allclose(np.sum(parts, axis=0), y - base, atol=1e-4)
 
 
 def test_covariate_target_is_the_stated_sum():
