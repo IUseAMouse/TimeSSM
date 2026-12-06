@@ -1,7 +1,8 @@
 """
 train_trunk: on the tiny corpus of test_train_graft (windows, three-variate items) with the
 held-out subsets added, a few steps train the whole model on windows and on items, the
-checkpoint is the one the harness loads, a second call resumes, two processes share a run,
+checkpoint is the one the harness loads, a second call resumes, a kept checkpoint is decayed
+under another name, two processes share a run,
 and a second phase starts from a run's weights and reads longer contexts.
 """
 
@@ -72,7 +73,7 @@ def _run(cfg, tmp_path, monkeypatch, *overrides):
         TT.main()
     run = Path(cfg.run.out) / cfg.run.name
     with (run / "metrics.csv").open() as f:
-        return torch.load(run / "t.ckpt", weights_only=False), list(csv.DictReader(f)), run
+        return torch.load(run / f"{cfg.run.name}.ckpt", weights_only=False), list(csv.DictReader(f)), run
 
 
 def test_a_few_steps_train_the_whole_model_and_resume(tmp_path, monkeypatch):
@@ -102,6 +103,14 @@ def test_a_few_steps_train_the_whole_model_and_resume(tmp_path, monkeypatch):
     state, rows, _ = _run(cfg, tmp_path, monkeypatch)
     assert state["global_step"] == 6                # saved every 3 steps: 6 is the last multiple
     assert max(int(r["step"]) for r in rows) == 7   # steps 6 and 7 were run after the resume
+    # A kept checkpoint is decayed on its own, under another name: its first step runs at the rate the
+    # checkpoint holds (here the end of the decay of the run of 6 steps), the next ones at the branch's.
+    cfg.run.update(name="d", resume=str(run / "t_6.ckpt"))
+    cfg.training.update(steps=10, decay=0.4)
+    state, rows, _ = _run(cfg, tmp_path, monkeypatch)
+    rate = {int(r["step"]): float(r["lr-AdamW/pg1"]) for r in rows if r.get("lr-AdamW/pg1")}
+    assert state["global_step"] == 9
+    assert rate == pytest.approx({6: 1e-5, **{6 + i: 1e-2 * (1 - 0.999 * i / 4) for i in (1, 2, 3)}})
 
 
 def test_the_held_out_score_is_read_in_dev_root_when_one_is_named(tmp_path, monkeypatch):
@@ -288,6 +297,15 @@ def test_the_two_files_of_the_third_phase_differ_by_the_share_of_boom_alone():
     one, two = (OmegaConf.to_container(OmegaConf.load(ROOT / "configs" / "patched" / f"{f}.yaml"))
                 for f in ("trunk_3", "trunk_3_boom"))
     assert (one["data"].pop("p_favored"), two["data"].pop("p_favored")) == (0.1, 0.2) and one == two
+
+
+def test_the_decay_branch_of_the_third_phase_is_its_recipe_decayed_from_the_checkpoint_it_resumes():
+    boom, branch = (OmegaConf.to_container(OmegaConf.load(ROOT / "configs" / "patched" / f"{f}.yaml"))
+                    for f in ("trunk_3_boom", "trunk_3_d40k"))
+    took = lambda c: (c["run"].pop("name"), c["run"].pop("resume"), c["training"].pop("steps"), c["training"].pop("decay"))
+    assert took(boom) == ("trunk_3", None, 200000, 0.2) and boom == {**branch, "run": boom["run"], "training": boom["training"]}
+    name, resume, steps, decay = took(branch)
+    assert boom == branch and name == "trunk_3_d40k" and resume == f"/workspace/runs/trunk_3/trunk_3_{steps - int(decay * steps)}.ckpt"
 
 
 def test_the_held_out_items_are_the_same_whatever_a_run_builds(tmp_path):
