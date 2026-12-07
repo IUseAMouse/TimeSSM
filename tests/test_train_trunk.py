@@ -281,7 +281,8 @@ LATER = {"p_mixed": 0.0, "p_chain": 0.0, "p_copy": 0.0, "p_calendar": 0.0, "p_bl
          "real_lags": False, "responses": 4, "p_driven": 0.0, **AFTER_3}
 
 
-@pytest.mark.parametrize("file, later", [("trunk_32k", LATER), ("trunk_3", AFTER_3), ("trunk_3_boom", AFTER_3)])
+@pytest.mark.parametrize("file, later", [("trunk_32k", LATER), ("trunk_3", AFTER_3), ("trunk_3_boom", AFTER_3),
+                                         ("trunk_4", {})])
 def test_the_recipe_of_a_later_phase_leaves_no_setting_of_the_batches_to_a_default(file, later):
     import inspect
     cfg, name = OmegaConf.load(ROOT / "configs" / "patched" / f"{file}.yaml"), file.removesuffix("_boom")
@@ -310,12 +311,31 @@ def test_the_decay_branch_of_the_third_phase_is_its_recipe_decayed_from_the_chec
     assert boom == branch and name == "trunk_3_d40k" and resume == f"/workspace/runs/trunk_3/trunk_3_{steps - int(decay * steps)}.ckpt"
 
 
+def test_the_fourth_phase_is_a_short_decay_from_the_end_of_the_third_with_flags_that_gate():
+    third, fourth = (OmegaConf.to_container(OmegaConf.load(ROOT / "configs" / "patched" / f"{f}.yaml"))
+                     for f in ("trunk_3_boom", "trunk_4"))
+    differ = {(block, k): (third[block].get(k), v) for block in fourth for k, v in fourth[block].items()
+              if third[block].get(k) != v}
+    assert differ == {("run", "name"): ("trunk_3", "trunk_4"), ("run", "seed"): (1, 2),
+                      ("run", "init"): ("/workspace/runs/trunk_32k/trunk_32k_40000.ckpt",
+                                        "/workspace/runs/trunk_3_d40k/trunk_3_d40k_40000.ckpt"),
+                      ("run", "keep_every"): (10000, 5000), ("training", "steps"): (200000, 10000),
+                      ("training", "lr"): (5e-4, 2e-4), ("training", "warmup"): (1000, 500),
+                      ("training", "decay"): (0.2, 1.0), ("data", "p_gate"): (None, 0.5),
+                      ("wandb", "tags"): (["v3", "trunk", "phase3"], ["v3", "trunk", "phase4"])}
+    assert all(set(third[block]) <= set(fourth[block]) for block in third)
+    # No plateau: past the warm-up the rate falls in a line to the last step.
+    t = fourth["training"]
+    rates = [TT.schedule(s, t["warmup"], t["steps"], t["schedule"], t["decay"]) for s in (499, 500, 5000, 9999)]
+    assert rates[0] == 1.0 and rates == sorted(rates, reverse=True) and abs(rates[2] - 0.5) < 1e-3 and rates[3] < 2e-3
+
+
 def test_the_held_out_items_are_the_same_whatever_a_run_builds(tmp_path):
     root = _corpus(tmp_path)
     cfg = _config(tmp_path, root, steps=1)
     model = TT._builder(cfg.model)(cfg)
     new = OmegaConf.merge(cfg, {"data": {"p_blend": 0.3, "p_chain": 0.2, "p_calendar": 0.1, "p_copy": 0.5,
-                                         "real_lags": True, "responses": 6, "p_driven": 0.7}})
+                                         "real_lags": True, "responses": 6, "p_driven": 0.7, "p_gate": 0.5}})
     held = lambda c, **kw: TT.dev_batches(c, model, 3, p_cov_synth=1.0, **kw)
     same = lambda a, b: all(torch.equal(u.nan_to_num(), v.nan_to_num()) for x, y in zip(a, b) for u, v in zip(x, y))
     assert same(held(cfg, **TT.HELD), held(new, **TT.HELD))
