@@ -13,7 +13,8 @@
 # steps of 0.8 % of themselves: neither the values read nor the quantiles written could tell two neighbours
 # of a smooth series apart. Measured on the card with the weights of the fourth phase: on exact series the
 # forecast of a bfloat16 pass stands 0.006 (asinh frame) from that of a float32 pass, 0.0003 with TF32
-# products; and a pass without the autocast holds less memory, not more (training.precision). And a cycle that repeats exactly is copied with an error of 1.5 % (a sine) to 7 %
+# products (most of a step of a line of 4,096 points, 0.0004); and a pass without the autocast holds less
+# memory, not more. The passes of this run are float32, as the readings are (training.precision). And a cycle that repeats exactly is copied with an error of 1.5 % (a sine) to 7 %
 # (a pattern of 24 points) of its standard deviation, whatever the length of the context: no series of the
 # corpus is without noise, so nothing in the loss asked for more. One row in ten of the batches of windows
 # is now such a series (p_exact): under training.relative a row nearly without error weighs more than
@@ -82,7 +83,7 @@ training:
   context_skip: 2
   schedule: "wsd"
   decay: 1.0               # no plateau, the rate falls in a line from the end of the warm-up to the last step
-  precision: "tf32"        # [new] bfloat16: no autocast, the passes are float32 (products in TF32, 10 bits of mantissa); a whole batch of any kind then peaks at 4 to 5.6 GiB
+  precision: "float32"     # [new] bfloat16: no autocast and no TF32 products, the arithmetic of the readings; a whole batch of any kind then peaks at 4 to 5.6 GiB, a step takes a quarter longer than in TF32
 
 data:
   root: "/workspace/data/corpus_v14"

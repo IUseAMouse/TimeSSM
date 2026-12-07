@@ -345,7 +345,7 @@ def test_the_fifth_phase_is_a_shorter_fourth_from_its_end_without_the_bfloat16_p
                       ("run", "init"): ("/workspace/runs/trunk_3_d40k/trunk_3_d40k_40000.ckpt",
                                         "/workspace/runs/trunk_4/trunk_4_10000.ckpt"),
                       ("training", "steps"): (10000, 5000), ("training", "warmup"): (500, 250),
-                      ("training", "precision"): (None, "tf32"), ("data", "p_exact"): (None, 0.1),
+                      ("training", "precision"): (None, "float32"), ("data", "p_exact"): (None, 0.1),
                       ("wandb", "tags"): (["v3", "trunk", "phase4"], ["v3", "trunk", "phase5"])}
     assert all(set(fourth[block]) <= set(fifth[block]) for block in fourth)
     # The trainer hands the setting to the model, which is built without it.
