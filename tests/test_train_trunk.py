@@ -353,6 +353,17 @@ def test_the_fifth_phase_is_a_shorter_fourth_from_its_end_with_exact_ends():
     assert TT.Trunk(cfg).model.exact_ends and not TT._builder(cfg.model)(cfg).exact_ends
 
 
+def test_the_precision_of_a_run_is_bfloat16_unless_its_config_says_otherwise():
+    cfg = OmegaConf.load(ROOT / "configs" / "patched" / "trunk_4.yaml")
+    assert TT.precision(cfg) == "bfloat16" and TT.Trunk(cfg).model.half_pass
+    for name in ("tf32", "float32"):
+        cfg.training.precision = name
+        assert not TT.Trunk(cfg).model.half_pass
+    cfg.training.precision = "float16"
+    with pytest.raises(ValueError):
+        TT.Trunk(cfg)
+
+
 def test_exact_rows_follow_a_law_without_noise_and_leave_the_other_draws_alone(tmp_path):
     from timessm.corpus import EXACT_CYCLES, exact_series
     rng, steps, horizon = np.random.default_rng(0), 2048, 64

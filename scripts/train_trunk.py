@@ -48,6 +48,16 @@ HELD = {"same_width": False, "p_null": 0.0, "p_smooth": 0.5, "p_mixed": 0.0, "p_
         "p_driven": 0.0, "p_gate": 0.0}
 
 
+def precision(cfg) -> str:
+    """training.precision: "bfloat16" (the passes of a step under that autocast and the float32
+    products in TF32: every run so far), "tf32" (no autocast: float32 with products of 10 bits
+    of mantissa) or "float32" (neither)."""
+    p = cfg.training.get("precision", "bfloat16")
+    if p not in ("bfloat16", "tf32", "float32"):
+        raise ValueError(f"training.precision: {p!r}")
+    return p
+
+
 class Trunk(pl.LightningModule):
     def __init__(self, cfg):
         super().__init__()
@@ -55,6 +65,7 @@ class Trunk(pl.LightningModule):
         self.save_hyperparameters({"config": OmegaConf.to_container(cfg, resolve=True)})
         self.model = _builder(cfg.model)(cfg)
         self.model.exact_ends = bool(cfg.training.get("exact_ends", False))
+        self.model.half_pass = precision(cfg) == "bfloat16"
         self.register_buffer("levels", torch.tensor(self.model.levels), persistent=False)
         self.held = None
 
@@ -132,7 +143,7 @@ def main():
     a = ap.parse_args()
     cfg = OmegaConf.merge(OmegaConf.load(a.config), OmegaConf.from_dotlist(a.overrides))
     pl.seed_everything(cfg.run.seed)
-    torch.backends.cuda.matmul.allow_tf32 = True
+    torch.backends.cuda.matmul.allow_tf32 = precision(cfg) != "float32"
     run = Path(cfg.run.out) / cfg.run.name
     run.mkdir(parents=True, exist_ok=True)
     OmegaConf.save(cfg, run / "config.yaml")

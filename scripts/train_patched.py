@@ -139,6 +139,13 @@ def decay_groups(model, params, weight_decay: float, rule: str = "matrices", s4d
     return groups
 
 
+def cast(model, x) -> torch.autocast:
+    """The autocast of a training pass: bfloat16 on a card, unless the trainer turned it off
+    (training.precision), the pass then being float32 throughout."""
+    return torch.autocast(x.device.type, dtype=torch.bfloat16,
+                          enabled=x.device.type == "cuda" and model.half_pass)
+
+
 def step_loss(model, x, y, w, levels, t, patch: int, passes=None, roles=None,
               valid=None) -> torch.Tensor:
     """One training loss: x [B, L] context, y [B, H] target, raw units, w [B] Delta scales.
@@ -158,7 +165,7 @@ def step_loss(model, x, y, w, levels, t, patch: int, passes=None, roles=None,
     target = target.float().nan_to_num()
     stats = model.context_stats(x, mask, mean, std, z) if model.stats is not None else None
     lam = t.get("context_loss", 0.0)
-    with torch.autocast(x.device.type, dtype=torch.bfloat16, enabled=x.device.type == "cuda"):
+    with cast(model, x):
         out = model.forward_normalized(z, mask, y.shape[1], w, stats, patch,
                                        return_context=lam > 0, passes=passes)
     q, qc = out if lam > 0 else (out, None)
@@ -192,7 +199,7 @@ def _step_loss_variates(model, x, y, w, levels, t, patch, passes, roles, valid):
     target = target.float().nan_to_num()
     stats = model.context_stats(xr, mask, mean, std, z) if model.stats is not None else None
     lam = t.get("context_loss", 0.0)
-    with torch.autocast(x.device.type, dtype=torch.bfloat16, enabled=x.device.type == "cuda"):
+    with cast(model, x):
         out = model.forward_normalized(z, mask, H, wr, stats, patch, return_context=lam > 0,
                                        passes=passes, layout=layout, future=fut)
     q, qc = out if lam > 0 else (out, None)

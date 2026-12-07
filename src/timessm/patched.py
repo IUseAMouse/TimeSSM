@@ -128,6 +128,7 @@ class PatchedSSM(nn.Module):
     rate_knob = "delta"
     handles_nan = True
     exact_ends = False      # set by a trainer (training.exact_ends): see _exact
+    half_pass = True        # a trainer's passes run under a bfloat16 autocast on a card (training.precision)
     core_prefixes = ("ssm.", "att.", "embed", "head.", "future_token", "final_norm.")
 
     def __init__(

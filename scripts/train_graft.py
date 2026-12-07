@@ -46,7 +46,7 @@ from timessm.conditioned import (TARGET, ConditionedSSM, build_from_config,
 from timessm.corpus import DEV_ITEMS, DEV_MULTI, WindowBatches, data_kwargs, train_subsets
 from timessm.patched import PatchedSSM, next_patch_targets
 
-from train_patched import decay_groups, pinball, relative_loss, schedule
+from train_patched import cast, decay_groups, pinball, relative_loss, schedule
 
 # Held-out subsets the graft is watched on: those of the corpus' dev sets whose dataset is
 # not a task of fev-bench (favorita, fred_md, the GEFCom loads, kdd2022 and m5 are), so that
@@ -69,7 +69,7 @@ def item_losses(model: ConditionedSSM, x, y, w, roles, valid, levels, context_lo
     target = torch.asinh((torch.where(ymask, yr, torch.zeros_like(yr)).double() - item.mean)
                          / item.std).float().nan_to_num()
     lam = 0.0 if alone else context_loss
-    with torch.autocast(x.device.type, dtype=torch.bfloat16, enabled=x.device.type == "cuda"):
+    with cast(model, x):
         if alone:
             out = PatchedSSM.forward_normalized(model, item.z, item.mask, H, item.w)
         else:
