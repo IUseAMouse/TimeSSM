@@ -38,6 +38,9 @@ favored ones.
 
 A series its source declares known in advance or decided is never drawn as a window of its
 own: one does not forecast a calendar or a setting.
+
+With `p_exact`, that share of the rows of a batch of windows are series without noise, drawn on
+the fly (exact_series): a forecast of them is right or wrong by its own precision alone.
 """
 
 import inspect
@@ -427,6 +430,56 @@ def compensated_rates(target: np.ndarray, item: np.ndarray, share: float) -> np.
     return p / p.sum()
 
 
+EXACT_CYCLES = (4, 7, 12, 24, 48, 52, 96, 168, 288, 336)
+
+
+def exact_series(rng, steps: int, horizon: int):
+    """A series without noise, whose law its context shows whole (the last `horizon` steps are to be
+    forecast): x[t] = level(t) + amplitude(t) * shape[t mod cycle] * week[(t // cycle) mod 7], plus a
+    step of level before the horizon one time in five. The level is a line (flat three times in ten
+    under a cycle); the shape of a cycle is a sum of one to three harmonics or a pattern drawn point
+    by point, smoothed or not (none one time in four, or when the context does not hold three cycles:
+    a line alone); the amplitude is constant, or follows the level, or its own line; one time in four,
+    with room for three of them, seven cycles in a row each have their own factor (the days of a week).
+    Returns (x [steps] float32, cycle, period): x[t] - 2 x[t + period] + x[t + 2 period] = 0 wherever
+    no step lies between."""
+    t = np.arange(steps, dtype=np.float64)
+    cycle = int(rng.choice(EXACT_CYCLES))
+    period = cycle
+    if rng.random() < 0.25 or 3 * cycle > steps - horizon:
+        shape = np.zeros(cycle)
+    elif rng.random() < 0.5:
+        phase = 2 * np.pi * np.arange(cycle) / cycle
+        shape = sum(rng.normal() / k * np.sin(k * phase + rng.uniform(0, 2 * np.pi))
+                    for k in range(1, int(rng.integers(1, 4)) + 1))
+    else:
+        shape = rng.normal(size=cycle)
+        width = int(rng.integers(1, max(2, cycle // 4)))
+        shape = np.convolve(np.tile(shape, 3), np.ones(width) / width, "same")[cycle:2 * cycle]
+    shape = shape / (np.abs(shape).max() or 1.0)
+    season = shape[np.arange(steps) % cycle]
+    if shape.any() and rng.random() < 0.25 and 21 * cycle <= steps - horizon:
+        period = 7 * cycle
+        season = season * rng.uniform(0.3, 1.5, size=7)[(np.arange(steps) // cycle) % 7]
+    amp = math.exp(rng.normal(0.0, 1.0))
+    level = rng.normal(0.0, 5.0) * amp
+    if not shape.any():         # a line alone always has a slope float32 can tell from its level
+        level = level + rng.choice((-1.0, 1.0)) * math.exp(rng.normal(0.5, 1.0)) * amp * (t / steps)
+    elif rng.random() < 0.7:
+        level = level + rng.normal(0.0, 3.0) * amp * (t / steps)
+    kind = rng.random()
+    if kind < 0.25 and (np.min(level) > 0 or np.max(level) < 0):
+        amplitude = rng.uniform(0.05, 0.6) * np.abs(level)          # a cycle in proportion to its level
+    elif kind < 0.5:
+        amplitude = amp * (1 + rng.uniform(-0.8, 2.0) * t / steps)    # a cycle that grows or fades
+    else:
+        amplitude = amp
+    x = level + amplitude * season
+    if rng.random() < 0.2 and steps - horizon > 2 * period:
+        x = x + rng.normal(0.0, 3.0) * amp * (t >= rng.integers(period, steps - horizon - period))
+    return x.astype(np.float32), cycle, period
+
+
 def block_mean(x: np.ndarray, k: int) -> np.ndarray:
     """Means over blocks of k ending at the last point; NaN-aware, a partial block at the
     start is dropped."""
@@ -450,7 +503,7 @@ class WindowBatches(IterableDataset):
                  favored: str = "", p_favored: float = 0.0, p_mixed: float = 0.0,
                  p_chain: float = 0.0, p_copy: float = 0.0, p_calendar: float = 0.0,
                  p_blend: float = 0.0, real_lags: bool = False, responses: int = 4,
-                 p_driven: float = 0.0, p_gate: float = 0.0):
+                 p_driven: float = 0.0, p_gate: float = 0.0, p_exact: float = 0.0):
         self.root, self.batch_size, self.context = root, batch_size, context
         self.max_horizon, self.patch = max_horizon, patch
         self.p_decimate, self.p_flip, self.seed = p_decimate, p_flip, seed
@@ -518,6 +571,8 @@ class WindowBatches(IterableDataset):
         # The share of their flags that gate the target (a closed day, activity cut or raised in
         # proportion to its level); half the flags are then shown as the flag of the usual state.
         self.p_gate = float(p_gate)
+        # Share of the rows of a batch of windows that are series without noise (exact_series).
+        self.p_exact = float(p_exact)
         # The real families of items whose source declares a driver (a row known in advance or
         # an action) are raised to a share `p_driven` of the draws of real items outside the
         # favored families, among themselves as before.
@@ -916,7 +971,12 @@ class WindowBatches(IterableDataset):
             for b in range(rows):
                 if b % max(1, rows // self.n_groups) == 0:
                     s, k = self._draw(rng, self._need(exact, H))
-                c, t, w[b] = self._window(rng, s, k, H, exact)
+                if self.p_exact > 0 and rng.random() < self.p_exact:
+                    lo, hi, h = self._bounds(rng, L + H, 1, H, exact)
+                    c, cycle, _ = exact_series(rng, hi - lo, h)
+                    c, t, w[b] = c[:-h], c[-h:], BASE_SEASON / cycle
+                else:
+                    c, t, w[b] = self._window(rng, s, k, H, exact)
                 if self.p_mix > 0 and rng.random() < self.p_mix:
                     c, t = self._mix(rng, s, k, H, c, t)
                 sign = -1.0 if rng.random() < self.p_flip else 1.0

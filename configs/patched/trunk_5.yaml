@@ -11,8 +11,11 @@
 # context, 1.5 with 1,024 and 9 with 4,096 (the last value carried forward: 1), half to one step of bfloat16
 # at the height of the forecast. Every run so far computed its whole pass in bfloat16, whose numbers move by
 # steps of 0.8 % of themselves: neither the values read nor the quantiles written could tell two neighbours
-# of a smooth series apart. [changed] and [new] mark what differs from trunk_4.yaml, with what it was; the
-# other lines are its own.
+# of a smooth series apart. And a cycle that repeats exactly is copied with an error of 1.5 % (a sine) to 7 %
+# (a pattern of 24 points) of its standard deviation, whatever the length of the context: no series of the
+# corpus is without noise, so nothing in the loss asked for more. Two rows in ten of the batches of windows
+# are now such series (p_exact). [changed] and [new] mark what differs from trunk_4.yaml, with what it was;
+# the other lines are its own.
 model:
   name: "timessm_trunk"
   builder: "timessm.conditioned:build_from_config"
@@ -112,6 +115,7 @@ data:
   p_copy: 0.15             # the chance that a row of a built item is another's, up to a gain and a level
   p_driven: 0.7            # the real items whose source declares a driver hold seven draws in ten of the real items outside BOOM (they held 4.9)
   p_gate: 0.5              # half the flags of a built item gate their target (a closed day, or what stands above its rest level cut or raised in proportion) instead of adding to it; half of those are shown as the flag of the usual state
+  p_exact: 0.2             # [new] 0: two rows in ten of a batch of windows are series without noise drawn on the fly (lines, steps, cycles of any shape, amplitudes that follow a level), which a forecast misses by its own precision alone
   favored: "boom"          # BOOM, 1.6% of the real windows by the rule of sizes, holds p_favored of the real draws, windows and items
   p_favored: 0.2           # the observability tasks of fev-bench moved with BOOM in the second phase
 
