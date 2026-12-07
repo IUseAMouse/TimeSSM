@@ -282,7 +282,7 @@ LATER = {"p_mixed": 0.0, "p_chain": 0.0, "p_copy": 0.0, "p_calendar": 0.0, "p_bl
 
 
 @pytest.mark.parametrize("file, later", [("trunk_32k", LATER), ("trunk_3", AFTER_3), ("trunk_3_boom", AFTER_3),
-                                         ("trunk_4", {})])
+                                         ("trunk_4", {}), ("trunk_5", {})])
 def test_the_recipe_of_a_later_phase_leaves_no_setting_of_the_batches_to_a_default(file, later):
     import inspect
     cfg, name = OmegaConf.load(ROOT / "configs" / "patched" / f"{file}.yaml"), file.removesuffix("_boom")
@@ -331,6 +331,23 @@ def test_the_fourth_phase_is_a_short_decay_from_the_end_of_the_third_with_flags_
     t = fourth["training"]
     rates = [TT.schedule(s, t["warmup"], t["steps"], t["schedule"], t["decay"]) for s in (499, 500, 5000, 9999)]
     assert rates[0] == 1.0 and rates == sorted(rates, reverse=True) and abs(rates[2] - 0.5) < 1e-3 and rates[3] < 2e-3
+
+
+def test_the_fifth_phase_is_a_shorter_fourth_from_its_end_with_exact_ends():
+    fourth, fifth = (OmegaConf.to_container(OmegaConf.load(ROOT / "configs" / "patched" / f"{f}.yaml"))
+                     for f in ("trunk_4", "trunk_5"))
+    differ = {(block, k): (fourth[block].get(k), v) for block in fifth for k, v in fifth[block].items()
+              if fourth[block].get(k) != v}
+    assert differ == {("run", "name"): ("trunk_4", "trunk_5"), ("run", "seed"): (2, 3),
+                      ("run", "init"): ("/workspace/runs/trunk_3_d40k/trunk_3_d40k_40000.ckpt",
+                                        "/workspace/runs/trunk_4/trunk_4_10000.ckpt"),
+                      ("training", "steps"): (10000, 5000), ("training", "warmup"): (500, 250),
+                      ("training", "exact_ends"): (None, True),
+                      ("wandb", "tags"): (["v3", "trunk", "phase4"], ["v3", "trunk", "phase5"])}
+    assert all(set(fourth[block]) <= set(fifth[block]) for block in fourth)
+    # The trainer hands the setting to the model, which is built without it.
+    cfg = OmegaConf.load(ROOT / "configs" / "patched" / "trunk_5.yaml")
+    assert TT.Trunk(cfg).model.exact_ends and not TT._builder(cfg.model)(cfg).exact_ends
 
 
 def test_the_held_out_items_are_the_same_whatever_a_run_builds(tmp_path):

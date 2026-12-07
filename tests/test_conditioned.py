@@ -387,3 +387,22 @@ def test_the_recall_adds_its_own_weights_and_nothing_else():
     more.read(item, 40).sum().backward()
     # Zero output weights at the start: the gradient reaches them first, as for the read.
     assert more.cond["read"]["0"].recall.out.weight.grad.abs().sum() > 0
+
+
+@torch.no_grad()
+def test_exact_ends_are_float32_inside_a_bfloat16_pass_and_change_nothing_outside():
+    model = grafted()
+    x, future = items()
+    x[:, 0] = 20.0 + torch.arange(256.0) + 0.37        # a target that is a straight line
+    plain = context_outputs(model, x, ROLES, future)
+    with torch.autocast("cpu", dtype=torch.bfloat16):
+        half = context_outputs(model, x, ROLES, future)
+    model.exact_ends = True
+    assert all(torch.equal(a, b) for a, b in zip(context_outputs(model, x, ROLES, future), plain))
+    with torch.autocast("cpu", dtype=torch.bfloat16):
+        exact = context_outputs(model, x, ROLES, future)
+        model.read(model.prepare_items(x, None, ROLES, future), 32)
+    assert {o.dtype for o in half} == {torch.bfloat16} and {o.dtype for o in exact} == {torch.float32}
+    # What the blocks compute is bfloat16 still; the values read and the quantiles written are not rounded.
+    off = lambda outs: (outs[0].float() - plain[0]).abs().mean()
+    assert off(exact) < 0.7 * off(half)
