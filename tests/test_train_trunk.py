@@ -375,7 +375,7 @@ def test_exact_rows_follow_a_law_without_noise_and_leave_the_other_draws_alone(t
         torch.testing.assert_close(a, b, equal_nan=True, rtol=0, atol=0)
     x, y, w = first(p_exact=1.0)
     assert torch.isfinite(x).all() and torch.isfinite(y).all() and x.shape == (8, 256)
-    assert {round(24 / float(v)) for v in w} <= set(EXACT_CYCLES)
+    assert {round(24 / float(v)) for v in w} <= set(EXACT_CYCLES) and len(set(w.tolist())) <= 2
 
 
 def test_the_held_out_items_are_the_same_whatever_a_run_builds(tmp_path):

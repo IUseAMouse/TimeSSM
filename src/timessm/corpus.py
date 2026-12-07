@@ -433,7 +433,7 @@ def compensated_rates(target: np.ndarray, item: np.ndarray, share: float) -> np.
 EXACT_CYCLES = (4, 7, 12, 24, 48, 52, 96, 168, 288, 336)
 
 
-def exact_series(rng, steps: int, horizon: int):
+def exact_series(rng, steps: int, horizon: int, cycles: Sequence[int] = EXACT_CYCLES):
     """A series without noise, whose law its context shows whole (the last `horizon` steps are to be
     forecast): x[t] = level(t) + amplitude(t) * shape[t mod cycle] * week[(t // cycle) mod 7], plus a
     step of level before the horizon one time in five. The level is a line (flat three times in ten
@@ -441,10 +441,10 @@ def exact_series(rng, steps: int, horizon: int):
     by point, smoothed or not (none one time in four, or when the context does not hold three cycles:
     a line alone); the amplitude is constant, or follows the level, or its own line; one time in four,
     with room for three of them, seven cycles in a row each have their own factor (the days of a week).
-    Returns (x [steps] float32, cycle, period): x[t] - 2 x[t + period] + x[t + 2 period] = 0 wherever
-    no step lies between."""
+    The cycle is one of `cycles`. Returns (x [steps] float32, cycle, period): x[t] - 2 x[t + period] +
+    x[t + 2 period] = 0 wherever no step lies between."""
     t = np.arange(steps, dtype=np.float64)
-    cycle = int(rng.choice(EXACT_CYCLES))
+    cycle = int(rng.choice(cycles))
     period = cycle
     if rng.random() < 0.25 or 3 * cycle > steps - horizon:
         shape = np.zeros(cycle)
@@ -968,12 +968,14 @@ class WindowBatches(IterableDataset):
             y = np.full((rows, H), np.nan, dtype=np.float32)
             w = np.ones(rows, dtype=np.float32)
             s, k = None, 1
+            # The exact rows of a batch share two cycles: each distinct scale costs the layers a kernel.
+            cycles = rng.choice(EXACT_CYCLES, 2, replace=False) if self.p_exact > 0 else None
             for b in range(rows):
                 if b % max(1, rows // self.n_groups) == 0:
                     s, k = self._draw(rng, self._need(exact, H))
                 if self.p_exact > 0 and rng.random() < self.p_exact:
                     lo, hi, h = self._bounds(rng, L + H, 1, H, exact)
-                    c, cycle, _ = exact_series(rng, hi - lo, h)
+                    c, cycle, _ = exact_series(rng, hi - lo, h, cycles)
                     c, t, w[b] = c[:-h], c[-h:], BASE_SEASON / cycle
                 else:
                     c, t, w[b] = self._window(rng, s, k, H, exact)
