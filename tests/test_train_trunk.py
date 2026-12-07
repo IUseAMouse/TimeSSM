@@ -276,15 +276,16 @@ def test_a_control_leaves_the_held_out_sources_of_the_fourth_batch_and_a_final_r
 # Settings the sampler gained after trunk_32k.yaml was agreed on, and the value that leaves each off:
 # the default, so the file, which does not move, still says all that its run draws.
 # AFTER_3: those it gained after the files of the third phase were.
-# AFTER_4: those it gained after the file of the fourth phase was.
-AFTER_4 = {"p_exact": 0.0}
+# AFTER_4: those it gained after the file of the fourth phase was. AFTER_5: after that of the fifth.
+AFTER_5 = {"p_exact_base": 0.0}
+AFTER_4 = {"p_exact": 0.0, **AFTER_5}
 AFTER_3 = {"p_gate": 0.0, **AFTER_4}
 LATER = {"p_mixed": 0.0, "p_chain": 0.0, "p_copy": 0.0, "p_calendar": 0.0, "p_blend": 0.0,
          "real_lags": False, "responses": 4, "p_driven": 0.0, **AFTER_3}
 
 
 @pytest.mark.parametrize("file, later", [("trunk_32k", LATER), ("trunk_3", AFTER_3), ("trunk_3_boom", AFTER_3),
-                                         ("trunk_4", AFTER_4), ("trunk_5", {})])
+                                         ("trunk_4", AFTER_4), ("trunk_5", AFTER_5)])
 def test_the_recipe_of_a_later_phase_leaves_no_setting_of_the_batches_to_a_default(file, later):
     import inspect
     cfg, name = OmegaConf.load(ROOT / "configs" / "patched" / f"{file}.yaml"), file.removesuffix("_boom")
@@ -376,6 +377,27 @@ def test_exact_rows_follow_a_law_without_noise_and_leave_the_other_draws_alone(t
     x, y, w = first(p_exact=1.0)
     assert torch.isfinite(x).all() and torch.isfinite(y).all() and x.shape == (8, 256)
     assert {round(24 / float(v)) for v in w} <= set(EXACT_CYCLES) and len(set(w.tolist())) <= 2
+
+
+def test_a_built_item_on_an_exact_base_is_its_law_plus_what_its_covariates_do(tmp_path):
+    root = G._corpus(tmp_path)
+    args = dict(patch=16, max_horizon=64, p_decimate=0.0, p_full=1.0, names=["hosts_H"], seed=0, p_multi=1.0,
+                p_cov_synth=1.0, p_flip=0.0)
+    first = lambda **kw: next(iter(WindowBatches(root, 12, 256, **args, **kw)))
+    for a, b in zip(first(), first(p_exact_base=0.0)):
+        torch.testing.assert_close(a, b, equal_nan=True, rtol=0, atol=0)
+    # Covariates that do nothing: the target is the base, a law without noise at the cycle of the subset.
+    x, y, w, roles, valid = first(p_exact_base=1.0, p_null=1.0)
+    assert (w == 1).all() and (roles[:, 0] == TARGET).all()
+    for b in range(len(x)):
+        row = torch.cat([x[b, 0], y[b, 0]]).double().numpy()
+        row = row[np.isfinite(row)]
+        tol = 1e-4 * row.std() + 8 * np.finfo(np.float32).eps * np.abs(row).max()
+        assert any((np.abs(row[:-2 * p] - 2 * row[p:-p] + row[2 * p:]) > tol).sum() <= 2 * p < len(row) - 2 * p
+                   for p in (24, 168))
+    # With covariates that act, it is not its base alone any more.
+    x2 = first(p_exact_base=1.0, p_null=0.0)[0]
+    assert not torch.equal(torch.nan_to_num(x2[:, 0]), torch.nan_to_num(x[:, 0]))
 
 
 def test_the_held_out_items_are_the_same_whatever_a_run_builds(tmp_path):

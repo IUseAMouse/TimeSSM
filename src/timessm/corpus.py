@@ -40,7 +40,9 @@ A series its source declares known in advance or decided is never drawn as a win
 own: one does not forecast a calendar or a setting.
 
 With `p_exact`, that share of the rows of a batch of windows are series without noise, drawn on
-the fly (exact_series): a forecast of them is right or wrong by its own precision alone.
+the fly (exact_series): a forecast of them is right or wrong by its own precision alone. With
+`p_exact_base`, that share of the built items have such a series as the base of their target: the
+target is then its own law plus what its covariates do, and nothing else.
 """
 
 import inspect
@@ -503,7 +505,8 @@ class WindowBatches(IterableDataset):
                  favored: str = "", p_favored: float = 0.0, p_mixed: float = 0.0,
                  p_chain: float = 0.0, p_copy: float = 0.0, p_calendar: float = 0.0,
                  p_blend: float = 0.0, real_lags: bool = False, responses: int = 4,
-                 p_driven: float = 0.0, p_gate: float = 0.0, p_exact: float = 0.0):
+                 p_driven: float = 0.0, p_gate: float = 0.0, p_exact: float = 0.0,
+                 p_exact_base: float = 0.0):
         self.root, self.batch_size, self.context = root, batch_size, context
         self.max_horizon, self.patch = max_horizon, patch
         self.p_decimate, self.p_flip, self.seed = p_decimate, p_flip, seed
@@ -573,6 +576,8 @@ class WindowBatches(IterableDataset):
         self.p_gate = float(p_gate)
         # Share of the rows of a batch of windows that are series without noise (exact_series).
         self.p_exact = float(p_exact)
+        # Share of the built items (a target and its covariates) whose base is such a series.
+        self.p_exact_base = float(p_exact_base)
         # The real families of items whose source declares a driver (a row known in advance or
         # an action) are raised to a share `p_driven` of the draws of real items outside the
         # favored families, among themselves as before.
@@ -836,6 +841,9 @@ class WindowBatches(IterableDataset):
         c, t, _ = self._window(rng, s, k, horizon, exact)
         n_ctx, h = len(c), len(t)
         base = np.concatenate([c, t])
+        if self.p_exact_base > 0 and rng.random() < self.p_exact_base:
+            # A base without noise, at the cycle of the subset: what its covariates do is all there is to miss.
+            base = exact_series(rng, len(base), h, (max(2, round(BASE_SEASON / (s.scale * k))),))[0]
         covs = []
         for _ in range(V - 1):
             if rng.random() < 0.6:
