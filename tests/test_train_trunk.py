@@ -292,6 +292,8 @@ def test_the_recipe_of_a_later_phase_leaves_no_setting_of_the_batches_to_a_defau
     assert all(args[k].default == v for k, v in later.items())
     # Launched with the file alone: it names its run and the weights it starts from.
     assert cfg.run.name == name and cfg.run.init and max(cfg.data.long_contexts) == cfg.model.seq_length > cfg.data.context
+    # Lightning refuses two checkpoint callbacks at one cadence: the last checkpoint and the kept ones.
+    assert cfg.run.keep_every % cfg.run.eval_every == 0 != cfg.run.keep_every - cfg.run.eval_every
     model = TT._builder(cfg.model)(cfg)
     assert sum(p.numel() for p in model.parameters()) == 9_622_576 <= cfg.model.max_params
 
@@ -319,7 +321,8 @@ def test_the_fourth_phase_is_a_short_decay_from_the_end_of_the_third_with_flags_
     assert differ == {("run", "name"): ("trunk_3", "trunk_4"), ("run", "seed"): (1, 2),
                       ("run", "init"): ("/workspace/runs/trunk_32k/trunk_32k_40000.ckpt",
                                         "/workspace/runs/trunk_3_d40k/trunk_3_d40k_40000.ckpt"),
-                      ("run", "keep_every"): (10000, 5000), ("training", "steps"): (200000, 10000),
+                      ("run", "eval_every"): (5000, 2500), ("run", "keep_every"): (10000, 5000),
+                      ("training", "steps"): (200000, 10000),
                       ("training", "lr"): (5e-4, 2e-4), ("training", "warmup"): (1000, 500),
                       ("training", "decay"): (0.2, 1.0), ("data", "p_gate"): (None, 0.5),
                       ("wandb", "tags"): (["v3", "trunk", "phase3"], ["v3", "trunk", "phase4"])}

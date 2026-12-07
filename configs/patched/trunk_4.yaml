@@ -49,7 +49,7 @@ run:
   init: "/workspace/runs/trunk_3_d40k/trunk_3_d40k_40000.ckpt"   # [changed] the final weights of trunk_32k: those of the third phase, decayed
   resume: null
   log_every: 200
-  eval_every: 5000
+  eval_every: 2500         # [changed] 5000: the held-out subsets are read four times, and the kept checkpoints (keep_every) need another cadence than the last one's
   keep_every: 5000         # [changed] 10000: a checkpoint kept at the middle of the run
   dev_batches: 16
   dev_batch: 256
