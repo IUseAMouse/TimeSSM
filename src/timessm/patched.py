@@ -127,7 +127,6 @@ class VariateLayout:
 class PatchedSSM(nn.Module):
     rate_knob = "delta"
     handles_nan = True
-    exact_ends = False      # set by a trainer (training.exact_ends): see _exact
     half_pass = True        # a trainer's passes run under a bfloat16 autocast on a card (training.precision)
     core_prefixes = ("ssm.", "att.", "embed", "head.", "future_token", "final_norm.")
 
@@ -315,7 +314,7 @@ class PatchedSSM(nn.Module):
         values = (x * mask).reshape(B, n_past, p)
         observed = mask.reshape(B, n_past, p)
         embed = self.embed if p == self.patch else self.embed_size[str(p)]
-        h = self._exact(embed, torch.cat([values, observed], dim=-1))
+        h = embed(torch.cat([values, observed], dim=-1))
         h = h + self.embed_mix(h)
         fut = self.future_token.expand(B, n_future, -1)
         if future is not None:
@@ -324,7 +323,7 @@ class PatchedSSM(nn.Module):
             fv = torch.where(fm > 0, fv.to(h.dtype), torch.zeros_like(fm))
             fv, fm = (F.pad(t, (0, n_future * p - t.shape[1])).reshape(B, n_future, p)
                       for t in (fv, fm))
-            ef = self._exact(embed, torch.cat([fv, fm], dim=-1))
+            ef = embed(torch.cat([fv, fm], dim=-1))
             fut = torch.where(fm.any(-1, keepdim=True), ef + self.embed_mix(ef), fut)
         h = torch.cat([h, fut], dim=1)
         if self.role_embed is not None:
@@ -373,23 +372,13 @@ class PatchedSSM(nn.Module):
                 outs.append(self._read(h, n, n_past, n_future, p, return_context))
         return outs if every_pass else outs[0]
 
-    def _exact(self, module: nn.Module, x: torch.Tensor) -> torch.Tensor:
-        """`module(x)`, in float32 under a bfloat16 autocast when `exact_ends` is set. A bfloat16
-        number moves by steps of 0.8 % of itself: the values read and the quantiles written
-        then cannot tell two neighbours of a smooth series apart. The tokens between the two
-        ends stay float32 as well (a float32 stream plus the bfloat16 output of each block)."""
-        if not self.exact_ends:
-            return module(x)
-        with torch.autocast(x.device.type, enabled=False):
-            return module(x.float())
-
     def _read(self, h, n: int, n_past: int, n_future: int, p: int, return_context: bool):
         B = h.shape[0]
         h = self.final_norm(h if return_context else h[:, n_past:])
         if p == self.patch:
-            raw = self._exact(self.head, h)
+            raw = self.head(h)
         else:
-            raw = self._exact(self.head_size[str(p)], self._exact(self.head[:-1], h))
+            raw = self.head_size[str(p)](self.head[:-1](h))
         future = self._fan(raw[:, -n_future:].reshape(B, n_future * p, -1)[:, :n])
         if return_context:
             return future, self._fan(raw[:, :n_past].reshape(B, n_past, p, -1))

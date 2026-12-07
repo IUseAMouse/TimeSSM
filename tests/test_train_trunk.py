@@ -336,7 +336,7 @@ def test_the_fourth_phase_is_a_short_decay_from_the_end_of_the_third_with_flags_
     assert rates[0] == 1.0 and rates == sorted(rates, reverse=True) and abs(rates[2] - 0.5) < 1e-3 and rates[3] < 2e-3
 
 
-def test_the_fifth_phase_is_a_shorter_fourth_from_its_end_with_exact_ends():
+def test_the_fifth_phase_is_a_shorter_fourth_from_its_end_without_the_bfloat16_pass():
     fourth, fifth = (OmegaConf.to_container(OmegaConf.load(ROOT / "configs" / "patched" / f"{f}.yaml"))
                      for f in ("trunk_4", "trunk_5"))
     differ = {(block, k): (fourth[block].get(k), v) for block in fifth for k, v in fifth[block].items()
@@ -345,12 +345,12 @@ def test_the_fifth_phase_is_a_shorter_fourth_from_its_end_with_exact_ends():
                       ("run", "init"): ("/workspace/runs/trunk_3_d40k/trunk_3_d40k_40000.ckpt",
                                         "/workspace/runs/trunk_4/trunk_4_10000.ckpt"),
                       ("training", "steps"): (10000, 5000), ("training", "warmup"): (500, 250),
-                      ("training", "exact_ends"): (None, True), ("data", "p_exact"): (None, 0.1),
+                      ("training", "precision"): (None, "tf32"), ("data", "p_exact"): (None, 0.1),
                       ("wandb", "tags"): (["v3", "trunk", "phase4"], ["v3", "trunk", "phase5"])}
     assert all(set(fourth[block]) <= set(fifth[block]) for block in fourth)
     # The trainer hands the setting to the model, which is built without it.
     cfg = OmegaConf.load(ROOT / "configs" / "patched" / "trunk_5.yaml")
-    assert TT.Trunk(cfg).model.exact_ends and not TT._builder(cfg.model)(cfg).exact_ends
+    assert not TT.Trunk(cfg).model.half_pass and TT._builder(cfg.model)(cfg).half_pass
 
 
 def test_the_precision_of_a_run_is_bfloat16_unless_its_config_says_otherwise():

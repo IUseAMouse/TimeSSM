@@ -64,7 +64,6 @@ class Trunk(pl.LightningModule):
         self.cfg = cfg
         self.save_hyperparameters({"config": OmegaConf.to_container(cfg, resolve=True)})
         self.model = _builder(cfg.model)(cfg)
-        self.model.exact_ends = bool(cfg.training.get("exact_ends", False))
         self.model.half_pass = precision(cfg) == "bfloat16"
         self.register_buffer("levels", torch.tensor(self.model.levels), persistent=False)
         self.held = None
