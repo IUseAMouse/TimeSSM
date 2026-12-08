@@ -718,11 +718,11 @@
  },
  "fred_md": {
   "subset": "fred_md",
-  "n_series": 59,
-  "n_obs": 42244,
+  "n_series": 53,
+  "n_obs": 37948,
   "freq": "M",
   "median_length": 716,
-  "dropped": 48
+  "dropped": 54
  },
  "gfc12_load": {
   "subset": "gfc12_load",
@@ -867,11 +867,11 @@
  },
  "monash_m3_monthly": {
   "subset": "monash_m3_monthly",
-  "n_series": 1409,
-  "n_obs": 139671,
+  "n_series": 1408,
+  "n_obs": 139555,
   "freq": "M",
   "median_length": 115,
-  "dropped": 19
+  "dropped": 20
  },
  "monash_m3_other": {
   "subset": "monash_m3_other",
@@ -1179,14 +1179,14 @@
  },
  "eurostat_sts_m": {
   "subset": "eurostat_sts_m",
-  "n_series": 12888,
-  "n_obs": 3625919,
+  "n_series": 12872,
+  "n_obs": 3621739,
   "median_length": 288,
   "freq": "M",
   "domain": "Econ/Fin",
   "license": "Eurostat re-use policy (attribution)",
   "origin": "https://ec.europa.eu/eurostat/web/short-term-business-statistics",
-  "dropped": 57
+  "dropped": 73
  },
  "eurostat_gdp_q": {
   "subset": "eurostat_gdp_q",
@@ -1220,13 +1220,14 @@
  },
  "statcan_m": {
   "subset": "statcan_m",
-  "n_series": 3749,
-  "n_obs": 1209979,
+  "n_series": 3748,
+  "n_obs": 1209562,
   "median_length": 415,
   "freq": "M",
   "domain": "Econ/Fin",
   "license": "Statistics Canada Open Licence",
-  "origin": "https://www150.statcan.gc.ca/n1/tbl/csv/"
+  "origin": "https://www150.statcan.gc.ca/n1/tbl/csv/",
+  "dropped": 1
  },
  "worldbank_wdi_a": {
   "subset": "worldbank_wdi_a",
@@ -1405,14 +1406,14 @@
  },
  "eia_M": {
   "subset": "eia_M",
-  "n_series": 49922,
-  "n_obs": 13645274,
+  "n_series": 49844,
+  "n_obs": 13604264,
   "freq": "MS",
   "median_length": 252,
   "domain": "energy",
   "license": "Public domain (US EIA)",
   "origin": "https://www.eia.gov/opendata/",
-  "dropped": 1030
+  "dropped": 1108
  },
  "eia_A": {
   "subset": "eia_A",
@@ -1427,14 +1428,14 @@
  },
  "eia_Q": {
   "subset": "eia_Q",
-  "n_series": 18842,
-  "n_obs": 1013434,
+  "n_series": 18841,
+  "n_obs": 1013332,
   "freq": "Q-DEC",
   "median_length": 53,
   "domain": "energy",
   "license": "Public domain (US EIA)",
   "origin": "https://www.eia.gov/opendata/",
-  "dropped": 235
+  "dropped": 236
  },
  "cdc_deaths_W": {
   "subset": "cdc_deaths_W",
@@ -1589,25 +1590,25 @@
  },
  "eurostat_bulk_m": {
   "subset": "eurostat_bulk_m",
-  "n_series": 686179,
-  "n_obs": 123030510,
+  "n_series": 685920,
+  "n_obs": 122947933,
   "freq": "MS",
   "median_length": 168,
   "domain": "official statistics",
   "license": "Eurostat re-use policy (source acknowledged)",
   "origin": "https://ec.europa.eu/eurostat/web/main/data/database",
-  "dropped": 6340
+  "dropped": 6599
  },
  "eurostat_bulk_q": {
   "subset": "eurostat_bulk_q",
-  "n_series": 4642854,
-  "n_obs": 320902309,
+  "n_series": 4642806,
+  "n_obs": 320896622,
   "freq": "Q-DEC",
   "median_length": 72,
   "domain": "official statistics",
   "license": "Eurostat re-use policy (source acknowledged)",
   "origin": "https://ec.europa.eu/eurostat/web/main/data/database",
-  "dropped": 657
+  "dropped": 705
  },
  "eurostat_deaths_nuts3_w": {
   "subset": "eurostat_deaths_nuts3_w",
@@ -5724,30 +5725,30 @@
  },
  "statcan_bulk_M": {
   "subset": "statcan_bulk_M",
-  "n_series": 737257,
-  "n_obs": 216463888,
+  "n_series": 737153,
+  "n_obs": 216416107,
   "freq": "M",
   "median_length": 277,
   "n_items": 737407,
   "channels": {
    "": ""
   },
-  "dropped": 150,
+  "dropped": 254,
   "domain": "official statistics",
   "license": "Statistics Canada Open Licence",
   "origin": "https://www150.statcan.gc.ca/n1/tbl/csv/"
  },
  "statcan_bulk_Q": {
   "subset": "statcan_bulk_Q",
-  "n_series": 166897,
-  "n_obs": 13045597,
+  "n_series": 166804,
+  "n_obs": 13029929,
   "freq": "Q",
   "median_length": 55,
   "n_items": 166948,
   "channels": {
    "": ""
   },
-  "dropped": 51,
+  "dropped": 144,
   "domain": "official statistics",
   "license": "Statistics Canada Open Licence",
   "origin": "https://www150.statcan.gc.ca/n1/tbl/csv/"
@@ -9504,11 +9505,11 @@
  },
  "fevr_rohlik_sales_2D": {
   "subset": "fevr_rohlik_sales_2D",
-  "n_series": 43167,
-  "n_obs": 20874508,
+  "n_series": 42748,
+  "n_obs": 20751098,
   "freq": "2D",
-  "median_length": 534,
-  "n_items": 5188,
+  "median_length": 536,
+  "n_items": 5131,
   "channels": {
    "availability": "past",
    "holiday": "known",
@@ -9527,21 +9528,21 @@
    "winter_school_holidays": "known"
   },
   "dropped": {
-   "holiday": 319,
-   "school_holidays": 4498,
-   "shops_closed": 413,
+   "holiday": 375,
+   "school_holidays": 4503,
+   "shops_closed": 452,
    "type_1_discount": 5231,
    "type_3_discount": 5383,
-   "type_4_discount": 4942,
-   "type_5_discount": 5052,
-   "type_6_discount": 3664,
-   "winter_school_holidays": 1160,
-   "type_2_discount": 4452,
-   "type_0_discount": 1608,
-   "availability": 202,
-   "sell_price_main": 355,
-   "total_orders": 202,
-   "sales": 202
+   "type_4_discount": 4943,
+   "type_5_discount": 5054,
+   "type_6_discount": 3690,
+   "winter_school_holidays": 1175,
+   "type_2_discount": 4457,
+   "type_0_discount": 1645,
+   "availability": 259,
+   "sell_price_main": 417,
+   "total_orders": 259,
+   "sales": 259
   },
   "domain": "fev-bench",
   "license": "see the dataset card of each source",
@@ -9550,7 +9551,7 @@
  "fevr_rohlik_orders_2D": {
   "subset": "fevr_rohlik_orders_2D",
   "n_series": 75,
-  "n_obs": 40998,
+  "n_obs": 40896,
   "freq": "2D",
   "median_length": 598,
   "n_items": 7,
@@ -9687,7 +9688,7 @@
  "fevr_rossmann_2D": {
   "subset": "fevr_rossmann_2D",
   "n_series": 6680,
-  "n_obs": 3146280,
+  "n_obs": 3146278,
   "freq": "2D",
   "median_length": 471,
   "n_items": 1115,
@@ -9724,8 +9725,8 @@
  },
  "fevr_walmart_2W": {
   "subset": "fevr_walmart_2W",
-  "n_series": 31434,
-  "n_obs": 1606501,
+  "n_series": 30542,
+  "n_obs": 1562724,
   "freq": "2W",
   "median_length": 71,
   "n_items": 2936,
@@ -9743,11 +9744,11 @@
    "target": "target"
   },
   "dropped": {
-   "MarkDown1": 9,
-   "MarkDown2": 399,
-   "MarkDown3": 99,
-   "MarkDown4": 346,
-   "MarkDown5": 9
+   "MarkDown2": 912,
+   "MarkDown3": 307,
+   "MarkDown1": 56,
+   "MarkDown4": 425,
+   "MarkDown5": 54
   },
   "domain": "fev-bench",
   "license": "see the dataset card of each source",
@@ -9755,8 +9756,8 @@
  },
  "fevr_m5_2D": {
   "subset": "fevr_m5_2D",
-  "n_series": 271810,
-  "n_obs": 212828944,
+  "n_series": 271809,
+  "n_obs": 212828520,
   "freq": "2D",
   "median_length": 912,
   "n_items": 30490,
@@ -9771,9 +9772,7 @@
    "snap_WI": "known",
    "target": "target"
   },
-  "dropped": {
-   "sell_price": 2600
-  },
+  "dropped": 1,
   "domain": "fev-bench",
   "license": "see the dataset card of each source",
   "origin": "https://huggingface.co/datasets/autogluon/fev_datasets"
@@ -9839,7 +9838,7 @@
  "fevr_kdd_cup_2022_20T": {
   "subset": "fevr_kdd_cup_2022_20T",
   "n_series": 1340,
-  "n_obs": 23636260,
+  "n_obs": 23636240,
   "freq": "20T",
   "median_length": 17639,
   "n_items": 134,
@@ -9974,7 +9973,7 @@
  "fevr_uk_covid_utla_2D": {
   "subset": "fevr_uk_covid_utla_2D",
   "n_series": 214,
-  "n_obs": 77139,
+  "n_obs": 77117,
   "freq": "2D",
   "median_length": 360,
   "n_items": 214,
@@ -9989,7 +9988,7 @@
  "fevr_uk_covid_nation_2D": {
   "subset": "fevr_uk_covid_nation_2D",
   "n_series": 56,
-  "n_obs": 15339,
+  "n_obs": 15311,
   "freq": "2D",
   "median_length": 352,
   "n_items": 4,
@@ -10483,13 +10482,13 @@
  },
  "fevr_boomlet_1975_2H": {
   "subset": "fevr_boomlet_1975_2H",
-  "n_series": 75,
-  "n_obs": 196125,
+  "n_series": 69,
+  "n_obs": 180435,
   "freq": "2H",
   "median_length": 2615,
   "n_items": 1,
   "channels": 75,
-  "dropped": {},
+  "dropped": 6,
   "domain": "fev-bench",
   "license": "see the dataset card of each source",
   "origin": "https://huggingface.co/datasets/autogluon/fev_datasets"
@@ -10643,8 +10642,8 @@
  },
  "fevr_fred_md_2025_2M": {
   "subset": "fevr_fred_md_2025_2M",
-  "n_series": 45,
-  "n_obs": 17934,
+  "n_series": 44,
+  "n_obs": 17534,
   "freq": "2M",
   "median_length": 399,
   "n_items": 1,
@@ -10695,15 +10694,15 @@
    "USTRADE": "target",
    "VIXCLSx": "target"
   },
-  "dropped": {},
+  "dropped": 1,
   "domain": "fev-bench",
   "license": "see the dataset card of each source",
   "origin": "https://huggingface.co/datasets/autogluon/fev_datasets"
  },
  "fevr_fred_qd_2025_6M": {
   "subset": "fevr_fred_qd_2025_6M",
-  "n_series": 50,
-  "n_obs": 6641,
+  "n_series": 49,
+  "n_obs": 6506,
   "freq": "6M",
   "median_length": 133,
   "n_items": 1,
@@ -10759,7 +10758,7 @@
    "USTRADE": "target",
    "VIXCLSx": "target"
   },
-  "dropped": {},
+  "dropped": 1,
   "domain": "fev-bench",
   "license": "see the dataset card of each source",
   "origin": "https://huggingface.co/datasets/autogluon/fev_datasets"

@@ -1162,18 +1162,18 @@
   },
   "eia_M": {
    "freq": "MS",
-   "n_series": 49922,
-   "n_obs": 13645274,
-   "values": "2ef28cd48379b93d29fa83ce7011a5944debc9e9f670886b0d550b2f04705f25",
-   "offsets": "17e17e29c2d1b23a587182cbb1868a21fea7279f93752ba9a2a5c733a2101176",
+   "n_series": 49844,
+   "n_obs": 13604264,
+   "values": "abc484b258004ae8033eb5fc7a064f0d348bad9c5a0fc06fc46d1d74970111fc",
+   "offsets": "aa3c5ba264f46b80ae1ac8c9208be88ab799f890d377e12c0d71d82808361a5a",
    "identity": null
   },
   "eia_Q": {
    "freq": "Q-DEC",
-   "n_series": 18842,
-   "n_obs": 1013434,
-   "values": "86b66ca29ae39e092d3ac1d818299cd57c1c33e809c801c65fce373c4c815413",
-   "offsets": "193afd2d9c303c45b27ea344dbadd237600ebf221d7cec1870a9c59a52e58165",
+   "n_series": 18841,
+   "n_obs": 1013332,
+   "values": "34ffdc4fb8fd20f14691b68de23e6a3a6e3e9a0789618a8e283f096cf52349be",
+   "offsets": "dc5a4c8e968ea3ca1cb68e32c850cd4522d241565c0e870211d038b52479cf8e",
    "identity": null
   },
   "eia_W": {
@@ -1610,18 +1610,18 @@
   },
   "eurostat_bulk_m": {
    "freq": "MS",
-   "n_series": 686179,
-   "n_obs": 123030510,
-   "values": "63d7410e24aabcef1f841361021ae3b947ecbfd712fcbcea5d4b95374ccc9d79",
-   "offsets": "588f08c1cbaa402aa91048bdf1badb829a7facc7dfd4d14fa40f5189af87c0fa",
+   "n_series": 685920,
+   "n_obs": 122947933,
+   "values": "efbace9d2202566f1d6fadf2897d31c3aaf750634f77283b8ba0b8e7f70577cd",
+   "offsets": "e144cbb94e33d4392897b3a3bad4fae2f5139ed89769d499082b6a1148b67568",
    "identity": null
   },
   "eurostat_bulk_q": {
    "freq": "Q-DEC",
-   "n_series": 4642854,
-   "n_obs": 320902309,
-   "values": "a58e98af4393a1d74d95cdc179e25ae1986b138737984aaf2630ae64d2d8a1db",
-   "offsets": "cde06079e8c05547746476efb500c29889d8dd37aedc57c1b5a3bc3e886fc8f2",
+   "n_series": 4642806,
+   "n_obs": 320896622,
+   "values": "d6429dd732926dc10c14a079f07e3a5649ec4740f5e8d57842cc9a8801baf72a",
+   "offsets": "bec5b6e104165a6001c8829f8945fb42e9638bcb4a5969b2775ae700684dea77",
    "identity": null
   },
   "eurostat_deaths_nuts3_w": {
@@ -1658,10 +1658,10 @@
   },
   "eurostat_sts_m": {
    "freq": "M",
-   "n_series": 12888,
-   "n_obs": 3625919,
-   "values": "ff99ebe33ebe815b05801651c0bb43daf8e0834170e390f124a4ff923b8d7886",
-   "offsets": "662a1fa45b8805029f436dc0458d8602586ef50e4938026008b5c67aa56d20e3",
+   "n_series": 12872,
+   "n_obs": 3621739,
+   "values": "9284010d0cd9714877723f81d4a148ef1c21fb9186ad4ec6dc7e97d67dda8f52",
+   "offsets": "d7f299f254597d36ad4452d32e59f9c1a3ae85afd15df8f42bf08532a35f1d64",
    "identity": null
   },
   "exathlon_spark": {
@@ -1818,11 +1818,11 @@
   },
   "fevr_boomlet_1975_2H": {
    "freq": "2H",
-   "n_series": 75,
-   "n_obs": 196125,
-   "values": "014e763ee8dd7268b3ac07236c4b95bb537dc2cbfdf7a40c2fc1d274cf659131",
-   "offsets": "29d887f684bf03da36eb05c6f8db66056b0842c5a4b4eb5082f3d93e24204457",
-   "identity": "fd71b70a222103ae1eb0dabc630c73456c4f501f7d21d248a2676e04dffea940"
+   "n_series": 69,
+   "n_obs": 180435,
+   "values": "9d6b3379a66fd6446a1b4fbb9f6d62cdab4e26dae3c913e1544ed3bf5315d436",
+   "offsets": "670c6e16bdb7c08e1562cc5784d492434bb266c63429b1b52027e97cda9f39ef",
+   "identity": "4e42cfae86f53e497a3d03a06edb180aea4cc73d5038e9bb818efb941f10fc7a"
   },
   "fevr_boomlet_2187_2H": {
    "freq": "2H",
@@ -1924,7 +1924,7 @@
    "freq": "5H",
    "n_series": 8,
    "n_obs": 247792,
-   "values": "2b120649a3f084a551c34588a0f5757425bd6877dd50fee4d59d0307e354edf2",
+   "values": "b9cf30072db03dbccfd5341f3741c06be81829bc5166bacd1fd698ee198d69e8",
    "offsets": "bec9fc34038e74bc4dfb8cae1a29c54187425d782db3af7ff41e4d5117367693",
    "identity": "45aef6d85afe747ce899d510123c430c395f3276f75e8a5e602d8e76858f6391"
   },
@@ -1946,19 +1946,19 @@
   },
   "fevr_fred_md_2025_2M": {
    "freq": "2M",
-   "n_series": 45,
-   "n_obs": 17934,
-   "values": "45b253f78eb1d1b3c6f7c5ed47195247493e08d3120699828a2d0c0eae5de2c3",
-   "offsets": "019afdb4740c3bb6b94bf76b77d78d854270ab93e755094ee1bc473711c7ecf2",
-   "identity": "4dc9928d5fd8ffdec49140f1100067531146ae40bb1aad6ab2cef2d15c6436bf"
+   "n_series": 44,
+   "n_obs": 17534,
+   "values": "ae943fc357024a26cae2b6346aaf26eecc2248ffb411563b7836e2858260c5cd",
+   "offsets": "7376e862940b7f801045144c47f817d7e19f6a1383cd5e91d51e782a459d7f76",
+   "identity": "c2552a7f57418ab7fd0b351d1c43c4711992c1eef5488a81752af24c62e9f2a7"
   },
   "fevr_fred_qd_2025_6M": {
    "freq": "6M",
-   "n_series": 50,
-   "n_obs": 6641,
-   "values": "9764f272988636b113168d220bc521b9d1386a28dd398df12a33af251d68c7a0",
-   "offsets": "2a02015b84265a891783273afb74255abfe2847c82626a5172c6ae1d2a8ddb9a",
-   "identity": "67da60f2715a1aa1c8ac7cc9d2a9b3d910fbe0415257ba60b1538bbea3c479ee"
+   "n_series": 49,
+   "n_obs": 6506,
+   "values": "f6bbcd47066e75dafa797d2d1baaf05eeb2ac6694deca63061b78fd7fbe5f1df",
+   "offsets": "6dc6432fc5792219cbca063bf2045fe5b7d4324fb92697cd5fe34896e4518450",
+   "identity": "b646644f3ab272994cf202b55fb189c2908e23253054350145d3b3419b25c306"
   },
   "fevr_gvar_6M": {
    "freq": "6M",
@@ -1987,18 +1987,18 @@
   "fevr_kdd_cup_2022_20T": {
    "freq": "20T",
    "n_series": 1340,
-   "n_obs": 23636260,
-   "values": "086373cd60a26103e0e6d29f102df6a0da10f68ec5df19c1db9d2e2903723197",
-   "offsets": "6bb5399039736b6bf0722271dd06c8b14b5f744f433d742b7b548957275a8312",
-   "identity": "c24d352ccd6948c51412feac796e7eb23709092550a332894585a1c85c6e549d"
+   "n_obs": 23636240,
+   "values": "9e25c111cfb969092ea4a6f77c181a3f5ab70cd1a98072057d6664c253062ad9",
+   "offsets": "642854775a6dc99e9fb817f63488248107760b81aa68d0f94c6213df455449f9",
+   "identity": "af761baed65eb33917c0276b82e1d3f8ce52ca3a94ccbf38981eaf69a7ffef9e"
   },
   "fevr_m5_2D": {
    "freq": "2D",
-   "n_series": 271810,
-   "n_obs": 212828944,
-   "values": "23ac647b4c59cd494713ec779cef6e25d4daba22c7f09b4cd98d12a8138ef9e2",
-   "offsets": "1b4c8389119159ab14a5d2c1b88d1d4f1139d010683af09b7b86d9675c51b366",
-   "identity": "77bc104ebab1ac4dd6989fb2154c3318823a218c34ac3b302dab77cd822fe9c3"
+   "n_series": 271809,
+   "n_obs": 212828520,
+   "values": "59dff223078db3b4c6ccbcb0bd2a17bc0eb10406a3d33428b6052429127e0720",
+   "offsets": "c14813847ce0fe0f1bcc0bbb45df4a52edd5c7c163ae999fa2ae0987f92df6ac",
+   "identity": "ba2fb8dc9694f7673034b19a9ed7270b61bb67e188ec6f781297242763ddb511"
   },
   "fevr_proenfo_gfc12_2H": {
    "freq": "2H",
@@ -2035,26 +2035,26 @@
   "fevr_rohlik_orders_2D": {
    "freq": "2D",
    "n_series": 75,
-   "n_obs": 40998,
-   "values": "19c9f9d30dd1dc07761f7d8071d7e3e36b6b84d56fa1f2f9fd0d34ab5fac4a5c",
-   "offsets": "5b11398d5458212efc7deb506cfbc2cf54363a608ce8fae47f269332d347be17",
-   "identity": "b6d8d806c26193417250c978e0022e3ec5f0e4d512f7b9a4ccaec22cb184c1ff"
+   "n_obs": 40896,
+   "values": "cc4d6dc639ee8c69e354fff3f9b567d27de0db52aa1d17e37cb8c0fe16a8aa29",
+   "offsets": "473cccff88b3d623c9afe0fab2930a799eb4529c511c138d856a2065cc913b54",
+   "identity": "19fe8ccfb46c3cd1b876aa9dab3e9e1e8c377a85d2b14cc628bae227bf91cf83"
   },
   "fevr_rohlik_sales_2D": {
    "freq": "2D",
-   "n_series": 43167,
-   "n_obs": 20874508,
-   "values": "577de118d0cd76307f48b27da0dc061b603137fb86210d9131b19aff23cc3ecc",
-   "offsets": "f4d846760392e1c8410e6e5cb30e3ee44397c07e23f1573b8322dbed9853d1f6",
-   "identity": "3d6b5fc01453e721dac37a2b6ceca9481adee21be66f3fb9ec9ac4714f0ff9cb"
+   "n_series": 42748,
+   "n_obs": 20751098,
+   "values": "096c486b21102a9c12b89a47b787ebbcbe4d3c190dd7780a41bafbb2e3538be3",
+   "offsets": "06e86613db6f984b7510c97b35405c6f90d26347c1dddcde96a5bffaf35c40c3",
+   "identity": "337a4aa2628d92315f4a895e258409798bb34a26fbd6fac65dfca27cd7d0bbba"
   },
   "fevr_rossmann_2D": {
    "freq": "2D",
    "n_series": 6680,
-   "n_obs": 3146280,
-   "values": "1b6c74a6cb7cc8dd0af7de5bdf45cf124d9aa08c95944c57f95718a70ca0b2a7",
-   "offsets": "7a931f4f084caa05af3431d1b626b9cc48e5ff09b81cf370e66d3562845727c4",
-   "identity": "39588cc479c41ccbf5008c6f8bb34cb8b4fd2109226cbbfd2e053c4ad42e0d9d"
+   "n_obs": 3146278,
+   "values": "248b4f99f329f344dae06be7d9d6bd60ef0f07141a063b908db5445adaf8a9ba",
+   "offsets": "2c6a06b44e6e81167e4304ef969b198266defb3582ae0adca4ba2dc84dd7425b",
+   "identity": "ddcef6489362efc00dda4de5fbc8411ce33dd0ed8391864701a9c8954b5003c2"
   },
   "fevr_solar_with_weather_45T": {
    "freq": "45T",
@@ -2068,25 +2068,25 @@
    "freq": "5H",
    "n_series": 7,
    "n_obs": 13097,
-   "values": "73c0c1ce7f436e18c65bfea0ee8b3790142e4f21e8c5479d4b01b573f86758ad",
+   "values": "94733b1ac391b1f4c79636444a92e38c3f7354c865c0fbca8d9aabd54003a5d2",
    "offsets": "ba5d512ee95ffeb24590ce9e32b79de8079708b43d65c9cfdf0512faa6372298",
    "identity": "6b6bb38d09da04ae306a8656922f3601fa75d0df3a4d88013804f79f3fe33495"
   },
   "fevr_uk_covid_nation_2D": {
    "freq": "2D",
    "n_series": 56,
-   "n_obs": 15339,
-   "values": "8ff94add502cd3409e23085e7fc14e192fd6149227159f2c5742e87169607a5d",
-   "offsets": "8fbc9280d050000ec9f322bff9a9c580c83056896f495373c56992b5b31f61d1",
-   "identity": "773c31694b29975d2f25934a39053b025e1fddcddfe2e388570271c392325cc8"
+   "n_obs": 15311,
+   "values": "4074083672d853099635c2b63dd9fa35d6c4a2b9b537cb0fb31a6bbc83ab1c14",
+   "offsets": "67aedd062caf57d86722c69fe5871d50d9765fcb5841f2cc4db5e606228784cb",
+   "identity": "64984acf337b1efbc015c864402ce1d889a852a493b0be9a9cc113f127ac4cab"
   },
   "fevr_uk_covid_utla_2D": {
    "freq": "2D",
    "n_series": 214,
-   "n_obs": 77139,
-   "values": "848bc2080a5e2aac55915f9be578bbb996c3f004b1c87c427cd5ba914940fef8",
-   "offsets": "57e2057fdcd235acc9744bd7fae544fdd46add72c04db1bb3d0d4d72904343da",
-   "identity": "246f4f1541b8ebc6f4029075a72b4313ce38dfdf2a95180daf4291ce2bb4d98d"
+   "n_obs": 77117,
+   "values": "4845179fe94ec61b2552534496b772ae5bf42d521476dfca20a80982c348bd2f",
+   "offsets": "30676821ba88b661a4ecd6aa3a29ced0bd0ad664e73c1fc678d53ebb167f3fcb",
+   "identity": "6866e69d4fb35f7dd20af0ab7ee4ce5f2bc3ec3360e16dac1139f2905678dafd"
   },
   "fevr_us_consumption_5M": {
    "freq": "5M",
@@ -2098,11 +2098,11 @@
   },
   "fevr_walmart_2W": {
    "freq": "2W",
-   "n_series": 31434,
-   "n_obs": 1606501,
-   "values": "fd3ba801868985090c85897c78b551c8f894aae2997a7d5a63e91745c9391fa4",
-   "offsets": "292e901a103d17751c073c6e6ab26c7ada7badebdecf6d92bb1890f05dc67f1c",
-   "identity": "bf97bc08a182f2383df6c2bbf1328368e5a7b4fe215554a4f297dd04137faf3f"
+   "n_series": 30542,
+   "n_obs": 1562724,
+   "values": "91468bcaad5e55a270a0a26f06fbfaecb2c21786d64ff42a27f371a9e6a0c28a",
+   "offsets": "36cd649df28dd2e535311115e253a7333bca33784ffc33da5e40ddc70fc2cf75",
+   "identity": "e8f755ce3b3c740846cfaa9399a0e8a3904ecf79df33f81d1b5ab0927fa44c8c"
   },
   "fevr_world_co2_emissions_24M": {
    "freq": "24M",
@@ -2138,11 +2138,11 @@
   },
   "fred_md": {
    "freq": "M",
-   "n_series": 59,
-   "n_obs": 42244,
-   "values": "305091e10934df7a3b05f9e7514db9182beec2701d1553ae468ee915ad9be1a3",
-   "offsets": "99a9fb625337019401ada141b100316633b215222aaecab65267b5ec767d186a",
-   "identity": "f3ab45b03fe977f948b8796bc58a186a7a8eacf80ad3ecdd0d821dd063088246"
+   "n_series": 53,
+   "n_obs": 37948,
+   "values": "5e1bc0ca156cbac33d2c34cab09854ab792709b5baa99e25308f8034e290c6f5",
+   "offsets": "b597457b5a04a08153b286300ef56a0508f525ce17d2824165593689c390fae7",
+   "identity": "27257d9974b95c10835cdcd01f63ab725fc1ef53a26cbec80be351998deece32"
   },
   "freshretail_H": {
    "freq": "H",
@@ -2666,11 +2666,11 @@
   },
   "monash_m3_monthly": {
    "freq": "M",
-   "n_series": 1409,
-   "n_obs": 139671,
-   "values": "430236096c1d6f1bfaa1a8b082848b40eb25cc82e664582df83abebff30da634",
-   "offsets": "6d5de9a41e74ae9cf8d3cdcc8c97a733ee720089ec611a7a56bac6a60bef3c26",
-   "identity": "0a52157497c4b3320dde98a400fdeaf9c1827f49cf4dc9aab996d0b266595cdb"
+   "n_series": 1408,
+   "n_obs": 139555,
+   "values": "ab477d327d41fcd773c7c0d5c7e9841a79adb48c6167466e7fc365bdc5bae611",
+   "offsets": "ec6ed8db9fed9d547cb27d9e0cd08ef436f1fe4776002192ee51cb3228ce1c02",
+   "identity": "a1b8a4b8a3a1509afc4c5b7fdaa5104046b08a3f5b8bc6bebd65a1f50dabf899"
   },
   "monash_m3_other": {
    "freq": "Q-DEC",
@@ -3434,19 +3434,19 @@
   },
   "statcan_bulk_M": {
    "freq": "M",
-   "n_series": 737257,
-   "n_obs": 216463888,
-   "values": "5d77c3ba64ab53d277aaf234e5f636da48c78a867cd5a4becadc284fe1b27918",
-   "offsets": "ef053e09f7458bec631c787320fd3a0195ba0347476e8bb51fff0c4e5e18fe53",
-   "identity": "758a0deb65bb5f9a27e5bded332c1c173fabc95a62a6d25c12b371bc85d1158f"
+   "n_series": 737153,
+   "n_obs": 216416107,
+   "values": "fcf80eb012e88c1d24a60252bf257cef845cebb976d439ce89491151444be71a",
+   "offsets": "0dc88a8a090959cffad19f6be714c7fb150a423ed729ec1511553c3c0f09c9ab",
+   "identity": "768afb426fb1dc5f8fc9bafe59b13a930c7485f67658608776c6cb6ae3a0d60a"
   },
   "statcan_bulk_Q": {
    "freq": "Q",
-   "n_series": 166897,
-   "n_obs": 13045597,
-   "values": "76db506f16979dab210dcf86191d07383f6b91c2273ff2b5a29f90c062dfa716",
-   "offsets": "f6754d0e1d9fecbc8f198607e8c2402e3f0c4bb986f386f136e396c15c67e378",
-   "identity": "91e075342e2292cbc46913ad99c400fd72244035215d44e25da524c60d96adf6"
+   "n_series": 166804,
+   "n_obs": 13029929,
+   "values": "24aceb595659a11c0946813701ceb0c71769c8f5b2c1c0bdf6ae01a030fc8856",
+   "offsets": "d9ea155505e15d20c2cf7cc478bcd9180adef8054f57ceabf9708eea42114dda",
+   "identity": "e00083996369d47e753bfc703d251beed1883f777bd6a992b3c89b63cf6f5185"
   },
   "statcan_bulk_W": {
    "freq": "W",
@@ -3458,10 +3458,10 @@
   },
   "statcan_m": {
    "freq": "M",
-   "n_series": 3749,
-   "n_obs": 1209979,
-   "values": "0733b5a86102c1d4208e9c80720c7e03b0beb93de9ed6d7d1352869ac402e017",
-   "offsets": "c3ef5f96f98485cada8d73189babf842cd265d5b55781ba577153cfee7eeb5da",
+   "n_series": 3748,
+   "n_obs": 1209562,
+   "values": "32ba20c3ca6ef1a14a5753b257db4e6d7e77885c1c9db4d51d89eee4eb40f0ef",
+   "offsets": "fee1c443cf1618d52008b114a48bf7f9ac1c1ad1169b6427036ec2e9cb5618c7",
    "identity": null
   },
   "steam_H": {
@@ -5010,8 +5010,8 @@
   }
  },
  "n_subsets": 626,
- "n_series": 13632338,
- "n_obs": 40988906744,
+ "n_series": 13630411,
+ "n_obs": 40988520900,
  "written_with": {
   "python": "3.12.3",
   "numpy": "2.5.5",

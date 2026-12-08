@@ -9,14 +9,19 @@
 # Why: fev-bench counts a dataset as trained on when it was seen at the frequency of the task, and says that
 # resampled variants of a dataset at different frequencies are not considered leakage (arXiv 2509.26468, 4.4);
 # the time range is not addressed. Decided on 8 December 2026: the corpus takes all that this rule allows.
-# Corpus v15 is corpus v14 with the family fevr_* (scripts/build_fev_resampled.py: 48 subsets, 381,525 series,
-# 277.8 M points, the whole range of each dataset), and without the one interchange of the Texas grid v14 held.
-# Each source is stored, by block means, at the smallest multiple of the finest step of its tasks that no
-# reading of the sampler (1, 2, 3, 4, 6, 8, 12) brings back to the step of one of its tasks: daily at two days,
-# hourly at two or five hours, 15 minutes at 45. The ten sources GIFT-Eval shares stay out of it at every step,
-# and so do the 15 series an audit by values of the native datasets found in GIFT-Eval. Checked again by
-# values: the stored series, and their readings at the cadences of the benchmarks, against the series of
-# fev-bench and of GIFT-Eval (docs/EXPERIMENTAL_LOG_v3.md, 8 December).
+# Corpus v15 is corpus v14 with the family fevr_* (scripts/build_fev_resampled.py: 48 subsets, 380,205 series,
+# 277.6 M points, the whole range of each dataset), and without 608 series v14 held: the one interchange of the
+# Texas grid, and 607 monthly or quarterly series that the sampler, reading them by means over a quarter or a
+# year, turns into a series of GIFT-Eval (m4_quarterly, m4_yearly: 600) or of fev-bench (fred_qd_2025: 7).
+# Each source is stored, by means of whole blocks (a block that misses a value is missing), at the smallest
+# multiple of the finest step of its tasks that no reading of the sampler (1, 2, 3, 4, 6, 8, 12) brings back
+# to the step of one of its tasks: daily at two days, hourly at two or five hours, 15 minutes at 45. The ten
+# sources GIFT-Eval shares stay out of it at every step, and so do the series the audits by values flag: 15 of
+# the native datasets found in GIFT-Eval, the consumer price index of two datasets (read over a year it is a
+# series of m4_yearly) and 7 short matches of the stored family with fev-bench. Audited by values, 5 aligned
+# windows: the stored series, and their readings at the cadences of the benchmarks at every phase, against
+# the series of fev-bench and of GIFT-Eval (docs/EXPERIMENTAL_LOG_v3.md, 8 December). Not audited: the
+# readings of the sub-hourly subsets of the corpus at coarser steps.
 # Where it should show: against the median of four public models (ChakraTS-OS-10M, Chronos-2, PDM-Femto,
 # Timestral-28M), the weights of the fourth phase under the whole rule lose 1.59 % a task; the 77 tasks whose
 # source is in the family hold 128 of those 159 points. The daily variants are read with the week for cycle, as
