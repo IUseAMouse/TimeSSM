@@ -584,10 +584,11 @@ def bosch():
 
 def eia930_excluded(series_id: str) -> bool:
     """Series of the Texas grid (the balancing authority ERCO, its eight weather zones, the
-    region TEX which is ERCO alone, and its interchanges): the zone loads are the targets of
-    the fev-bench ERCOT tasks, whose test windows run to August 2021, and this file starts in
-    2019; the totals and the generation are sums and close relatives of the same hours."""
-    return "ERCO" in series_id or series_id.startswith("EBA.TEX-")
+    region TEX which is ERCO alone, and its interchanges, which the file repeats under the
+    name of the region on either side): the zone loads are the targets of the fev-bench ERCOT
+    tasks, whose test windows run to August 2021, and this file starts in 2019; the totals and
+    the generation are sums and close relatives of the same hours."""
+    return "ERCO" in series_id or series_id.startswith("EBA.TEX-") or "-TEX." in series_id
 
 
 def eia930_series(data) -> np.ndarray:

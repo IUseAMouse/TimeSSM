@@ -150,7 +150,7 @@ def test_a_connection_dropped_is_tried_again_and_a_site_list_is_kept(tmp_path, m
 def test_the_texas_grid_is_left_out_of_the_hourly_grid_monitor():
     fb = _load("fetch_sources_b")
     out = ("EBA.ERCO-ALL.D.H", "EBA.ERCO-COAS.D.H", "EBA.ERCO-ALL.NG.WND.H", "EBA.TEX-ALL.D.H",
-           "EBA.ERCO-SWPP.ID.H", "EBA.SWPP-ERCO.ID.H")
+           "EBA.ERCO-SWPP.ID.H", "EBA.SWPP-ERCO.ID.H", "EBA.CENT-TEX.ID.H", "EBA.TEX-CENT.ID.H")
     kept = ("EBA.PJM-ALL.D.H", "EBA.ISNE-4001.D.H", "EBA.US48-ALL.D.H", "EBA.CAL-ALL.NG.SUN.H", "EBA.SWPP-MISO.ID.H")
     assert all(fb.eia930_excluded(s) for s in out) and not any(fb.eia930_excluded(s) for s in kept)
 
