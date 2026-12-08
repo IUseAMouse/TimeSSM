@@ -33,7 +33,7 @@ def test_an_item_keeps_its_numeric_columns_as_block_means_with_the_roles_its_tas
     assert start == int(hours[1].astype("datetime64[s]").astype(np.int64))            # blocks end on the last step
     assert [(n, r) for n, _, r in channels] == [("target", "target"), ("load", "known")]
     np.testing.assert_array_equal(channels[0][1], [1.5, 3.5, 5.5])
-    np.testing.assert_array_equal(channels[1][1], [1.0, 4.0, 7.0])                    # missing values are left out of a mean
+    np.testing.assert_array_equal(channels[1][1], [np.nan, np.nan, 7.0])              # a block that misses a value is missing
     start, channels = B.item(row, "timestamp", {"target": "target"}, 2, until=hours[4])
     assert start == int(hours[1].astype("datetime64[s]").astype(np.int64)) and channels[0][1].tolist() == [1.5, 3.5]
     assert B.item(row, "timestamp", {"target": "target"}, 2, until=hours[0]) == (None, [])

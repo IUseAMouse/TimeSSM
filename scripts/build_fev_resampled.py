@@ -12,7 +12,8 @@ factor lands on the step of one of them (stored). GIFT-Eval exempts no frequency
 shares with fev-bench (IN_GIFT) are left out.
 
 Each item keeps its targets and its numeric covariates on one time axis, with the roles its
-tasks give them; block means ignore missing values. `--before-tests` keeps of each source what
+tasks give them; a block that misses a value is missing, since the mean of what is left of it
+would be values of the source as they are. `--before-tests` keeps of each source what
 precedes the first test window of its tasks. `--native` writes every source as it is, IN_GIFT
 included, for the audit by values against other test sets: never a root to train on. `--drop`
 takes that root and the verified reports of audit_overlap.py on it: a series they flag at any of
@@ -67,6 +68,11 @@ def stored(freqs) -> tuple:
     return factor, f"{n // size}{name}"
 
 
+def whole_blocks(x: np.ndarray, k: int) -> np.ndarray:
+    """block_mean, a block that misses a value being missing."""
+    return np.where(np.isfinite(x[len(x) % k:].reshape(-1, k)).all(1), block_mean(x, k), np.nan)
+
+
 def item(row: dict, stamps: str, roles: dict, factor: int, until=None) -> tuple:
     """(start, channels) of a row of a fev dataset: its columns of `roles` (name -> role) that
     hold numbers, each as the means of blocks of `factor` steps that end on the last step kept,
@@ -76,7 +82,7 @@ def item(row: dict, stamps: str, roles: dict, factor: int, until=None) -> tuple:
     if n < factor:
         return None, []
     return int(when[n % factor].astype(np.int64)), [
-        (name, block_mean(np.asarray(row[name], dtype=np.float32)[:n], factor), role)
+        (name, whole_blocks(np.asarray(row[name], dtype=np.float32)[:n], factor), role)
         for name, role in roles.items() if np.asarray(row[name]).dtype.kind in "fiub"]
 
 
