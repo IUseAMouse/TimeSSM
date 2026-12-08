@@ -72,7 +72,7 @@ from .patched import ACTION, FUTURE_COVARIATE, PAST_COVARIATE, TARGET
 
 # Daily subsets with a human weekly rhythm (FlowState's rule).
 WEEKLY = ("favorita", "m5", "nn5", "uber", "rideshare", "vehicle_trips", "covid_mobility",
-          "pedestrian", "taxi", "bitcoin", "synth")
+          "pedestrian", "taxi", "bitcoin", "synth", "fevr")
 # Whole subsets kept out of training: model selection reads them, never GIFT-Eval.
 DEV_SUBSETS = ("favorita_sales", "favorita_transactions", "fred_md", "gfc12_load", "gfc14_load",
                "gfc17_load", "kdd2022", "m5", "tourism_monthly", "tourism_quarterly",
