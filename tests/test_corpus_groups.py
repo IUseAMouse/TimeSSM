@@ -496,7 +496,7 @@ def test_a_weight_that_drifts_keeps_its_mean_over_the_context_and_leaves_the_oth
     np.testing.assert_array_equal(a, covariate_target(np.random.default_rng(3), base, cov, 1000, 24)[0])
 
 
-def test_what_returns_along_a_window_does_so_at_one_period_the_context_shows_three_times():
+def test_what_returns_along_a_window_does_so_at_one_period_the_context_shows_twice():
     from timessm.corpus import recurring, with_returns
     periods = []
     for seed in range(60):
@@ -504,14 +504,14 @@ def test_what_returns_along_a_window_does_so_at_one_period_the_context_shows_thr
         assert r.shape == (1500,) and np.isfinite(r).all() and 0 < np.abs(r).max() < 3
         # The period: the smallest shift under which what returns is itself, up to the height of each return.
         rng = np.random.default_rng(seed)
-        P = int(np.exp(rng.uniform(np.log(24.0), np.log(400.0))))
+        P = int(np.exp(rng.uniform(np.log(24.0), np.log(600.0))))
         periods.append(P)
-        assert 24 <= P <= 400
+        assert 24 <= P <= 600
         half = P // 2
         assert np.corrcoef(r[:-P], r[P:])[0, 1] > 0.5 > np.corrcoef(r[:-half], r[half:])[0, 1]
-    assert min(periods) < 40 and max(periods) > 250
-    # Under 72 steps of context nothing returns three times: nothing is added.
-    assert not recurring(np.random.default_rng(0), 100, 60).any()
+    assert min(periods) < 40 and max(periods) > 400
+    # Under 48 steps of context nothing returns twice: nothing is added.
+    assert not recurring(np.random.default_rng(0), 100, 40).any()
     c, t = np.random.default_rng(1).normal(5.0, 2.0, 1200).astype(np.float32), np.zeros(64, np.float32)
     c[10:20] = np.nan
     c2, t2 = with_returns(np.random.default_rng(2), c, t)

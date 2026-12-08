@@ -48,8 +48,8 @@ target is then its own law plus what its covariates do, and nothing else.
 
 With `p_recur`, that share of the windows and of the bases of the built items carry something
 that returns at a period of their own (with_returns), whatever the cadence they are read at: a
-bump, a ramp, a plateau or a short pattern every P steps, P anywhere between 24 steps and a third
-of the context.
+bump, a ramp, a plateau or a short pattern every P steps, P anywhere between 24 steps and half
+the context.
 """
 
 import inspect
@@ -201,15 +201,15 @@ def train_subsets(root, multivariate: bool = False, dev_items: bool = False) -> 
 
 
 def recurring(rng, n: int, n_context: int) -> np.ndarray:
-    """What returns along n steps every P steps, P ~ logU(24, n_context / 3) whole (the context
-    shows three returns or more; zeros under 72 steps of context), of height 1 and either sign: a
+    """What returns along n steps every P steps, P ~ logU(24, n_context / 2) whole (the context
+    shows two returns or more; zeros under 48 steps of context), of height 1 and either sign: a
     bump in the middle of the period (a bell of deviation logU(0.5, P / 8) steps), a ramp over the
     whole period (a sawtooth, rising or falling), a plateau held over U(0.05, 0.5) of the period,
     or a pattern of logU(2, min(48, P / 2)) points drawn one by one at its start. Half the time
     each return has a height of its own (a factor of log-deviation 0.25); else all are the same."""
-    if n_context < 72:
+    if n_context < 48:
         return np.zeros(n)
-    P = int(math.exp(rng.uniform(math.log(24.0), math.log(n_context / 3))))
+    P = int(math.exp(rng.uniform(math.log(24.0), math.log(n_context / 2))))
     at = np.arange(n) + int(rng.integers(P))
     d, kind = at % P, int(rng.integers(4))
     if kind == 0:
