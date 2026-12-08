@@ -1,9 +1,11 @@
 import importlib.util
+import math
 import sys
 from pathlib import Path
 
 import pytest
 import torch
+from omegaconf import OmegaConf
 
 ROOT = Path(__file__).parents[1] / "scripts"
 sys.path.insert(0, str(ROOT))
@@ -145,3 +147,34 @@ def test_s4d_decay_gives_the_spectral_tensors_a_group_of_their_own():
     assert sum(len(g["params"]) for g in three) == len(list(model.parameters()))
     zero = tp.decay_groups(model, model.parameters(), 0.02, s4d=0.0)
     assert [g["weight_decay"] for g in zero] == [0.02, 0.0, 0.0]
+
+
+def test_the_raw_frame_scores_the_values_themselves_over_the_scale_of_the_last_token():
+    torch.manual_seed(0)
+    B, H, n, patch = 3, 8, 5, 4
+    q, y = torch.randn(B, H, 3).requires_grad_(), 2 * torch.randn(B, H)
+    mask = torch.ones(B, H, dtype=torch.bool)
+    qc, yc = torch.randn(B, (n - 1) * patch, 3), torch.randn(B, (n - 1) * patch)
+    cmask = torch.ones_like(yc, dtype=torch.bool)
+    scale = torch.rand(B, n).double() + 0.5
+    got = tp.relative_loss((q, y, mask), (qc, yc, cmask), 0.5, LEVELS, B, 0.0, scale)
+    # By hand: the pinballs of sinh(q) against sinh(y), a context token's times its scale over the last one's.
+    gain = (scale[:, :-1] / scale[:, -1:]).float().repeat_interleave(patch, 1)
+    each = (tp.group_pinball(q.sinh(), y.sinh(), mask, LEVELS, B)[0]
+            + 0.5 * tp.group_pinball(qc.sinh() * gain[..., None], yc.sinh() * gain, cmask, LEVELS, B)[0])
+    assert got.item() == pytest.approx(B / (1 / each).sum().item(), rel=1e-5)
+    # A step far from the level of its series pulls by what it is off: cosh(q) times its pull in the asinh frame.
+    far = torch.zeros(1, 2, 3).requires_grad_()
+    target, one = torch.tensor([[1.0, 4.0]]), torch.ones(1, 2, dtype=torch.bool)
+    pull = lambda *s: torch.autograd.grad(tp.relative_loss((far + torch.tensor([0.5, 3.5])[None, :, None], target, one),
+                                                           None, 0.0, LEVELS, 1, 0.0, *s), far)[0].abs().sum(-1)[0]
+    asinh, values = pull(), pull(torch.ones(1, 1).double())
+    assert asinh[1] == pytest.approx(asinh[0].item())
+    assert (values[1] / values[0]).item() == pytest.approx(math.cosh(3.5) / math.cosh(0.5), rel=1e-4)
+    # The frame is a setting of the relative loss, the asinh one unless the config says otherwise.
+    t = lambda **kw: OmegaConf.create({"relative": 0.25, **kw})
+    assert not tp.raw_frame(t()) and tp.raw_frame(t(frame="raw"))
+    for bad in (t(frame="linear"), OmegaConf.create({"frame": "raw"})):
+        with pytest.raises(ValueError):
+            tp.raw_frame(bad)
+

@@ -42,14 +42,40 @@ def group_pinball(q, y, mask, levels, groups: int):
     return loss / n.clamp_min(1) / len(levels), n > 0
 
 
-def relative_loss(horizon, context, lam: float, levels, groups: int, floor: float) -> torch.Tensor:
+def raw_frame(t) -> bool:
+    """training.frame: "asinh" (the pinballs of a step are those of the asinh frames of its tokens:
+    every run so far) or "raw" (those of the values themselves, which training.relative weighs)."""
+    frame = t.get("frame", "asinh")
+    if frame not in ("asinh", "raw") or (frame == "raw" and t.get("relative") is None):
+        raise ValueError(f"training.frame: {frame!r}, training.relative: {t.get('relative')!r}")
+    return frame == "raw"
+
+
+def raw(q, y, mask, gain=None):
+    """(q, y, mask) of a pinball out of its asinh frame: the values themselves, over the scale of
+    that frame times `gain` [B, points]."""
+    q, y = torch.sinh(q.clamp(-15, 15)), torch.sinh(y)
+    return (q, y, mask) if gain is None else (q * gain[..., None], y * gain, mask)
+
+
+def relative_loss(horizon, context, lam: float, levels, groups: int, floor: float,
+                  scale=None) -> torch.Tensor:
     """The loss of `training.relative`: horizon and context are (q, y, mask), context None
     without a context loss. Each of the `groups` runs of consecutive rows (a window; the rows of
     an item) has its own pinball, horizon plus `lam` times context, and weighs the inverse of
     it, detached and no lower than `floor` times the batch median (ci-proto's post-training).
     The gradient is that of the mean of the logs of the groups' losses: a group counts the same
     whatever its level of error, where the pooled mean leaves a series nearly without error
-    nearly without weight. The weights sum to 1, so the value is a mean of the groups' losses."""
+    nearly without weight. The weights sum to 1, so the value is a mean of the groups' losses.
+    `scale` [B, n_tokens], the scale of each row's tokens (training.frame "raw"): the pinballs
+    are those of the values themselves, over the scale of the row's last token, the unit of the
+    scores; a step far from the level of its series then counts by what it is off, where the
+    asinh frame counts its logarithm."""
+    if scale is not None:
+        horizon = raw(*horizon)
+        if context is not None:
+            gain = (scale[:, :-1] / scale[:, -1:]).float()
+            context = raw(*context, gain.repeat_interleave(context[1].shape[1] // gain.shape[1], 1))
     loss, seen = group_pinball(*horizon, levels, groups)
     if context is not None:
         more, some = group_pinball(*context, levels, groups)
@@ -161,6 +187,7 @@ def step_loss(model, x, y, w, levels, t, patch: int, passes=None, roles=None,
         mean, std = center[:, -1:], scale[:, -1:]
     else:
         z, mean, std = model.normalize(x, mask)
+        scale = std
     target = torch.asinh((torch.where(ymask, y, torch.zeros_like(y)).double() - mean) / std)
     target = target.float().nan_to_num()
     stats = model.context_stats(x, mask, mean, std, z) if model.stats is not None else None
@@ -176,7 +203,8 @@ def step_loss(model, x, y, w, levels, t, patch: int, passes=None, roles=None,
     if t.get("relative") is not None:
         if t.loss != "asinh":
             raise ValueError("training.relative weighs the asinh pinball")
-        return relative_loss((q.float(), target, ymask), context, lam, levels, len(x), t.relative)
+        return relative_loss((q.float(), target, ymask), context, lam, levels, len(x), t.relative,
+                             scale if raw_frame(t) else None)
     if t.loss == "asinh":
         loss = pinball(q.float(), target, ymask, levels)
     else:
@@ -208,7 +236,8 @@ def _step_loss_variates(model, x, y, w, levels, t, patch, passes, roles, valid):
         ct, cm = next_patch_targets(xr, mask, center, scale, patch, t.get("context_skip", 2))
         context = (qc[:, :-1].float().flatten(1, 2), ct, cm & layout.valid.reshape(-1, 1))
     if t.get("relative") is not None:
-        return relative_loss((q.float(), target, ymask), context, lam, levels, B, t.relative)
+        return relative_loss((q.float(), target, ymask), context, lam, levels, B, t.relative,
+                             scale if raw_frame(t) else None)
     loss = pinball(q.float(), target, ymask, levels)
     return loss if context is None else loss + lam * pinball(*context, levels)
 

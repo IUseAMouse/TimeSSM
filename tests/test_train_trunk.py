@@ -353,6 +353,18 @@ def test_the_fifth_phase_is_a_shorter_fourth_from_its_end_without_the_bfloat16_p
     assert not TT.Trunk(cfg).model.half_pass and TT._builder(cfg.model)(cfg).half_pass
 
 
+def test_the_sixth_phase_is_the_fifth_without_its_exact_rows_and_with_its_loss_on_the_values():
+    fifth, sixth = (OmegaConf.to_container(OmegaConf.load(ROOT / "configs" / "patched" / f"{f}.yaml"))
+                    for f in ("trunk_5", "trunk_6"))
+    differ = {(block, k): (fifth[block].get(k), v) for block in sixth for k, v in sixth[block].items()
+              if fifth[block].get(k) != v}
+    assert differ == {("run", "name"): ("trunk_5", "trunk_6"), ("run", "seed"): (3, 4),
+                      ("training", "frame"): (None, "raw"), ("data", "p_exact"): (0.1, 0.0),
+                      ("wandb", "tags"): (["v3", "trunk", "phase5"], ["v3", "trunk", "phase6"])}
+    assert all(set(fifth[block]) <= set(sixth[block]) for block in fifth)
+    assert TT.raw_frame(OmegaConf.create(sixth).training) and not TT.raw_frame(OmegaConf.create(fifth).training)
+
+
 def test_the_precision_of_a_run_is_bfloat16_unless_its_config_says_otherwise():
     cfg = OmegaConf.load(ROOT / "configs" / "patched" / "trunk_4.yaml")
     assert TT.precision(cfg) == "bfloat16" and TT.Trunk(cfg).model.half_pass
@@ -423,10 +435,11 @@ def test_the_held_out_items_are_the_same_whatever_a_run_builds(tmp_path):
     assert not same(held(cfg, same_width=False), held(new, same_width=False))
 
 
-def test_a_run_weighs_each_group_by_its_own_loss_and_builds_its_items(tmp_path, monkeypatch):
+@pytest.mark.parametrize("frame", ("asinh", "raw"))
+def test_a_run_weighs_each_group_by_its_own_loss_and_builds_its_items(tmp_path, monkeypatch, frame):
     root = _corpus(tmp_path)
     cfg = _config(tmp_path, root, steps=6)
-    cfg.training.relative = 0.25
+    cfg.training.update({"relative": 0.25, "frame": frame})
     cfg.data.update({"p_blend": 0.3, "p_chain": 0.2, "p_calendar": 0.1, "p_copy": 0.5, "real_lags": True,
                      "responses": 6, "p_driven": 0.7})
     state, rows, run = _run(cfg, tmp_path, monkeypatch)

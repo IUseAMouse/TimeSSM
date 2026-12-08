@@ -56,11 +56,12 @@ GRAFT_DEV = ("alibaba_cluster_trace_2018", "LOS_LOOP", "cif_2016_12") + tuple(
 
 
 def item_losses(model: ConditionedSSM, x, y, w, roles, valid, levels, context_loss: float,
-                context_skip: int = 2, alone: bool = False, relative: Optional[float] = None):
+                context_skip: int = 2, alone: bool = False, relative: Optional[float] = None,
+                raw: bool = False):
     """(loss, horizon pinball) of the target rows of a batch of items; x [B, V, L],
     y [B, V, H] raw. `alone`: every row read alone, the published model. `relative`: the loss
-    weighs each item by the inverse of its own (relative_loss, that floor); the horizon pinball
-    returned stays the pooled one."""
+    weighs each item by the inverse of its own (relative_loss, that floor; `raw`: on the values
+    themselves); the horizon pinball returned stays the pooled one of the asinh frame."""
     B, V, H = y.shape
     item = model.prepare_items(x, w, roles, y, valid)
     targets = ((item.roles == TARGET) & item.valid).reshape(-1, 1)
@@ -83,7 +84,8 @@ def item_losses(model: ConditionedSSM, x, y, w, roles, valid, levels, context_lo
                                     context_skip)
         context = (qc[:, :-1].float().flatten(1, 2), ct, cm & targets)
     if relative is not None:
-        return relative_loss((q.float(), target, ymask), context, lam, levels, B, relative), horizon
+        return relative_loss((q.float(), target, ymask), context, lam, levels, B, relative,
+                             item.scale if raw else None), horizon
     return horizon if context is None else horizon + lam * pinball(*context, levels), horizon
 
 

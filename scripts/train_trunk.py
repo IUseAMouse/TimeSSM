@@ -38,7 +38,7 @@ from timessm.hub import _builder
 
 from dev_eval import dev_score
 from train_graft import GRAFT_DEV, dev_batches, gain, has_wandb_key, item_losses, wandb_id
-from train_patched import decay_groups, schedule, step_loss
+from train_patched import decay_groups, raw_frame, schedule, step_loss
 
 
 # What the held-out batches of items set whatever the data block of the run says: they are the
@@ -73,7 +73,8 @@ class Trunk(pl.LightningModule):
         t = self.cfg.training
         if item and isinstance(self.model, ConditionedSSM):
             loss = item_losses(self.model, x, y, w, *item, self.levels, t.context_loss,
-                               t.get("context_skip", 2), relative=t.get("relative"))[0]
+                               t.get("context_skip", 2), relative=t.get("relative"),
+                               raw=raw_frame(t))[0]
         else:
             loss = step_loss(self.model, x, y, w, self.levels, t, self.model.patch, None, *item)
         self.log("train/items" if item else "train/windows", loss)
