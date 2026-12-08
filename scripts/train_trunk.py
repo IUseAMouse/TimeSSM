@@ -45,7 +45,7 @@ from train_patched import decay_groups, raw_frame, schedule, step_loss
 # same from one run to the next.
 HELD = {"same_width": False, "p_null": 0.0, "p_smooth": 0.5, "p_mixed": 0.0, "p_chain": 0.0,
         "p_calendar": 0.0, "p_blend": 0.0, "p_copy": 0.0, "real_lags": False, "responses": 4,
-        "p_driven": 0.0, "p_gate": 0.0, "p_dated": 0.0, "p_drift": 0.0}
+        "p_driven": 0.0, "p_gate": 0.0, "p_dated": 0.0, "p_drift": 0.0, "p_recur": 0.0}
 
 
 def precision(cfg) -> str:

@@ -45,6 +45,11 @@ With `p_exact`, that share of the rows of a batch of windows are series without 
 the fly (exact_series): a forecast of them is right or wrong by its own precision alone. With
 `p_exact_base`, that share of the built items have such a series as the base of their target: the
 target is then its own law plus what its covariates do, and nothing else.
+
+With `p_recur`, that share of the windows and of the bases of the built items carry something
+that returns at a period of their own (with_returns), whatever the cadence they are read at: a
+bump, a ramp, a plateau or a short pattern every P steps, P anywhere between 24 steps and a third
+of the context.
 """
 
 import inspect
@@ -193,6 +198,42 @@ def train_subsets(root, multivariate: bool = False, dev_items: bool = False) -> 
     dev = (set(DEV_SUBSETS) | (set() if dev_items else set(DEV_ITEMS))
            | (set(DEV_MULTI) if multivariate else set()))
     return sorted(n for n, r in manifest.items() if r["n_obs"] and n not in dev)
+
+
+def recurring(rng, n: int, n_context: int) -> np.ndarray:
+    """What returns along n steps every P steps, P ~ logU(24, n_context / 3) whole (the context
+    shows three returns or more; zeros under 72 steps of context), of height 1 and either sign: a
+    bump in the middle of the period (a bell of deviation logU(0.5, P / 8) steps), a ramp over the
+    whole period (a sawtooth, rising or falling), a plateau held over U(0.05, 0.5) of the period,
+    or a pattern of logU(2, min(48, P / 2)) points drawn one by one at its start. Half the time
+    each return has a height of its own (a factor of log-deviation 0.25); else all are the same."""
+    if n_context < 72:
+        return np.zeros(n)
+    P = int(math.exp(rng.uniform(math.log(24.0), math.log(n_context / 3))))
+    at = np.arange(n) + int(rng.integers(P))
+    d, kind = at % P, int(rng.integers(4))
+    if kind == 0:
+        shape = np.exp(-0.5 * ((d - P / 2) / math.exp(rng.uniform(math.log(0.5), math.log(P / 8)))) ** 2)
+    elif kind == 1:
+        shape = d / P if rng.random() < 0.5 else 1.0 - d / P
+    elif kind == 2:
+        shape = (d < rng.uniform(0.05, 0.5) * P).astype(np.float64)
+    else:
+        points = rng.normal(size=int(math.exp(rng.uniform(math.log(2.0), math.log(min(48.0, P / 2))))))
+        shape = np.concatenate([points / np.abs(points).max(), np.zeros(P - len(points))])[d]
+    if rng.random() < 0.5:
+        shape = shape * np.exp(rng.normal(0.0, 0.25, n // P + 2))[at // P]
+    return rng.choice((-1.0, 1.0)) * shape
+
+
+def with_returns(rng, context: np.ndarray, target: np.ndarray):
+    """A window (context, target) with what `recurring` draws added along both, at a height
+    logU(0.5, 6) times the deviation of the context."""
+    full = np.concatenate([context, target]).astype(np.float64)
+    seen = context[np.isfinite(context)]
+    sd = float(seen.std()) if seen.size and seen.std() > 0 else 1.0
+    full += math.exp(rng.uniform(math.log(0.5), math.log(6.0))) * sd * recurring(rng, len(full), len(context))
+    return full[:len(context)].astype(np.float32), full[len(context):].astype(np.float32)
 
 
 def wander(rng, n: int, n_context: int) -> np.ndarray:
@@ -540,7 +581,8 @@ class WindowBatches(IterableDataset):
                  p_chain: float = 0.0, p_copy: float = 0.0, p_calendar: float = 0.0,
                  p_blend: float = 0.0, real_lags: bool = False, responses: int = 4,
                  p_driven: float = 0.0, p_gate: float = 0.0, p_exact: float = 0.0,
-                 p_exact_base: float = 0.0, p_dated: float = 0.0, p_drift: float = 0.0):
+                 p_exact_base: float = 0.0, p_dated: float = 0.0, p_drift: float = 0.0,
+                 p_recur: float = 0.0):
         self.root, self.batch_size, self.context = root, batch_size, context
         self.max_horizon, self.patch = max_horizon, patch
         self.p_decimate, self.p_flip, self.seed = p_decimate, p_flip, seed
@@ -613,6 +655,8 @@ class WindowBatches(IterableDataset):
         self.p_gate = float(p_gate)
         # The share of the covariates of a built item whose weight drifts along it (wander).
         self.p_drift = float(p_drift)
+        # The share of the windows and of the bases of the built items that carry something that returns (with_returns).
+        self.p_recur = float(p_recur)
         # Share of the rows of a batch of windows that are series without noise (exact_series).
         self.p_exact = float(p_exact)
         # Share of the built items (a target and its covariates) whose base is such a series.
@@ -886,6 +930,8 @@ class WindowBatches(IterableDataset):
         if self.p_exact_base > 0 and rng.random() < self.p_exact_base:
             # A base without noise, at the cycle of the subset: what its covariates do is all there is to miss.
             base = exact_series(rng, len(base), h, (max(2, round(BASE_SEASON / (s.scale * k))),))[0]
+        if self.p_recur > 0 and rng.random() < self.p_recur:
+            base = np.concatenate(with_returns(rng, base[:n_ctx], base[n_ctx:]))
         covs = []
         for _ in range(V - 1):
             if rng.random() < 0.6:
@@ -1035,6 +1081,8 @@ class WindowBatches(IterableDataset):
                     c, t, w[b] = c[:-h], c[-h:], BASE_SEASON / cycle
                 else:
                     c, t, w[b] = self._window(rng, s, k, H, exact)
+                if self.p_recur > 0 and rng.random() < self.p_recur:
+                    c, t = with_returns(rng, c, t)
                 if self.p_mix > 0 and rng.random() < self.p_mix:
                     c, t = self._mix(rng, s, k, H, c, t)
                 sign = -1.0 if rng.random() < self.p_flip else 1.0
