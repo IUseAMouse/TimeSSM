@@ -278,7 +278,7 @@ def test_a_control_leaves_the_held_out_sources_of_the_fourth_batch_and_a_final_r
 # AFTER_3: those it gained after the files of the third phase were.
 # AFTER_4: those it gained after the file of the fourth phase was. AFTER_5: after that of the fifth. AFTER_6:
 # after that of the sixth, which sets no more than the fifth.
-AFTER_6 = {"p_dated": 0.0}
+AFTER_6 = {"p_dated": 0.0, "p_drift": 0.0}
 AFTER_5 = {"p_exact_base": 0.0, **AFTER_6}
 AFTER_4 = {"p_exact": 0.0, **AFTER_5}
 AFTER_3 = {"p_gate": 0.0, **AFTER_4}

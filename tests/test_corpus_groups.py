@@ -472,6 +472,30 @@ def test_a_flag_that_gates_closes_the_target_or_scales_what_stands_above_its_res
     np.testing.assert_allclose(np.sum(parts, axis=0), y - base, atol=1e-4)
 
 
+def test_a_weight_that_drifts_keeps_its_mean_over_the_context_and_leaves_the_other_draws_alone():
+    from timessm.corpus import wander
+    base = (np.sin(np.arange(1200) / 5) * 3 + 10).astype(np.float32)
+    cov = np.random.default_rng(0).normal(size=(1, 1200)).astype(np.float32)
+    spreads = []
+    for seed in range(30):
+        m = wander(np.random.default_rng(seed), 1200, 1000)
+        assert m.shape == (1200,) and (m > 0).all() and abs(m[:1000].mean() - 1) < 1e-9
+        spreads.append(np.log(m[:1000]).std())
+        fixed, drifting = [], []
+        y0, spec0 = covariate_target(np.random.default_rng(seed), base, cov, 1000, 24, parts=fixed)
+        y1, spec1 = covariate_target(np.random.default_rng(seed), base, cov, 1000, 24, parts=drifting, p_drift=1.0)
+        # The kind, the delay and the weight are drawn as before; the effect is the same one under a weight that moves.
+        assert spec0 == spec1
+        ratio = drifting[0][np.abs(fixed[0]) > 1e-6] / fixed[0][np.abs(fixed[0]) > 1e-6]
+        assert (ratio > 0).all() and ratio.std() > 0.01
+        np.testing.assert_allclose(drifting[0], y1 - base, atol=1e-4)
+    # From a weight that barely moves over the context to one that changes several fold along it.
+    assert min(spreads) < 0.15 and max(spreads) > 0.6
+    # Off, nothing more is drawn.
+    a = covariate_target(np.random.default_rng(3), base, cov, 1000, 24, p_drift=0.0)[0]
+    np.testing.assert_array_equal(a, covariate_target(np.random.default_rng(3), base, cov, 1000, 24)[0])
+
+
 def test_covariate_target_is_the_stated_sum():
     base = (np.sin(np.arange(200) / 5) * 3 + 10).astype(np.float32)
     covs = np.stack([np.arange(200.0), (np.arange(200) % 7 == 0).astype(float)]).astype(np.float32)

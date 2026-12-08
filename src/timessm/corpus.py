@@ -195,10 +195,26 @@ def train_subsets(root, multivariate: bool = False, dev_items: bool = False) -> 
     return sorted(n for n, r in manifest.items() if r["n_obs"] and n not in dev)
 
 
+def wander(rng, n: int, n_context: int) -> np.ndarray:
+    """A weight that drifts over n steps, of mean 1 over the first n_context: the exponential
+    of a path of deviation s ~ U(0.3, 1) that forgets itself over tau = n_context * 2^U(-4, 1)
+    steps (between a sixteenth of the context and twice it), drawn at knots tau / 4 steps apart
+    (each exp(-1/4) of the one before, plus what keeps the deviation) and read by lines between."""
+    s, tau = rng.uniform(0.3, 1.0), n_context * 2.0 ** rng.uniform(-4.0, 1.0)
+    knots, r = np.arange(0.0, n + tau / 4, tau / 4), math.exp(-0.25)
+    u = np.empty(len(knots))
+    u[0] = rng.normal(0.0, s)
+    for i, e in enumerate(rng.normal(0.0, s * math.sqrt(1 - r * r), len(knots) - 1)):
+        u[i + 1] = r * u[i] + e
+    m = np.exp(np.interp(np.arange(n), knots, u))
+    return m / m[:n_context].mean()
+
+
 def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: int,
                      max_lag: int, p_null: float = 0.0, p_smooth: float = 0.0,
                      parts: Optional[list] = None, lag_p: Optional[Sequence[float]] = None,
-                     gain: Sequence[float] = (0.5, 2.0), kinds: int = 4, p_gate: float = 0.0):
+                     gain: Sequence[float] = (0.5, 2.0), kinds: int = 4, p_gate: float = 0.0,
+                     p_drift: float = 0.0):
     """A target driven by covariates: y = b + sd(b) * sum_j a_j g_j(c_j delayed by l_j).
 
     base [T] (context then horizon), covariates [C, T] on the same axis; each c_j is
@@ -220,7 +236,9 @@ def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: i
     target is r + m (y - r), r its rest level (0 for a base never negative over the context,
     else the lowest value there), m = 0 half the time (a closed day), else m ~ logU(0.25, 3)
     (activity cut or raised in proportion to its level: a holiday, a promotion). Off by
-    default, and the draws are then those of before."""
+    default, and the draws are then those of before. With probability `p_drift` the weight of
+    a covariate drifts along the item (a_j times `wander`): what ties a target to its drivers
+    is then read from the end of its context rather than from the whole. Off by default."""
     def standard(x):
         ref = x[:n_context]
         mu = np.nanmean(ref) if np.isfinite(ref).any() else 0.0
@@ -260,6 +278,8 @@ def covariate_target(rng, base: np.ndarray, covariates: np.ndarray, n_context: i
                 acc = r * acc + (1 - r) * g[i]
                 out[i] = acc
             g = out
+        if p_drift > 0 and rng.random() < p_drift:
+            g = g * wander(rng, len(g), n_context)
         effect += a * g
         spec.append((kind, lag, a))
         if parts is not None:
@@ -520,7 +540,7 @@ class WindowBatches(IterableDataset):
                  p_chain: float = 0.0, p_copy: float = 0.0, p_calendar: float = 0.0,
                  p_blend: float = 0.0, real_lags: bool = False, responses: int = 4,
                  p_driven: float = 0.0, p_gate: float = 0.0, p_exact: float = 0.0,
-                 p_exact_base: float = 0.0, p_dated: float = 0.0):
+                 p_exact_base: float = 0.0, p_dated: float = 0.0, p_drift: float = 0.0):
         self.root, self.batch_size, self.context = root, batch_size, context
         self.max_horizon, self.patch = max_horizon, patch
         self.p_decimate, self.p_flip, self.seed = p_decimate, p_flip, seed
@@ -591,6 +611,8 @@ class WindowBatches(IterableDataset):
         # The share of their flags that gate the target (a closed day, activity cut or raised in
         # proportion to its level); half the flags are then shown as the flag of the usual state.
         self.p_gate = float(p_gate)
+        # The share of the covariates of a built item whose weight drifts along it (wander).
+        self.p_drift = float(p_drift)
         # Share of the rows of a batch of windows that are series without noise (exact_series).
         self.p_exact = float(p_exact)
         # Share of the built items (a target and its covariates) whose base is such a series.
@@ -880,7 +902,7 @@ class WindowBatches(IterableDataset):
         y, spec = covariate_target(rng, base, np.stack(covs), n_ctx, min(h, 24),
                                    self.p_null, self.p_smooth, parts,
                                    LAGS if self.real_lags else None, kinds=self.responses,
-                                   p_gate=self.p_gate)
+                                   p_gate=self.p_gate, p_drift=self.p_drift)
         if parts is not None:
             self.record.append({"n_context": n_ctx, "base": base, "parts": np.stack(parts),
                                 "kinds": [k for k, _, _ in spec],
