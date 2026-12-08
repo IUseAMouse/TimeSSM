@@ -128,6 +128,7 @@ class PatchedSSM(nn.Module):
     rate_knob = "delta"
     handles_nan = True
     half_pass = True        # a trainer's passes run under a bfloat16 autocast on a card (training.precision)
+    norm_window = None      # steps the causal frame of a token looks back over (normalize_causal); None: all that precedes it
     core_prefixes = ("ssm.", "att.", "embed", "head.", "future_token", "final_norm.")
 
     def __init__(
@@ -417,16 +418,21 @@ class PatchedSSM(nn.Module):
     def normalize_causal(self, x: torch.Tensor, mask: torch.Tensor, patch: int):
         """x, mask [B, L], L a multiple of `patch` -> (asinh frame [B, L], center and scale
         per token [B, n_tokens]). Token j and its steps use the mean and std of the observed
-        steps up to the end of token j; at the last token they are those of `normalize`."""
+        steps up to the end of token j; at the last token they are those of `normalize`. With
+        `norm_window` steps set on the model, they are those of the last norm_window steps up to
+        the end of token j: a context no longer than that is read as before, and a longer one in
+        the frame of its end rather than of its whole."""
         B, L = x.shape
         x0 = torch.where(mask, x, torch.zeros_like(x)).double().reshape(B, L // patch, patch)
         m = mask.double().reshape(B, L // patch, patch)
-        count = m.sum(-1).cumsum(1).clamp_min(1)
-        mean = x0.sum(-1).cumsum(1) / count
+        k = (self.norm_window or L) // patch
+        last = lambda c: c - F.pad(c, (k, 0))[:, :c.shape[1]]       # of a running sum, what the last k tokens hold
+        count = last(m.sum(-1).cumsum(1)).clamp_min(1)
+        mean = last(x0.sum(-1).cumsum(1)) / count
         # Sum of squared deviations, accumulated with the shift of each token: E[x^2] - mean^2
         # loses everything to cancellation when the level dwarfs the spread.
         shift = mean[:, -1:]
-        sq = ((x0 - shift[..., None]) ** 2 * m).sum(-1).cumsum(1) / count
+        sq = last(((x0 - shift[..., None]) ** 2 * m).sum(-1).cumsum(1)) / count
         var = (sq - (mean - shift) ** 2).clamp_min(0)
         center, scale = mean, var.sqrt()
         scale = scale + 1e-5 + 1e-6 * center.abs()

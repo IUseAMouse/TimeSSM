@@ -250,6 +250,31 @@ def test_every_size_keeps_scale_equivariance_and_its_gradients():
     assert m.embed_size["8"].weight.grad is not None and m.embed.weight.grad is None
 
 
+def test_the_causal_frame_can_look_back_over_a_window_and_a_short_context_reads_as_before():
+    m = small(causal=True)
+    x = torch.randn(3, 320, dtype=torch.float64).cumsum(1) * 5 + 100
+    x[0, :50] = float("nan")
+    x[1, 100:230] = float("nan")                                        # a gap longer than the window
+    mask = torch.isfinite(x)
+    whole = m.normalize_causal(x, mask, 16)
+    m.norm_window = 320
+    for a, b in zip(whole, m.normalize_causal(x, mask, 16)):
+        torch.testing.assert_close(a, b, rtol=0, atol=0)
+    m.norm_window = 96
+    z, c, s = m.normalize_causal(x, mask, 16)
+    for j in (2, 5, 9, 14, 19):
+        seen = torch.where(mask, x, torch.nan)[:, max(0, 16 * (j + 1) - 96):16 * (j + 1)]
+        n = mask[:, max(0, 16 * (j + 1) - 96):16 * (j + 1)].sum(1)
+        mean = seen.nansum(1) / n.clamp_min(1)
+        sd = ((seen - mean[:, None]) ** 2).nansum(1).div(n.clamp_min(1)).sqrt()
+        torch.testing.assert_close(c[:, j], mean, rtol=1e-9, atol=1e-9)
+        torch.testing.assert_close(s[:, j], sd + 1e-5 + 1e-6 * mean.abs(), rtol=1e-6, atol=1e-9)
+    # The first six tokens are those of the frame without a window; the later ones follow the level.
+    torch.testing.assert_close(c[:, :6], whole[1][:, :6])
+    assert (c[2, -1] - x[2, -96:].mean()).abs() < 1e-9 < (whole[1][2, -1] - x[2, -96:].mean()).abs()
+    assert torch.isfinite(z).all()
+
+
 def test_causal_frame_ends_on_the_global_frame():
     m = small(causal=True)
     x = torch.randn(3, 160) * 5 + 100
