@@ -278,7 +278,7 @@ def test_a_control_leaves_the_held_out_sources_of_the_fourth_batch_and_a_final_r
 # AFTER_3: those it gained after the files of the third phase were.
 # AFTER_4: those it gained after the file of the fourth phase was. AFTER_5: after that of the fifth. AFTER_6:
 # after that of the sixth, which sets no more than the fifth. The file of the seventh sets those of AFTER_6.
-# AFTER_7: after that of the seventh.
+# AFTER_7: after that of the seventh. The file of the eighth sets them all but p_exact_base.
 AFTER_7 = {"p_recur": 0.0}
 AFTER_6 = {"p_dated": 0.0, "p_drift": 0.0, **AFTER_7}
 AFTER_5 = {"p_exact_base": 0.0, **AFTER_6}
@@ -290,7 +290,8 @@ LATER = {"p_mixed": 0.0, "p_chain": 0.0, "p_copy": 0.0, "p_calendar": 0.0, "p_bl
 
 @pytest.mark.parametrize("file, later", [("trunk_32k", LATER), ("trunk_3", AFTER_3), ("trunk_3_boom", AFTER_3),
                                          ("trunk_4", AFTER_4), ("trunk_5", AFTER_5), ("trunk_6", AFTER_5),
-                                         ("trunk_7", {"p_exact_base": 0.0, **AFTER_7})])
+                                         ("trunk_7", {"p_exact_base": 0.0, **AFTER_7}),
+                                         ("trunk_8", {"p_exact_base": 0.0})])
 def test_the_recipe_of_a_later_phase_leaves_no_setting_of_the_batches_to_a_default(file, later):
     import inspect
     cfg, name = OmegaConf.load(ROOT / "configs" / "patched" / f"{file}.yaml"), file.removesuffix("_boom")
@@ -382,6 +383,18 @@ def test_the_seventh_phase_is_the_sixth_back_in_the_asinh_frame_with_weights_tha
     assert all(set(sixth[block]) <= set(seventh[block]) for block in sixth)
     # It starts where the fifth and the sixth did, in the frame of every run but the sixth.
     assert seventh["run"]["init"] == sixth["run"]["init"] and not TT.raw_frame(OmegaConf.create(seventh).training)
+
+
+def test_the_eighth_phase_is_the_seventh_without_its_drift_with_windows_that_carry_what_returns():
+    seventh, eighth = (OmegaConf.to_container(OmegaConf.load(ROOT / "configs" / "patched" / f"{f}.yaml"))
+                       for f in ("trunk_7", "trunk_8"))
+    differ = {(block, k): (seventh[block].get(k), v) for block in eighth for k, v in eighth[block].items()
+              if seventh[block].get(k) != v}
+    assert differ == {("run", "name"): ("trunk_7", "trunk_8"), ("run", "seed"): (5, 6),
+                      ("data", "p_drift"): (0.5, 0.0),
+                      ("data", "p_recur"): (None, 0.3),
+                      ("wandb", "tags"): (["v3", "trunk", "phase7"], ["v3", "trunk", "phase8"])}
+    assert all(set(seventh[block]) <= set(eighth[block]) for block in seventh)
 
 
 def test_the_precision_of_a_run_is_bfloat16_unless_its_config_says_otherwise():
