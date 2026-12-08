@@ -23,6 +23,7 @@ Chaque évaluation est consignée ici, avec ce qu'elle a servi à décider.
 | 15 | 2026-11-14 | 25M en largeur seule (timessm_25m, d560, 4 couches, 24.6M, recette du 10M sur v8) : plateau arrêté à 80 000 pas, branche de décroissance de 40 000 pas (timessm_25m_d80k) | brut ; flip (pile RateIN arrêtée à 6/97) | 0.5006 / 0.4964 | 0.7255 / 0.7196 | évaluation de clôture ; le dev l'avait déjà placé derrière le 10M (0.5748 contre 0.5256 pour d160k) ; rien choisi sur GIFT |
 | 16 | 2026-11-28 | Checkpoint publié (d160k) sur la nouvelle machine, et la même inférence avec `causal_horizon` (un jeton d'horizon ne lit rien après sa position), sans réentraînement | flip ; flip + masque causal sur l'horizon | 0.4904 / 0.4907 | 0.7118 / 0.7122 | contrôle de reproduction et contrôle d'absence de coût ; le critère (moins de 0.5 % de perte) était écrit avant ; rien de réglé sur GIFT, à revérifier sur le dev dès que le corpus est reconstruit |
 | 17 | 2026-12-06 | Tronc v3 (`ConditionedSSM`, 9.62M, corpus v13 puis v14), chaque série lue seule : poids finaux du premier temps (`trunk_v13`, 200 000 pas, contexte 4 096) ; poids finaux du second temps (`trunk_32k`, 40 000 pas de plus à contextes mêlés jusqu'à 32 768) lus jusqu'à 4 096, puis jusqu'à 32 768 | brut | 0.4898 / 0.4876 / 0.4752 | 0.7115 / 0.7092 / 0.6970 | regard demandé pendant le troisième temps, pour voir ce que la recette à items fait à l'univarié ; rien choisi dessus, le troisième temps tournait déjà sur une config figée |
+| 18 | 2026-12-08 | Tronc v3, poids `trunk_8_5k_avg` (moyenne simple des fins de `trunk_4` et `trunk_8`, corpus v14), lus par le lecteur d'items du runner fev (`scripts/evaluate_gift_items.py`, TimeJEPA 27609b9) : items entiers, fenêtres du découpage officiel, contexte jusqu'à 32 768 | flip + la règle d'inférence retenue sur fev-bench (`floor,round,start,steps,shut,rest,counter`) ; flip seul, sans règle | 0.4705 / 0.4717 | 0.6945 / 0.6945 | évaluation de clôture demandée par l'utilisateur : les règles choisies sur fev-bench, lues telles quelles sur GIFT-Eval ; rien choisi dessus, les poids et la règle étaient fixés avant |
 
 Regard 1 contre TimeSSM-2.5M nu (0.5451) : écart total +0.2 % en log. Gains sur les horizons
 longs (−1.4 %) et moyens (−0.8 %), bizitobs en tête ; perte sur les horizons courts (+2.4 %).
@@ -173,3 +174,19 @@ Ce 0.4752 brut n'est pas comparable aux 0.4763 de la pile publiée : au regard 1
 disparaissait sous la pile, le contexte long et la remontée de cadence de RateIN prenant la même chose (10S et
 5T, termes moyen et long). Outils : `gift_raw.py` (bloc `model` de la config du run passé au harnais), passes
 faites à côté du troisième temps, harnais TimeJEPA 14899ec, TimeSSM 312ae51.
+
+Regard 18, première passe (8 décembre, terminée à 21 h 55) : **0.4705** (MASE 0.6945) sur les 97 configs, avec
+la règle entière choisie sur fev-bench et le flip. Contre le second temps lu brut jusqu'à 32 768 (regard 17,
+0.4752) : −1.0 % (MASE −0.4 %), 38 configs devant de plus de 1 %, 25 derrière. Par cadence : D −3.4 %
+(covid_deaths/D/short 0.62, la règle des compteurs), 5T −2.2 %, W −1.9 %, M −1.5 %, H −1.0 % ; 10S +6.7 %
+(bizitobs_application/10S/medium 1.24, bizitobs_service/10S/medium 1.10), 10T +1.1 %. Univariées −1.6 %,
+multivariées −0.3 %. Deux choses changent à la fois contre le regard 17 (les poids : trois phases de plus ; la
+lecture : items entiers et règle) : la seconde passe, sans règle, donne la part de la règle. Arrêtée à la main
+à 22 h 46 (28 configs sur 97) pour laisser la carte à `trunk_9`, reprise à 23 h 11 à côté de lui, terminée le
+9 décembre à 0 h 10 : **0.4717** (MASE 0.6945). La règle vaut donc −0.25 % de CRPS et rien sur le MASE : 6
+configs devant de plus de 1 %, 3 derrière ; covid_deaths/D/short 0.79 (les compteurs), car_parts/M/short 0.97,
+solar/H 0.98 aux trois horizons ; bitbrains_rnd derrière (5T/long 1.08, H/short 1.06, 5T/medium 1.05).
+Univariées −0.6 %, multivariées +0.2 %. Le reste de l'écart au regard 17 (−0.7 %, MASE −0.4 %, 36 configs
+devant, 26 derrière) vient des poids, du flip et de la lecture par items entiers, non séparés.
+Repères du classement officiel sous 10M : PDM-Femto 0.4676, TimeH2O-v1-tiny 0.4683, TimeSSM-10M publié 0.4763.
+Résultats : archive `gift_raw/trunk_8_5k_avg_whole_counter/` et `gift_raw/trunk_8_5k_avg_bare/`.
