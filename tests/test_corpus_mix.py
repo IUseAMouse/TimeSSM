@@ -107,6 +107,25 @@ def test_favored_families_hold_the_share_asked_of_the_real_draws_and_the_others_
             before if len(names) > 2 else {"hosts_H": 0.5, "plant_H": 0.5})
     with pytest.raises(ValueError):
         WindowBatches(root, 12, 256, p_favored=0.1, **kw)
+    # Several prefixes, each with its share; the families of none keep what is left.
+    two = WindowBatches(root, 12, 256, favored="boom,hosts", p_favored=[0.7, 0.25], **kw)
+    two._setup()
+    after = M.window_shares(two)
+    assert boom(after) / real(after) == pytest.approx(0.7) and after["hosts_H"] / real(after) == pytest.approx(0.25)
+    assert after["plant_H"] / real(after) == pytest.approx(0.05) and after["boom_H"] / after["boom_T"] == pytest.approx(
+        before["boom_H"] / before["boom_T"]) and after["synth_mixed_H"] == pytest.approx(before["synth_mixed_H"])
+    draws, rng = collections.Counter(), np.random.default_rng(1)
+    for _ in range(20000):
+        draws[two._subset(rng).name] += 1
+    assert all(draws[n] / 20000 == pytest.approx(p, abs=0.015) for n, p in after.items())
+    np.testing.assert_allclose(two.item_family_p, [0.7 * 0.6, 0.3 * 0.6, 0.4])                # no item of hosts: boom alone is raised
+    one = WindowBatches(root, 12, 256, favored="boom,hosts", p_favored=[0.5, 0.3], **kw)      # boom holds more by size: hosts alone is raised
+    one._setup()
+    after = M.window_shares(one)
+    assert after["hosts_H"] / real(after) == pytest.approx(0.3) and boom(after) / after["plant_H"] == pytest.approx(
+        boom(before) / before["plant_H"])
+    with pytest.raises(ValueError):
+        WindowBatches(root, 12, 256, favored="boom,hosts", p_favored=0.5, **kw)
 
 
 def test_a_config_that_sets_the_usual_context_is_read_as_the_trainer_reads_it(tmp_path, monkeypatch):

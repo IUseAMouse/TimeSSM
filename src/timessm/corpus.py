@@ -33,7 +33,8 @@ of its dates as well, in rows known in advance after its own. With
 keeps those roles with that probability, a variate without one drawing its own as before.
 With `p_synth_items`, that share of the corpus' items comes from its synthetic families
 (the subsets named synth*), whatever their size beside the real ones. With `p_favored`, the
-real families whose names start with `favored` hold that share of the real draws, windows and
+real families whose names start with `favored` (several prefixes joined by commas, with a share
+for each) hold that share of the real draws, windows and
 items alike, the other real families keeping their proportions. With `p_driven`, the real
 families of items that declare a driver hold that share of the draws of real items outside the
 favored ones.
@@ -628,9 +629,11 @@ class WindowBatches(IterableDataset):
         # of the real draws (single windows, and the corpus' items), among themselves as
         # before; the other real families keep their proportions. A source that the rule by
         # size leaves at a hundredth of the draws is read as much as is asked.
-        self.favored, self.p_favored = str(favored), float(p_favored)
-        if self.p_favored > 0 and not self.favored:
-            raise ValueError("p_favored needs favored")
+        # Several prefixes, joined by commas, each with its share.
+        self.favored = tuple(f for f in str(favored).split(",") if f)
+        self.p_favored = tuple(float(v) for v in (p_favored if hasattr(p_favored, "__iter__") else [p_favored]))
+        if any(self.p_favored) and len(self.favored) != len(self.p_favored):
+            raise ValueError("p_favored needs favored: one share for each prefix")
         # Shares of the synthetic items whose rows are windows of the corpus tied by mixed and
         # by graph (the others are a target and its covariates, as before), and the chance
         # that a synthetic item holds a row that is another's (the identity).
@@ -723,13 +726,17 @@ class WindowBatches(IterableDataset):
             if self.p_synth_items is not None and synth.any() and not synth.all():
                 p = np.where(synth, self.p_synth_items * p / p[synth].sum(),
                              (1 - self.p_synth_items) * p / p[~synth].sum())
-            own = ~synth & [self.p_favored > 0 and f.startswith(self.favored) for f in self.item_families]
-            rest, real = ~synth & ~own, p[~synth].sum()
-            if own.any() and rest.any() and p[own].sum() < self.p_favored * real:
-                p = np.where(own, self.p_favored * real * p / p[own].sum(),
-                             np.where(rest, (1 - self.p_favored) * real * p / p[rest].sum(), p))
+            favored = [(~synth & [f.startswith(prefix) for f in self.item_families], share)
+                       for prefix, share in zip(self.favored, self.p_favored) if share > 0]
+            real, sized = p[~synth].sum(), p
+            raised = [(own, share) for own, share in favored if own.any() and sized[own].sum() < share * real]
+            rest = ~synth & ~np.logical_or.reduce([own for own, _ in raised] + [np.zeros(len(p), bool)])
+            if raised and rest.any():
+                p = np.where(rest, (1 - sum(share for _, share in raised)) * real * sized / sized[rest].sum(), sized)
+                for own, share in raised:
+                    p = np.where(own, share * real * sized / sized[own].sum(), p)
             if self.p_driven > 0:
-                rest = ~synth & ~own
+                rest = ~synth & ~np.logical_or.reduce([own for own, _ in favored] + [np.zeros(len(p), bool)])
                 led = rest & [any(np.isin(declared(it), (FUTURE_COVARIATE, ACTION)).any()
                                   for it in self.item_pools[f]) for f in self.item_families]
                 rest &= ~led
@@ -745,26 +752,36 @@ class WindowBatches(IterableDataset):
                 self.rate_p = compensated_rates(self.rate_p, self.item_rate_p,
                                                 self.balance_rates * self.p_multi
                                                 * (1 - self.p_cov_synth))
-        # The real families as _subset draws them, and the share of those draws to hand to the
-        # favored ones for them to hold p_favored: (share, families, their probabilities).
+        # The real families as _subset draws them, and for each favored prefix the share of those
+        # draws to hand to its families for them to hold their share: [(share, families, their
+        # probabilities)], None when none is raised. With e the shares handed and `now` what the
+        # families hold by size, share = e + (1 - sum(e)) * now for each prefix raised.
         self.favor = None
         real = [(g, self.rate_p[i] * (1 - self.p_synth if (r, True) in self.pools else 1) * p)
                 for i, r in enumerate(self.rates) if (r, False) in self.pools
                 for g, p in zip(self.groups[r, False], self.group_p[r, False])]
         p = np.array([p for _, p in real])
-        own = np.array([self.p_favored > 0 and g[0].name.startswith(self.favored) for g, _ in real])
-        if own.any() and p[own].sum() < self.p_favored * p.sum():
-            now = p[own].sum() / p.sum()
-            self.favor = ((self.p_favored - now) / (1 - now),
-                          [g for (g, _), o in zip(real, own) if o], p[own] / p[own].sum())
+        raised = [(own, share) for own, share in (
+            (np.array([g[0].name.startswith(prefix) for g, _ in real]), share)
+            for prefix, share in zip(self.favored, self.p_favored)) if own.any() and p[own].sum() < share * p.sum()]
+        if raised:
+            now = [p[own].sum() / p.sum() for own, _ in raised]
+            left = (1 - sum(share for _, share in raised)) / (1 - sum(now))
+            self.favor = [(share - left * n, [g for (g, _), o in zip(real, own) if o], p[own] / p[own].sum())
+                          for (own, share), n in zip(raised, now)]
 
     def _subset(self, rng) -> Subset:
         rate = self.rates[rng.choice(len(self.rates), p=self.rate_p)]
         synthetic = rng.random() < self.p_synth
         key = (rate, synthetic) if (rate, synthetic) in self.pools else (rate, not synthetic)
         groups, p = self.groups[key], self.group_p[key]
-        if self.favor and not key[1] and rng.random() < self.favor[0]:
-            groups, p = self.favor[1:]
+        if self.favor and not key[1]:
+            u = rng.random()
+            for share, pool, q in self.favor:
+                if u < share:
+                    groups, p = pool, q
+                    break
+                u -= share
         group = groups[rng.choice(len(groups), p=p)]
         return group[rng.integers(len(group))]
 
