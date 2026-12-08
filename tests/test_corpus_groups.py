@@ -348,15 +348,21 @@ def test_the_calendar_says_where_an_instant_stands_in_its_day_its_week_and_its_y
     assert [len(calendar(start + s * np.arange(9.0), s)) for s in (43200, 86400, 7 * 86400, 91 * 86400, 365 * 86400)] == [3, 2, 1, 1, 0]
 
 
-@pytest.mark.parametrize("p_decimate", [0.0, 1.0])
-def test_a_dated_window_comes_with_the_calendar_of_its_own_dates(tmp_path, p_decimate):
+def clock_corpus(root):
+    """Three hourly series that hold the hours since their item began: two of an item that began on a Monday of
+    March (the second 5 hours in), one of an item without a date."""
     monday = int(np.datetime64("2024-03-04T00:00:00", "s").astype(np.int64))
     shifts, n = [0, 5, 0], 900
-    values = np.concatenate([np.arange(n) + s for s in shifts]).astype(np.float32)     # hours since its item began
-    np.save(tmp_path / "clock_H.values.npy", values)
-    np.save(tmp_path / "clock_H.offsets.npy", np.arange(4) * n)
-    (tmp_path / "manifest.json").write_text(json.dumps({"clock_H": {"freq": "H", "n_series": 3, "n_obs": 3 * n}}))
-    sidecar.save(tmp_path, "clock_H", ["a", "b"], [monday, sidecar.NO_DATE], ["H", "H"], [2, 1], [0, 0, 1], [0, 1, 0], shifts)
+    values = np.concatenate([np.arange(n) + s for s in shifts]).astype(np.float32)
+    np.save(root / "clock_H.values.npy", values)
+    np.save(root / "clock_H.offsets.npy", np.arange(4) * n)
+    (root / "manifest.json").write_text(json.dumps({"clock_H": {"freq": "H", "n_series": 3, "n_obs": 3 * n}}))
+    sidecar.save(root, "clock_H", ["a", "b"], [monday, sidecar.NO_DATE], ["H", "H"], [2, 1], [0, 0, 1], [0, 1, 0], shifts)
+
+
+@pytest.mark.parametrize("p_decimate", [0.0, 1.0])
+def test_a_dated_window_comes_with_the_calendar_of_its_own_dates(tmp_path, p_decimate):
+    clock_corpus(tmp_path)
     data = WindowBatches(tmp_path, 32, 128, max_horizon=48, patch=16, names=["clock_H"], p_multi=1.0, p_cov_synth=1.0,
                          p_calendar=1.0, p_decimate=p_decimate, p_flip=0.0, groups=4)
     dated = 0
@@ -376,6 +382,43 @@ def test_a_dated_window_comes_with_the_calendar_of_its_own_dates(tmp_path, p_dec
     assert dated > 20
     with pytest.raises(ValueError, match="shares of the same items"):
         WindowBatches(tmp_path, 32, 128, names=["clock_H"], p_mixed=0.6, p_calendar=0.6)
+
+
+@pytest.mark.parametrize("p_cov_synth", [0.0, 1.0])
+def test_a_dated_batch_gives_each_item_the_calendar_of_its_dates_after_its_own_rows(tmp_path, p_cov_synth):
+    clock_corpus(tmp_path)
+    kw = dict(max_horizon=48, patch=16, names=["clock_H"], p_multi=1.0, p_cov_synth=p_cov_synth, p_decimate=0.5,
+              p_flip=0.0, groups=4)
+    data, plain = WindowBatches(tmp_path, 32, 128, p_dated=1.0, **kw), WindowBatches(tmp_path, 32, 128, **kw)
+    data.record = [] if p_cov_synth else None
+    dated = 0
+    for (x, y, w, roles, valid), (x0, _, _, roles0, valid0), _ in zip(data, plain, range(20)):
+        V = x.shape[1] - 3
+        assert x0.shape[1] in range(2, 6) and (valid0.all() if p_cov_synth else x0.shape[1] == 2)
+        assert len(x) == max(1, 32 * 128 // x.shape[2] // (V + 3))             # the calendar counts among the rows of a batch
+        built = list(data.record) if p_cov_synth else [None] * len(x)          # the window a built target stands on
+        if p_cov_synth:
+            data.record.clear()
+        for b, made in enumerate(built):
+            row, k = torch.cat([x[b], y[b]], -1).double(), float(w[b])
+            assert valid[b, :V].all() and (roles[b, V:][valid[b, V:]] == FUTURE_COVARIATE).all() and TARGET in roles[b, :V]
+            hours = row[0].clone()
+            if made:
+                first = x.shape[2] - made["n_context"]
+                hours[first:first + len(made["base"])] = torch.from_numpy(made["base"]).double()
+            hours = hours - (k - 1) / 2                                         # the first hour of each block
+            seen = torch.isfinite(hours)
+            cycles = [(hours % 24) / 24, (hours / 24 % 7) / 7][k * 3600 > 43200:]
+            if not valid[b, V]:                                                 # the series of the item without a date
+                assert p_cov_synth and not valid[b, V:].any()
+                continue
+            dated += 1
+            assert valid[b, V:].tolist() == [True] * (len(cycles) + 1) + [False] * (2 - len(cycles))
+            for got, want in zip(row[V:], cycles):
+                assert torch.allclose(got[seen], want[seen], atol=1e-5)
+            year = row[V + len(cycles), seen]
+            assert (year > 0.17).all() and (year < 0.29).all()                  # March
+    assert dated > 40
 
 
 def test_rates_are_compensated_for_the_items(v10m):

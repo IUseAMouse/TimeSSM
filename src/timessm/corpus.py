@@ -26,7 +26,9 @@ in a chain), 2 to 24 rows with the roles the family gives, with `p_blend` window
 blend (plain sums of series that are rows themselves), and with `p_calendar` a window
 whose dates the corpus knows, beside where each of its steps stands in the day, the week and
 the year (calendar), known in advance; with `p_copy`, a synthetic item has that chance that
-one of its rows is another's, up to a gain and a level. With
+one of its rows is another's, up to a gain and a level. With `p_dated`, that share of the
+batches of real items and of built targets with their covariates give each item the calendar
+of its dates as well, in rows known in advance after its own. With
 `p_declared`, an item whose source says what its variates are (the `role` of its sidecar)
 keeps those roles with that probability, a variate without one drawing its own as before.
 With `p_synth_items`, that share of the corpus' items comes from its synthetic families
@@ -288,6 +290,18 @@ def calendar(seconds: np.ndarray, step: float) -> np.ndarray:
     return np.array([r for r, cycle in rows if cycle >= 2 * step], np.float32).reshape(-1, len(t))
 
 
+def with_calendar(c: np.ndarray, t: np.ndarray, valid: np.ndarray, when, k: int):
+    """An item (context [V, c], target [V, h], valid [V], its valid rows first) and, after them,
+    the calendar of its dates: 3 rows, missing beyond the cycles its rate shows, or all of them
+    without a date (`when`: Subset.when of its steps, decimated by k) -> the same of V + 3 rows."""
+    n, rows = int(valid.sum()), np.full((3, c.shape[1] + t.shape[1]), np.nan, np.float32)
+    if when:
+        said = calendar(when[0], k * when[1])
+        rows[:len(said)] = said
+    vals = np.insert(np.concatenate([c, t], 1), n, rows, 0)
+    return vals[:, :c.shape[1]], vals[:, c.shape[1]:], np.insert(valid, n, np.isfinite(rows).any(1))
+
+
 # Rows tied to one another. The stored synthetic items (scripts/build_synthetic_items.py) and
 # the items built on the fly from windows of the corpus share what follows: `series` is a call
 # that gives a series of n steps, a generator's there and a window here. The delays are those
@@ -506,7 +520,7 @@ class WindowBatches(IterableDataset):
                  p_chain: float = 0.0, p_copy: float = 0.0, p_calendar: float = 0.0,
                  p_blend: float = 0.0, real_lags: bool = False, responses: int = 4,
                  p_driven: float = 0.0, p_gate: float = 0.0, p_exact: float = 0.0,
-                 p_exact_base: float = 0.0):
+                 p_exact_base: float = 0.0, p_dated: float = 0.0):
         self.root, self.batch_size, self.context = root, batch_size, context
         self.max_horizon, self.patch = max_horizon, patch
         self.p_decimate, self.p_flip, self.seed = p_decimate, p_flip, seed
@@ -562,6 +576,9 @@ class WindowBatches(IterableDataset):
         # Share of the synthetic items that are a window of a series whose dates are known and
         # the calendar of those dates: nothing is built, the rows say when.
         self.p_calendar = float(p_calendar)
+        # Share of the other batches of items (real ones, built targets with their covariates)
+        # whose items come with that calendar too, after their own rows (with_calendar).
+        self.p_dated = float(p_dated)
         # Share of the synthetic items whose rows are windows tied by blend: sums of series that
         # are rows themselves.
         self.p_blend = float(p_blend)
@@ -618,7 +635,7 @@ class WindowBatches(IterableDataset):
                 keep[np.argmax(w * keep) if keep.any() else 0] = True
                 w = w * keep
             self.series_p[s.name] = w / w.sum()
-        for s in self.subsets.values() if self.p_calendar > 0 else ():
+        for s in self.subsets.values() if self.p_calendar + self.p_dated > 0 else ():
             clock = sidecar.dates(self.root, s.name)
             s.clock = clock if clock is not None and (clock[0] != sidecar.NO_DATE).any() else None
         self.items = load_groups(self.root, self.subsets) if self.p_multi > 0 else []
@@ -764,12 +781,14 @@ class WindowBatches(IterableDataset):
             mt += np.float32(weight / scale) * pt[:nt]
         return mc, mt
 
-    def _item(self, rng, fam: str, k: int, V: int, horizon: int, exact: int = 0, width=None):
+    def _item(self, rng, fam: str, k: int, V: int, horizon: int, exact: int = 0, width=None,
+              dated: bool = False):
         """A real item of family `fam`: up to V of its variates (padded to V), one window
         on their common span decimated by k (1 when the span or the scale does not allow
         it) -> context [V, c], target [V, h], valid [V], w, declared roles [V]. With
         `p_declared`, a cut item keeps one of its declared targets. With `exact`, an item
-        whose span holds that context; with `width`, an item of that width class."""
+        whose span holds that context; with `width`, an item of that width class; with
+        `dated`, the calendar of its dates after its variates (with_calendar)."""
         pool, need = self.item_pools[fam], self._need(exact, horizon)
         long = np.flatnonzero(self.item_spans[fam] >= need) if exact else None
         if width is not None:
@@ -795,7 +814,11 @@ class WindowBatches(IterableDataset):
         pad = V - len(members)
         valid = np.array([True] * len(members) + [False] * pad)
         vals = np.concatenate([vals, np.full((pad, vals.shape[1]), np.nan, np.float32)])
-        return vals[:, :-h], vals[:, -h:], valid, scale * k, declared(members)
+        out = vals[:, :-h], vals[:, -h:], valid
+        if dated:
+            s, i, shift = members[0]
+            out = with_calendar(*out, s.when(i, start + hi - shift - k * np.arange(vals.shape[1], 0, -1)), k)
+        return *out, scale * k, declared(members)
 
     def _like(self, rng, s: Subset, k: int, n_ctx: int, h: int, exact: int = 0) -> np.ndarray:
         """A window of s on an axis of n_ctx steps of context then h of horizon, missing where
@@ -821,24 +844,21 @@ class WindowBatches(IterableDataset):
             roles[rng.integers(V)] = TARGET
         return vals[:, :n_ctx], vals[:, n_ctx:], np.ones(V, bool), roles
 
-    def _dated_item(self, rng, s: Subset, k: int, V: int, horizon: int, exact: int = 0):
+    def _dated_item(self, rng, s: Subset, k: int, horizon: int, exact: int = 0):
         """A window of s beside the calendar of its dates: row 0 the window, then a row per
-        cycle its rate shows (calendar), as far as V goes; the window alone when its series
-        has no date -> context [V, c], target [V, h], valid [V]."""
+        cycle its rate shows (calendar); the window alone when its series has no date ->
+        context [4, c], target [4, h], valid [4]."""
         at = []
         c, t, _ = self._window(rng, s, k, horizon, exact, at)
-        vals = np.full((V, len(c) + len(t)), np.nan, np.float32)
-        vals[0] = np.concatenate([c, t])
-        when = s.when(*at[0])
-        if when:
-            rows = calendar(when[0], k * when[1])[:V - 1]
-            vals[1:1 + len(rows)] = rows
-        return vals[:, :len(c)], vals[:, len(c):], np.isfinite(vals).any(1) | (np.arange(V) == 0)
+        return with_calendar(c[None], t[None], np.ones(1, bool), s.when(*at[0]), k)
 
-    def _covariate_item(self, rng, s: Subset, k: int, V: int, horizon: int, exact: int = 0):
+    def _covariate_item(self, rng, s: Subset, k: int, V: int, horizon: int, exact: int = 0,
+                        dated: bool = False):
         """A synthetic item: row 0 the target built by covariate_target from a window of s,
-        rows 1.. its V - 1 covariates (windows of s or sparse pulses) on the same axis."""
-        c, t, _ = self._window(rng, s, k, horizon, exact)
+        rows 1.. its V - 1 covariates (windows of s or sparse pulses) on the same axis; with
+        `dated`, the calendar of the dates of that window after them (with_calendar)."""
+        at = [] if dated else None
+        c, t, _ = self._window(rng, s, k, horizon, exact, at)
         n_ctx, h = len(c), len(t)
         base = np.concatenate([c, t])
         if self.p_exact_base > 0 and rng.random() < self.p_exact_base:
@@ -867,7 +887,8 @@ class WindowBatches(IterableDataset):
                                 "lags": [lag for _, lag, _ in spec],
                                 "pulses": [bool(np.isin(c, (0.0, 1.0)).all()) for c in covs]})
         vals = np.concatenate([y[None], np.stack(covs)])
-        return vals[:, :n_ctx], vals[:, n_ctx:], np.ones(V, bool)
+        out = vals[:, :n_ctx], vals[:, n_ctx:], np.ones(V, bool)
+        return with_calendar(*out, s.when(*at[0]), k) if dated else out
 
     def _multi_batch(self, rng, H: int, exact: int = 0):
         L, need = exact or self.context, self._need(exact, H)
@@ -896,19 +917,21 @@ class WindowBatches(IterableDataset):
                 width = self.item_class[fam0][rng.choice(np.flatnonzero(fits[fam0]))]
                 p = p * [(fits[f] & (self.item_class[f] == width)).mean() for f in self.item_families]
                 p, V = p / p.sum(), int(self.width_bounds[width])
-        B = max(1, self.batch_size * self.context // L // V)
-        x = np.full((B, V, L), np.nan, dtype=np.float32)
-        y = np.full((B, V, H), np.nan, dtype=np.float32)
+        dated = tie is None and self.p_dated > 0 and rng.random() < self.p_dated
+        rows = V + 3 * dated            # an item's own rows, then the calendar of its dates
+        B = max(1, self.batch_size * self.context // L // rows)
+        x = np.full((B, rows, L), np.nan, dtype=np.float32)
+        y = np.full((B, rows, H), np.nan, dtype=np.float32)
         w = np.ones(B, dtype=np.float32)
-        roles = np.full((B, V), TARGET, dtype=np.int64)
-        valid = np.zeros((B, V), dtype=bool)
+        roles = np.full((B, rows), TARGET, dtype=np.int64)
+        valid = np.zeros((B, rows), dtype=bool)
         for b in range(B):
             if b % max(1, B // self.n_groups) == 0:
                 # A group of items per draw, as for single windows: one family (or subset)
                 # and one decimation factor.
                 if synth:
                     s, k = self._draw(rng, need)
-                    for _ in range(50 if tie == "dated" else 0):    # a subset that says when
+                    for _ in range(50 if dated or tie == "dated" else 0):   # a subset that says when
                         if s.clock is not None:
                             break
                         s, k = self._draw(rng, need)
@@ -917,19 +940,22 @@ class WindowBatches(IterableDataset):
                         rng.choice(len(self.item_families), p=p)]
                     k = int(rng.choice(DECIMATION)) if rng.random() < self.p_decimate else 1
             if tie == "dated":
-                c, t, ok = self._dated_item(rng, s, k, V, H, exact)
+                c, t, ok = self._dated_item(rng, s, k, H, exact)
                 w[b] = s.scale * k
                 roles[b, 1:] = FUTURE_COVARIATE
             elif tie:
                 c, t, ok, roles[b] = self._tied_item(rng, s, k, V, H, exact, tie)
                 w[b] = s.scale * k
             elif synth:
-                c, t, ok = self._covariate_item(rng, s, k, V, H, exact)
+                c, t, ok = self._covariate_item(rng, s, k, V, H, exact, dated)
                 w[b] = s.scale * k
-                roles[b, 1:] = np.where(rng.random(V - 1) < 0.7, FUTURE_COVARIATE, PAST_COVARIATE)
+                roles[b, 1:V] = np.where(rng.random(V - 1) < 0.7, FUTURE_COVARIATE, PAST_COVARIATE)
+                roles[b, V:] = FUTURE_COVARIATE
             else:
-                c, t, ok, w[b], said = self._item(rng, fam, k, V, H, exact, width)
-                n = int(ok.sum())
+                c, t, ok, w[b], said = self._item(rng, fam, k, V, H, exact, width, dated)
+                n = len(said)
+                if dated:
+                    roles[b, n:] = FUTURE_COVARIATE
                 r = rng.choice([TARGET, PAST_COVARIATE, FUTURE_COVARIATE], size=n,
                                p=[0.5, 0.25, 0.25])
                 r[rng.integers(n)] = TARGET
