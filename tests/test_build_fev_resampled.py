@@ -67,3 +67,20 @@ def test_the_series_an_audit_of_the_native_root_flags_are_named_by_source_item_a
         {"subset": "fevn_m5_1D", "leaks": {}, "leaking_series": [], "examples": []}]))
     assert B.flagged(tmp_path, [report]) == {"us_consumption": {("T7", "target")},
                                               "fred_md_2025": {("a", "HOUST"), ("a", "PERMIT")}}
+
+
+def test_a_source_of_gift_eval_is_cut_before_the_first_instant_one_of_its_configs_scores(tmp_path):
+    import datasets
+
+    def save(name, freq, start, sizes):
+        datasets.Dataset.from_dict({"item_id": [str(i) for i in range(len(sizes))], "start": [np.datetime64(start, "s")] * len(sizes),
+                                    "freq": [freq] * len(sizes), "target": [np.zeros(n, np.float32) for n in sizes]}
+                                   ).save_to_disk(str(tmp_path / name))
+
+    save("hospital", "M", "2000-01-01", [84, 96])                      # a horizon of 12 months, one window: the last year
+    save("restaurant", "D", "2020-01-01", [400, 500])                  # 30 days, two windows for a tenth of 400 days
+    assert B.gift_tests(tmp_path, "hospital") == ({"M"}, np.datetime64("2006-01-01T00:00:00"))
+    assert B.gift_tests(tmp_path, "restaurant") == ({"D"}, np.datetime64("2020-01-01T00:00:00") + np.timedelta64(340, "D"))
+    # The step stored is a multiple of the finest step of the tasks, kept off the steps of both benchmarks.
+    assert B.stored({"MS"}, {"M"}) == (2, "2M") and B.stored({"D", "W-SUN"}, {"10T", "H", "D", "W"}) == (2, "2D")
+    assert B.stored({"5min", "h", "D"}, {"5T", "H", "D"}) == (5, "25T") and B.stored({"h"}, {"30T", "2H"}) == (3, "3H")
