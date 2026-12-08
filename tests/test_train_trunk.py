@@ -291,7 +291,8 @@ LATER = {"p_mixed": 0.0, "p_chain": 0.0, "p_copy": 0.0, "p_calendar": 0.0, "p_bl
 @pytest.mark.parametrize("file, later", [("trunk_32k", LATER), ("trunk_3", AFTER_3), ("trunk_3_boom", AFTER_3),
                                          ("trunk_4", AFTER_4), ("trunk_5", AFTER_5), ("trunk_6", AFTER_5),
                                          ("trunk_7", {"p_exact_base": 0.0, **AFTER_7}),
-                                         ("trunk_8", {"p_exact_base": 0.0})])
+                                         ("trunk_8", {"p_exact_base": 0.0}),
+                                         ("trunk_9", {"p_exact_base": 0.0})])
 def test_the_recipe_of_a_later_phase_leaves_no_setting_of_the_batches_to_a_default(file, later):
     import inspect
     cfg, name = OmegaConf.load(ROOT / "configs" / "patched" / f"{file}.yaml"), file.removesuffix("_boom")
@@ -395,6 +396,25 @@ def test_the_eighth_phase_is_the_seventh_without_its_drift_with_windows_that_car
                       ("data", "p_recur"): (None, 0.3),
                       ("wandb", "tags"): (["v3", "trunk", "phase7"], ["v3", "trunk", "phase8"])}
     assert all(set(seventh[block]) <= set(eighth[block]) for block in seventh)
+
+
+def test_the_ninth_phase_is_the_eighth_twice_as_long_from_an_average_on_the_corpus_that_holds_fev_bench_at_other_steps(tmp_path):
+    eighth, ninth = (OmegaConf.to_container(OmegaConf.load(ROOT / "configs" / "patched" / f"{f}.yaml"))
+                     for f in ("trunk_8", "trunk_9"))
+    differ = {(block, k): (eighth[block].get(k), v) for block in ninth for k, v in ninth[block].items()
+              if eighth[block].get(k) != v}
+    assert differ == {("run", "name"): ("trunk_8", "trunk_9"), ("run", "seed"): (6, 7),
+                      ("run", "init"): ("/workspace/runs/trunk_4/trunk_4_10000.ckpt",
+                                        "/workspace/runs/averages/trunk_8_5k_avg.ckpt"),
+                      ("training", "steps"): (5000, 10000), ("training", "warmup"): (250, 500),
+                      ("data", "root"): ("/workspace/data/corpus_v14", "/workspace/data/corpus_v15"),
+                      ("data", "favored"): ("boom", "boom,fevr"), ("data", "p_favored"): (0.2, [0.2, 0.2]),
+                      ("wandb", "tags"): (["v3", "trunk", "phase8"], ["v3", "trunk", "phase9"])}
+    assert all(set(eighth[block]) == set(ninth[block]) for block in eighth)
+    # The sampler reads the two families and their shares from the file as it is.
+    kw = data_kwargs(OmegaConf.load(ROOT / "configs" / "patched" / "trunk_9.yaml").data)
+    data = WindowBatches(G._corpus(tmp_path), 256, **{"context": 4096, **kw})
+    assert (data.favored, data.p_favored) == (("boom", "fevr"), (0.2, 0.2))
 
 
 def test_the_precision_of_a_run_is_bfloat16_unless_its_config_says_otherwise():
