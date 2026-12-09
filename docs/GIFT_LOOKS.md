@@ -210,3 +210,15 @@ points et a déjà l'essentiel de ce que le rééchantillonnage apportait. Coût
 À égalité de lecture, `trunk_9_10k` sans RateIN (0.4691) contre le 10M publié sans RateIN (0.4904) : −4.3 %.
 Résultats : archive `gift_raw/trunk_9_10k_rule/` et `gift_raw/trunk_8_5k_avg_whole_counter_mix/`. Restent à
 lire : RateIN sur `trunk_9_10k` (89 configs puis les 8 lourdes) et les 8 lourdes des poids `trunk_8_5k_avg`.
+
+Regard 19, deuxième partie (9 décembre, lue à 12 h 55) : RateIN sur les items pour `trunk_9_10k`, mêmes 89
+configs : CRPS ×1.0058, MASE ×1.0032 contre sa lecture sans RateIN ; apparié +0.58 % ± 0.55 (t +1.0), 33 configs
+devant, 49 derrière, 7 égales ; 13 mieux de plus de 1 %, 31 moins bien de plus de 1 %. Les deux mêmes configs
+portent ce qui est gagné (bizitobs_l2c/5T/long 0.74, /medium 0.84) ; sans elles les 87 autres perdent 1.14 % ±
+0.38 (t +3.0). Par cadence : 5T 0.950, 15T 0.998, M 0.994, H 1.011, 10S 1.011, D 1.016, 10T 1.020, W 1.027 ;
+horizon long 0.988, moyen 0.994, court 1.017 ; multivariées 0.993, univariées 1.017. Si les 8 configs lourdes ne
+bougeaient pas : 0.4716 avec RateIN contre 0.4691 sans. Sur fev-bench, la même lecture coûte au tronc (85 tâches
+légères : 47.6 avec contre 48.5 sans, apparié +1.64 % ± 0.98, 27 devant, 42 derrière, 16 égales). Rien n'est
+choisi ici : RateIN n'est pas retenu comme règle d'inférence du tronc sur fev-bench, et la sortie avec ou sans
+reste à trancher par l'utilisateur. Résultats : archive `gift_raw/trunk_9_10k_rule_mix/`. Restent à lire : les 8
+configs lourdes avec RateIN pour `trunk_9_10k` et pour `trunk_8_5k_avg`.
