@@ -417,6 +417,23 @@ def test_the_ninth_phase_is_the_eighth_twice_as_long_from_an_average_on_the_corp
     assert (data.favored, data.p_favored) == (("boom", "fevr"), (0.2, 0.2))
 
 
+def test_the_tenth_phase_is_the_ninth_from_its_final_weights_on_the_corpus_that_adds_the_sources_shared_with_gift_eval():
+    ninth, tenth = (OmegaConf.to_container(OmegaConf.load(ROOT / "configs" / "patched" / f"{f}.yaml"))
+                    for f in ("trunk_9", "trunk_10"))
+    differ = {(block, k): (ninth[block].get(k), v) for block in tenth for k, v in tenth[block].items()
+              if ninth[block].get(k) != v}
+    assert differ == {("run", "name"): ("trunk_9", "trunk_10"), ("run", "seed"): (7, 8),
+                      ("run", "init"): ("/workspace/runs/averages/trunk_8_5k_avg.ckpt",
+                                        "/workspace/runs/trunk_9/trunk_9_10000.ckpt"),
+                      ("data", "root"): ("/workspace/data/corpus_v15", "/workspace/data/corpus_v16"),
+                      ("wandb", "tags"): (["v3", "trunk", "phase9"], ["v3", "trunk", "phase10"])}
+    assert all(set(ninth[block]) == set(tenth[block]) for block in ninth)
+    # Corpus v16 is v15 and ten subsets of the family, nothing else (the subsets v15 lists without a series are not linked).
+    v15, v16 = (json.loads((ROOT / "docs" / "corpus" / f"{v}.manifest.json").read_text()) for v in ("v15", "v16"))
+    assert len(set(v16) - set(v15)) == 10 and all(k.startswith("fevr_") for k in set(v16) - set(v15))
+    assert all(v16[k] == v15[k] for k in set(v15) & set(v16)) and not any(v15[k]["n_series"] for k in set(v15) - set(v16))
+
+
 def test_the_precision_of_a_run_is_bfloat16_unless_its_config_says_otherwise():
     cfg = OmegaConf.load(ROOT / "configs" / "patched" / "trunk_4.yaml")
     assert TT.precision(cfg) == "bfloat16" and TT.Trunk(cfg).model.half_pass
