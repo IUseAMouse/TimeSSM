@@ -24,6 +24,7 @@ Chaque évaluation est consignée ici, avec ce qu'elle a servi à décider.
 | 16 | 2026-11-28 | Checkpoint publié (d160k) sur la nouvelle machine, et la même inférence avec `causal_horizon` (un jeton d'horizon ne lit rien après sa position), sans réentraînement | flip ; flip + masque causal sur l'horizon | 0.4904 / 0.4907 | 0.7118 / 0.7122 | contrôle de reproduction et contrôle d'absence de coût ; le critère (moins de 0.5 % de perte) était écrit avant ; rien de réglé sur GIFT, à revérifier sur le dev dès que le corpus est reconstruit |
 | 17 | 2026-12-06 | Tronc v3 (`ConditionedSSM`, 9.62M, corpus v13 puis v14), chaque série lue seule : poids finaux du premier temps (`trunk_v13`, 200 000 pas, contexte 4 096) ; poids finaux du second temps (`trunk_32k`, 40 000 pas de plus à contextes mêlés jusqu'à 32 768) lus jusqu'à 4 096, puis jusqu'à 32 768 | brut | 0.4898 / 0.4876 / 0.4752 | 0.7115 / 0.7092 / 0.6970 | regard demandé pendant le troisième temps, pour voir ce que la recette à items fait à l'univarié ; rien choisi dessus, le troisième temps tournait déjà sur une config figée |
 | 18 | 2026-12-08 | Tronc v3, poids `trunk_8_5k_avg` (moyenne simple des fins de `trunk_4` et `trunk_8`, corpus v14), lus par le lecteur d'items du runner fev (`scripts/evaluate_gift_items.py`, TimeJEPA 27609b9) : items entiers, fenêtres du découpage officiel, contexte jusqu'à 32 768 | flip + la règle d'inférence retenue sur fev-bench (`floor,round,start,steps,shut,rest,counter`) ; flip seul, sans règle | 0.4705 / 0.4717 | 0.6945 / 0.6945 | évaluation de clôture demandée par l'utilisateur : les règles choisies sur fev-bench, lues telles quelles sur GIFT-Eval ; rien choisi dessus, les poids et la règle étaient fixés avant |
+| 19 | 2026-12-09 | Tronc v3, poids `trunk_9_10k` (10 000 pas de plus depuis `trunk_8_5k_avg`, corpus v15 : la famille fev-bench rééchantillonnée y entre), lus comme au regard 18 (TimeJEPA 834d652) ; et RateIN sur les items (`--mixture`) mesuré sur les poids `trunk_8_5k_avg`, 89 configs sur 97 (les 8 plus lourdes en attente) | flip + règle ; flip + règle + RateIN sur les items (89 configs, rapport à la lecture sans RateIN sur les mêmes) | 0.4691 ; ×1.0020 | 0.6926 ; ×1.0000 | évaluation de clôture demandée par l'utilisateur, avec et sans RateIN, pour décider si le modèle sort avec ; rien choisi dessus : poids retenus sur fev-bench (48.16), règle fixée avant ; passes RateIN de `trunk_9_10k` en cours |
 
 Regard 1 contre TimeSSM-2.5M nu (0.5451) : écart total +0.2 % en log. Gains sur les horizons
 longs (−1.4 %) et moyens (−0.8 %), bizitobs en tête ; perte sur les horizons courts (+2.4 %).
@@ -190,3 +191,22 @@ Univariées −0.6 %, multivariées +0.2 %. Le reste de l'écart au regard 17 (�
 devant, 26 derrière) vient des poids, du flip et de la lecture par items entiers, non séparés.
 Repères du classement officiel sous 10M : PDM-Femto 0.4676, TimeH2O-v1-tiny 0.4683, TimeSSM-10M publié 0.4763.
 Résultats : archive `gift_raw/trunk_8_5k_avg_whole_counter/` et `gift_raw/trunk_8_5k_avg_bare/`.
+
+Regard 19, première partie (9 décembre, lue à 10 h) : `trunk_9_10k` sous la règle et le flip, sans RateIN,
+**0.4691** (MASE 0.6926) sur les 97 configs. Contre `trunk_8_5k_avg` lu de la même façon (regard 18, 0.4705) :
+CRPS ×0.9971, MASE ×0.9972 ; apparié config par config −0.29 % ± 0.26 (t −1.1), 40 configs devant, 43
+derrière : dans le bruit. Multivariées −0.5 %, univariées −0.1 % ; bizitobs_l2c/5T/long 0.85 et /medium 0.90,
+covid_deaths/D/short 0.91 ; bitbrains_rnd/5T/long 1.07 et /medium 1.07, us_births/M/short 1.04. Les poids ont
+été retenus sur fev-bench (48.16 contre 47.72 sur les 100 tâches, apparié −0.84 % ± 0.21), pas ici.
+RateIN sur les items (`--mixture` : chaque item relu aux cadences de la pile publiée, éventails moyennés sous
+les poids d'un mélange ajusté sur des fins d'historique tenues à l'écart), mesuré sur les poids `trunk_8_5k_avg`
+à côté de l'entraînement, 89 configs (toutes sauf electricity 15T ×3 et H/short, loop_seattle/5T ×3,
+bitbrains_fast_storage/5T/short) : CRPS ×1.0020, MASE ×1.0000 contre la lecture sans RateIN sur les mêmes
+configs ; apparié +0.20 % ± 0.68 (t +0.3), 28 devant, 50 derrière, 11 égales. Deux gains portent la moyenne
+(bizitobs_l2c/5T/long 0.63, /medium 0.76) ; sans eux les 87 autres perdent 1.1 %. Par cadence : 5T 0.923, 15T
+0.998, H 1.006, D 1.012, 10S 1.022, 10T 1.023, W 1.025 ; horizon long 0.982, moyen 0.989, court 1.014. Pour le
+10M publié, la pile RateIN valait −2.9 % (0.4904 → 0.4763) : le tronc lit des items entiers jusqu'à 32 768
+points et a déjà l'essentiel de ce que le rééchantillonnage apportait. Coût : 4 à 11 fois la lecture sans.
+À égalité de lecture, `trunk_9_10k` sans RateIN (0.4691) contre le 10M publié sans RateIN (0.4904) : −4.3 %.
+Résultats : archive `gift_raw/trunk_9_10k_rule/` et `gift_raw/trunk_8_5k_avg_whole_counter_mix/`. Restent à
+lire : RateIN sur `trunk_9_10k` (89 configs puis les 8 lourdes) et les 8 lourdes des poids `trunk_8_5k_avg`.
