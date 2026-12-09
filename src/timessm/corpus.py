@@ -65,9 +65,8 @@ import numpy as np
 import torch
 from torch.utils.data import IterableDataset
 
-from timejepa.data.frequency import BASE_SEASON, parse_frequency, season_length
-
 from . import sidecar
+from .frequency import BASE_SEASON, parse_frequency, season_length
 from .groups import aligned, load_groups, span
 from .patched import ACTION, FUTURE_COVARIATE, PAST_COVARIATE, TARGET
 
@@ -118,7 +117,7 @@ def _parsed(freq, name: str = ""):
     parsed = parse_frequency(freq) if freq else None
     if parsed is None or parsed[1] < 1:
         raise ValueError((f"subset {name}: " if name else "") + f"frequency {freq!r} is not "
-                         "recognised (S, T or min, H, D or B, W, M, Q, A or Y, after a whole "
+                         "recognised (S, T or min, H, D or B, W, M, Q, A or Y, after a "
                          "number of them): declare it in the manifest of the corpus")
     return parsed
 
@@ -162,7 +161,7 @@ class Subset:
             return None
         start, freq, item, shift = self.clock
         j = item[i]
-        if start[j] == sidecar.NO_DATE or str(freq[j]).lstrip("0123456789 ").lower().startswith("b"):
+        if start[j] == sidecar.NO_DATE or str(freq[j]).lstrip("0123456789. ").lower().startswith("b"):
             return None                 # "B" reads as a day, and its steps skip the weekends
         unit, n = parse_frequency(str(freq[j])) or ("", 0)
         if not n:

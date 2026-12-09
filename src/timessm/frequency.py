@@ -63,12 +63,13 @@ GIFT_DOMAINS = {
 
 def parse_frequency(freq: str) -> Optional[tuple]:
     """'15T' -> ('T', 15); '15min' -> ('T', 15); 'h' -> ('H', 1); 'W-SUN' ->
-    ('W', 1); 'QE-DEC' -> ('Q', 1). None when the unit is not recognized."""
-    m = re.fullmatch(r"\s*(\d*)\s*([A-Za-z]+)(?:-[A-Za-z]+)?\s*", str(freq))
+    ('W', 1); 'QE-DEC' -> ('Q', 1); '1.5H' -> ('H', 1.5), a step the corpus
+    stores a resampled series at. None when the unit is not recognized."""
+    m = re.fullmatch(r"\s*(\d+\.\d+|\d*)\s*([A-Za-z]+)(?:-[A-Za-z]+)?\s*", str(freq))
     if not m:
         return None
-    unit = _UNITS.get(m.group(2).lower())
-    return (unit, int(m.group(1) or 1)) if unit else None
+    unit, n = _UNITS.get(m.group(2).lower()), m.group(1)
+    return (unit, float(n) if "." in n else int(n or 1)) if unit else None
 
 
 def season_length(freq: Optional[str], weekly: bool = False) -> Optional[float]:

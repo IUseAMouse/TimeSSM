@@ -1,7 +1,7 @@
 """
 Resampled variants of the fev-bench datasets, as subsets of a corpus.
 
-    python scripts/build_fev_resampled.py <out root> [--tasks <file or URL>] [--before-tests]
+    python scripts/build_fev_resampled.py <out root> [--tasks <file or URL>] [--before-tests] [--half]
         [--gift <GIFT-Eval snapshot>] [--only source,...] [--native] [--drop <native root> <verified report> ...]
 
 fev-bench counts as leakage any part of a dataset at the frequency of one of its tasks, and
@@ -12,6 +12,9 @@ factor lands on the step of one of them (stored). GIFT-Eval exempts no frequency
 leakage what overlaps the windows it scores: the sources it shares with fev-bench (IN_GIFT) are
 left out, unless `--gift` gives its snapshot. Each is then stored at a step that keeps off the steps
 of its GIFT-Eval configs as well, and cut before the first instant one of them scores (gift_tests).
+`--half` stores each source nearer its tasks instead, where the same holds of a step that is half
+an odd number of their finest one (1.5 hours for an hourly task): each of its blocks is the mean
+of the steps it covers, weighted by how much of each it covers.
 
 Each item keeps its targets and its numeric covariates on one time axis, with the roles its
 tasks give them; a block that misses a value is missing, since the mean of what is left of it
@@ -27,6 +30,7 @@ import argparse
 import json
 import re
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -57,20 +61,29 @@ def step(freq: str) -> tuple:
     return ("months", n * MONTHS[unit]) if unit in MONTHS else ("minutes", n * MINUTES[unit])
 
 
-def stored(freqs, others=()) -> tuple:
+def stored(freqs, others=(), half: bool = False):
     """(factor, frequency) a source whose tasks are noted at `freqs` is stored at: the smallest
     multiple of their finest step from which neither itself nor a block mean of the sampler
     lands on the step of a task, nor on one of `others` (the frequencies of its GIFT-Eval
-    configs). A step in minutes never lands on a calendar month."""
+    configs). A step in minutes never lands on a calendar month. `half`: the smallest such
+    multiple among the halves of odd numbers (3/2, 5/2...), None when the whole one is nearer
+    or the step is in months."""
     steps = sorted(step(f) for f in freqs)
     clock, finest = steps[0]
     taken = {n for c, n in steps + [step(f) for f in others] if c == clock}
-    factor = next(m for m in range(2, 60) if not {m * finest * k for k in (1,) + DECIMATION} & taken)
+    free = lambda m: not {m * finest * k for k in (1,) + DECIMATION} & taken
+    factor = next(m for m in range(2, 60) if free(m))
+    if half:
+        factor = None if clock == "months" else next(
+            (m for m in (Fraction(i, 2) for i in range(3, 2 * factor, 2)) if free(m)), None)
+        if factor is None:
+            return None
     n = factor * finest
     if clock == "months":
         return factor, f"{n}M"
-    name, size = next(((u, s) for u, s in (("W", 10080), ("D", 1440), ("H", 60)) if n % s == 0), ("T", 1))
-    return factor, f"{n // size}{name}"
+    name, size = next(((u, s) for u, s in (("W", 10080), ("D", 1440), ("H", 60))
+                       if n >= s and (1 + half) * n % s == 0), ("T", 1))
+    return factor, f"{n // size if n % size == 0 else float(n / size)}{name}"
 
 
 def gift_tests(root: Path, name: str) -> tuple:
@@ -101,16 +114,20 @@ def whole_blocks(x: np.ndarray, k: int) -> np.ndarray:
     return np.where(np.isfinite(x[len(x) % k:].reshape(-1, k)).all(1), block_mean(x, k), np.nan)
 
 
-def item(row: dict, stamps: str, roles: dict, factor: int, until=None) -> tuple:
+def item(row: dict, stamps: str, roles: dict, factor, until=None) -> tuple:
     """(start, channels) of a row of a fev dataset: its columns of `roles` (name -> role) that
     hold numbers, each as the means of blocks of `factor` steps that end on the last step kept,
-    and the second the first block opens on; `until`: the last instant kept."""
+    and the second the first block opens on; `until`: the last instant kept. A factor p/q reads
+    blocks of p of the steps cut in q, which weights each step by the part of it a block covers."""
     when = np.asarray(row[stamps]).astype("datetime64[s]")
     n = len(when) if until is None else int(np.searchsorted(when, np.datetime64(until, "s"), "right"))
-    if n < factor:
+    p, q = Fraction(factor).as_integer_ratio()
+    if n * q < p:
         return None, []
-    return int(when[n % factor].astype(np.int64)), [
-        (name, whole_blocks(np.asarray(row[name], dtype=np.float32)[:n], factor), role)
+    first, part = divmod(n * q % p, q)
+    opens = when[first] + ((when[first + 1] - when[first]) * part // q if part else 0)
+    return int(opens.astype(np.int64)), [
+        (name, whole_blocks(np.repeat(np.asarray(row[name], dtype=np.float32)[:n], q), p), role)
         for name, role in roles.items() if np.asarray(row[name]).dtype.kind in "fiub"]
 
 
@@ -127,7 +144,7 @@ def flagged(root: Path, reports) -> dict:
     return out
 
 
-def items(tasks, factor: int, until=None, drop=()):
+def items(tasks, factor, until=None, drop=()):
     """The items of the one dataset `tasks` note, each with every column one of them notes (a
     column that is the target of a task is a target) but those of `drop` (item id, column)."""
     kept = {}
@@ -153,6 +170,7 @@ def main():
     ap.add_argument("out", type=Path)
     ap.add_argument("--tasks", default=FEV_BENCH)
     ap.add_argument("--before-tests", action="store_true")
+    ap.add_argument("--half", action="store_true", help="the nearer step of each source that has one, not its whole one")
     ap.add_argument("--gift", type=Path, help="a GIFT-Eval snapshot: the sources of IN_GIFT are built too")
     ap.add_argument("--only", default="", help="sources to build, joined by commas (all by default)")
     ap.add_argument("--native", action="store_true")
@@ -179,7 +197,11 @@ def main():
                 noted = [t for t in tasks if t.dataset_config == dataset]
                 emit(f"fevn_{dataset}", noted, 1, noted[0].freq, until)
             continue
-        factor, freq = stored({t.freq for t in tasks}, more)
+        at = stored({t.freq for t in tasks}, more, a.half)
+        if at is None:
+            print(f"{name}: no nearer step", flush=True)
+            continue
+        factor, freq = at
         finest = min(step(t.freq) for t in tasks)
         noted = [t for t in tasks if step(t.freq) == finest]
         if len({t.dataset_config for t in noted}) > 1:
