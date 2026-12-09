@@ -1,0 +1,137 @@
+# @package _global_
+# Eleventh phase of the trunk: 10,000 steps from the final weights of the tenth, on corpus v17, which adds to v16
+# a second variant of each fev-bench source, stored nearer the step of its tasks.
+#
+# This file is the whole recipe. The run is launched with it alone, without an override:
+#
+#   TRAIN=train_trunk.py scripts/train_patched_loop.sh configs/patched/trunk_11.yaml
+#
+# Why: all the gain of the ninth phase is on the tasks whose source the corpus holds at another step, and the
+# family fevr_* stores a source at twice the finest step of its tasks or more (2 hours for an hourly task, 5
+# where a daily task stands beside it). fev-bench counts a dataset as seen at the frequency of a task only;
+# decided on 9 December 2026: every advantage the letter of the rules of the benchmarks allows. Corpus v17 is
+# v16 with 49 subsets (scripts/build_fev_resampled.py --half: 380,789 series, 354.0 M points): each source
+# whose step is in minutes, stored at half an odd number of the finest step of its tasks (1.5 times for 45 of
+# them, 2.5 for 4) from which no reading of the sampler lands on the step of one of its fev-bench tasks or of
+# its GIFT-Eval configs. A block is the mean of the steps it covers, weighted by the part of each it covers. The
+# ten sources shared with GIFT-Eval are cut one second before the earliest instant it scores, as in v16; nothing
+# nearer exists for kdd_cup_2022 nor for the 9 sources whose step is in months. Audited by values, 5 aligned
+# windows: the stored series and their readings at the cadences of the benchmarks against GIFT-Eval whole and
+# against the series of fev-bench (nothing flagged, the controls flagged in whole)
+# (docs/EXPERIMENTAL_LOG_v3.md, 9 December).
+# What it measures: whether a source seen nearer the step of its task is worth more than the same source seen
+# at twice that step, the share of the family unchanged (0.2 of the real draws, now over both variants). What it
+# costs: nothing is removed; a whole-step variant is drawn about half as often.
+# It is judged against the weights it starts from, task by task.
+# [changed] marks what differs from trunk_10.yaml, with what it was; the other lines are its own.
+model:
+  name: "timessm_trunk"
+  builder: "timessm.conditioned:build_from_config"
+  seq_length: 32768
+  prediction_length: 256
+  patch: 16
+  d_model: 224
+  n_layers: 8
+  d_state: 32
+  expand: 2
+  n_heads: 8
+  attention: true
+  dropout: 0.0
+  causal: true
+  causal_horizon: true
+  loops: 2
+  head_quantiles: 9
+  checkpoint: true
+  cond:
+    sites: [0, 1, 2, 3, 4, 5, 6, 7]
+    qk: 112
+    v: 224
+    heads: 8
+    code: 64
+    recall: false
+    kind: "causal"
+  max_params: 9999999
+
+run:
+  name: "trunk_11"         # [changed] trunk_10
+  out: "/workspace/runs"
+  seed: 9                  # [changed] 8: the batches of the earlier phases are not drawn again
+  init: "/workspace/runs/trunk_10/trunk_10_10000.ckpt"   # [changed] the final weights of the ninth phase: those of the tenth
+  resume: null
+  log_every: 200
+  eval_every: 2500         # the held-out subsets are read four times; the kept checkpoints (keep_every) need another cadence than the last one's
+  keep_every: 5000         # the checkpoints of the middle and of the last step are kept under their steps
+  dev_batches: 16
+  dev_batch: 256
+  score_batch: 32
+
+trainer:
+  accelerator: "auto"
+  devices: 1
+  strategy: "auto"
+
+training:
+  steps: 10000             # the length of the ninth phase
+  batch: 256               # rows per step at the usual context; a long batch holds as many points in fewer rows
+  lr: 2.0e-4               # the rate of the fourth phase
+  weight_decay: 0.02
+  decay_rule: "matrices"
+  s4d_decay: null
+  warmup: 500              # a twentieth of the run
+  max_horizon: 720
+  loss: "asinh"
+  ema: 0.999
+  context_loss: 1.0
+  relative: 0.25           # each window and each item weighs the inverse of its own loss, no lower than a quarter of the batch median (ci-proto's post-training), where the loss was pooled over the points of the batch
+  frame: "asinh"           # the pinballs are those of the asinh frame, as in every run but the sixth
+  context_skip: 2
+  schedule: "wsd"
+  decay: 1.0               # no plateau, the rate falls in a line from the end of the warm-up to the last step
+  precision: "float32"     # no autocast and no TF32 products, the arithmetic of the readings; a whole batch of any kind then peaks at 4 to 5.6 GiB, a step takes a quarter longer than in TF32
+
+data:
+  root: "/workspace/data/corpus_v17"   # [changed] corpus_v16: with a second variant of each fev-bench source, at half an odd number of the finest step of its tasks
+  dev_root: "/workspace/data/v11"
+  train_on_dev_items: true
+  workers: 16
+  context: 4096
+  long_contexts: [8192, 16384, 32768]
+  p_long: 0.4              # a long batch draws no short series and holds few items; the usual batches are 60 % of the steps
+  p_decimate: 0.5
+  p_flip: 0.5
+  flip_targets_only: true
+  p_synth: 0.5
+  p_full: 0.5
+  p_mix: 0.0
+  series_frac: 1.0
+  balance_rates: 0.0
+  temperature: 0.3
+  groups: 12
+  p_multi: 0.6             # six batches in ten hold items, four single windows
+  max_variates: 32
+  same_width: true
+  p_declared: 1.0
+  p_cov_synth: 0.5
+  p_null: 0.4
+  p_smooth: 0.5
+  p_synth_items: 0.4
+  real_lags: true          # a covariate that acts does so at the delays the real items show (two in three at once), not at a delay drawn evenly up to 24 steps
+  responses: 6             # two more responses, around a level of the covariate (either side of it, or beyond it only)
+  p_blend: 0.25            # of the items built on the fly, the share that is plain sums of windows shown beside them
+  p_chain: 0.15            # the share that is windows in a chain of causes
+  p_calendar: 0.1          # the share that is a window beside the calendar of its dates
+  p_mixed: 0.0             # mixes of hidden sources: left off, the rows they show say little of their targets
+  p_copy: 0.15             # the chance that a row of a built item is another's, up to a gain and a level
+  p_driven: 0.7            # the real items whose source declares a driver hold seven draws in ten of the real items outside BOOM (they held 4.9)
+  p_gate: 0.5              # half the flags of a built item gate their target (a closed day, or what stands above its rest level cut or raised in proportion) instead of adding to it; half of those are shown as the flag of the usual state
+  p_exact: 0.0             # no series without noise among the windows; the fifth phase read nothing from them on fev-bench
+  p_dated: 0.0             # no item is given the calendar of its dates: read at inference with these weights, the calendar moved nothing
+  p_drift: 0.0             # the weights of the covariates of a built item hold from its first step to its last; the seventh phase read nothing from those that drift
+  p_recur: 0.3             # three windows in ten, and as many of the bases of the built items, carry something that returns every P steps (corpus.recurring: P between 6 steps and half the context; a bump, a ramp, a plateau or a short pattern, 0.5 to 6 deviations of the context high), at the cadence the window is read at
+  favored: "boom,fevr"     # BOOM and the family fevr_* each hold their share of the real draws, windows and items; the family counts the ten cut sources too (58 subsets)
+  p_favored: [0.2, 0.2]    # as in the ninth phase
+
+wandb:
+  project: "TimeSSM"
+  entity: iuseamouse
+  tags: ["v3", "trunk", "phase11"]

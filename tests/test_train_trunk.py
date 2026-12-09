@@ -515,3 +515,27 @@ def test_a_run_weighs_each_group_by_its_own_loss_and_builds_its_items(tmp_path, 
     seen = lambda key: [float(r[key]) for r in rows if r.get(key)]
     assert state["global_step"] == 6 and np.isfinite(seen("train/windows") + seen("train/items") + seen("train/grad")).all()
     assert len(seen("dev_effects/gain")) == 2 and len(seen("dev_built/gain")) == 2
+
+
+def test_the_eleventh_phase_is_the_tenth_from_its_final_weights_on_the_corpus_that_adds_the_half_step_variants():
+    tenth, eleventh = (OmegaConf.to_container(OmegaConf.load(ROOT / "configs" / "patched" / f"{f}.yaml"))
+                       for f in ("trunk_10", "trunk_11"))
+    differ = {(block, k): (tenth[block].get(k), v) for block in eleventh for k, v in eleventh[block].items()
+              if tenth[block].get(k) != v}
+    assert differ == {("run", "name"): ("trunk_10", "trunk_11"), ("run", "seed"): (8, 9),
+                      ("run", "init"): ("/workspace/runs/trunk_9/trunk_9_10000.ckpt",
+                                        "/workspace/runs/trunk_10/trunk_10_10000.ckpt"),
+                      ("data", "root"): ("/workspace/data/corpus_v16", "/workspace/data/corpus_v17"),
+                      ("wandb", "tags"): (["v3", "trunk", "phase10"], ["v3", "trunk", "phase11"])}
+    assert all(set(tenth[block]) == set(eleventh[block]) for block in tenth)
+    # Corpus v17 is v16 and 49 subsets of the family, each the second variant of a source v16 holds, at a step
+    # that is not a whole number of the finest step of its tasks (so not the step of one of them).
+    v16, v17 = (json.loads((ROOT / "docs" / "corpus" / f"{v}.manifest.json").read_text()) for v in ("v16", "v17"))
+    new = set(v17) - set(v16)
+    assert len(new) == 49 and not set(v16) - set(v17) and all(v17[k] == v16[k] for k in v16)
+    source = lambda k: k.removeprefix("fevr_").rpartition("_")[0]
+    assert all(k.startswith("fevr_") for k in new) and {source(k) for k in new} <= {source(k) for k in v16 if k.startswith("fevr_")}
+    assert len({source(k) for k in new}) == 49
+    # The corpus reads their frequencies: a rate above zero for each, as for every other subset.
+    from timessm.corpus import subset_scale
+    assert all(subset_scale(k, v17[k]["freq"]) > 0 for k in v17 if v17[k]["n_obs"])
