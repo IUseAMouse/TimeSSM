@@ -1,0 +1,132 @@
+# @package _global_
+# The deep trunk: 24 layers of 128 in two shared passes, trained whole from random weights on the recipe of the
+# eleventh phase, every kind of batch from the first step.
+#
+# This file is the whole recipe. The run is launched with it alone, without an override:
+#
+#   TRAIN=train_trunk.py scripts/train_patched_loop.sh configs/patched/deep_24.yaml
+#
+# Why: the trunk of 8 layers no longer learns. Its held-out score has stood at 0.540 to 0.546 since step 115,000
+# of its first run, through nine phases and four corpora; the tenth phase gave nothing outside the sources it
+# added (63 light fev-bench tasks: -0.22 % +- 0.18). What it gained since came from data near the benchmark and
+# from rules of reading, and what separates it from the models of its size at 50 is spread over every cadence.
+# Decided on 9 December 2026: 24 layers in two passes, float32, one card; the recipe was left to this file
+# (docs/EXPERIMENTAL_LOG_v3.md, 9 December, the review of the phases and the formula).
+# What it measures: whether depth pays at this size. The held-out score, read every 2,500 steps, is set against
+# that of the first trunk at the same step (0.563 at 40,000, 0.542 from 115,000 on); the 85 light fev-bench tasks
+# are read on the averaged weights every 40,000 steps.
+# What it costs: 14 to 15 days of the card; layers half as wide (heads of 16 where they were of 28).
+# Never seen from random weights before: the long contexts, the loss weighed by group (relative), the items built
+# on the fly and the two favoured families. None was tried alone.
+# [changed] marks what differs from trunk_11.yaml, with what it was; the other lines are its own.
+model:
+  name: "timessm_trunk"
+  builder: "timessm.conditioned:build_from_config"
+  seq_length: 32768
+  prediction_length: 256
+  patch: 16
+  d_model: 128             # [changed] 224
+  n_layers: 24             # [changed] 8
+  d_state: 32
+  expand: 2
+  n_heads: 8               # heads of 16 (they were of 28): the kernel of the attention that does not build N x N, in float32 as in bfloat16
+  attention: true
+  dropout: 0.0
+  causal: true
+  causal_horizon: true
+  loops: 2
+  head_quantiles: 9
+  checkpoint: true
+  cond:
+    sites: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]   # [changed] 0 to 7: before every layer, as before
+    qk: 56                 # [changed] 112: under half the width (64), which would pass 10M by 9,616
+    v: 128                 # [changed] 224: the width
+    heads: 8
+    code: 64
+    recall: false
+    kind: "causal"
+  max_params: 9999999      # 9,935,312
+
+run:
+  name: "deep_24"          # [changed] trunk_11
+  out: "/workspace/runs"
+  seed: 24                 # [changed] 9
+  init: null               # [changed] the final weights of the tenth phase: random weights
+  resume: null
+  log_every: 200
+  eval_every: 2500         # the held-out subsets, and the checkpoint a crash resumes from (under three hours of steps)
+  keep_every: 10000        # [changed] 5000: thirty checkpoints kept under their steps, each one a decay can branch from
+  dev_batches: 16
+  dev_batch: 256
+  score_batch: 32
+
+trainer:
+  accelerator: "auto"
+  devices: 1
+  strategy: "auto"
+
+training:
+  steps: 300000            # [changed] 10000
+  batch: 256
+  lr: 5.0e-4               # [changed] 2.0e-4: the rate of the first trunk from random weights; kept after a trial of 2,000 steps beside 3.0e-4
+  weight_decay: 0.02
+  decay_rule: "matrices"
+  s4d_decay: null
+  warmup: 1000             # [changed] 500: as the first trunk
+  max_horizon: 720
+  loss: "asinh"
+  ema: 0.999
+  context_loss: 1.0
+  relative: 0.25
+  frame: "asinh"
+  context_skip: 2
+  schedule: "wsd"
+  decay: 0.2               # [changed] 1.0: the rate holds to step 240,000 and falls in a line over the last 60,000, as the first trunk; a checkpoint of the flat part can be decayed on its own
+  precision: "float32"
+
+data:
+  root: "/workspace/data/corpus_v17"
+  dev_root: "/workspace/data/v11"
+  train_on_dev_items: true
+  workers: 16
+  context: 4096
+  long_contexts: [8192, 16384, 32768]
+  p_long: 0.4
+  p_decimate: 0.5
+  p_flip: 0.5
+  flip_targets_only: true
+  p_synth: 0.5
+  p_full: 0.5
+  p_mix: 0.0
+  series_frac: 1.0
+  balance_rates: 0.0
+  temperature: 0.3
+  groups: 12
+  p_multi: 0.6
+  max_variates: 32
+  same_width: true
+  p_declared: 1.0
+  p_cov_synth: 0.5
+  p_null: 0.4
+  p_smooth: 0.5
+  p_synth_items: 0.4
+  real_lags: true
+  responses: 6
+  p_blend: 0.25
+  p_chain: 0.15
+  p_calendar: 0.1
+  p_mixed: 0.0
+  p_copy: 0.15
+  p_driven: 0.7
+  p_gate: 0.5
+  p_exact: 0.0
+  p_dated: 0.0
+  p_drift: 0.0
+  p_recur: 0.3
+  favored: "boom,fevr"
+  p_favored: [0.2, 0.2]
+
+wandb:
+  project: "TimeSSM"
+  entity: iuseamouse
+  tags: ["v3", "trunk", "deep"]   # [changed] phase11

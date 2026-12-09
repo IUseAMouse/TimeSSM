@@ -539,3 +539,32 @@ def test_the_eleventh_phase_is_the_tenth_from_its_final_weights_on_the_corpus_th
     # The corpus reads their frequencies: a rate above zero for each, as for every other subset.
     from timessm.corpus import subset_scale
     assert all(subset_scale(k, v17[k]["freq"]) > 0 for k in v17 if v17[k]["n_obs"])
+
+
+def test_the_deep_trunk_is_the_recipe_of_the_eleventh_phase_on_24_layers_from_random_weights():
+    eleventh, deep = (OmegaConf.to_container(OmegaConf.load(ROOT / "configs" / "patched" / f"{f}.yaml"))
+                      for f in ("trunk_11", "deep_24"))
+    differ = {(block, k): (eleventh[block].get(k), v) for block in deep for k, v in deep[block].items()
+              if eleventh[block].get(k) != v}
+    cond = lambda n, qk, v: {"sites": list(range(n)), "qk": qk, "v": v, "heads": 8, "code": 64, "recall": False,
+                             "kind": "causal"}
+    assert differ == {("model", "d_model"): (224, 128), ("model", "n_layers"): (8, 24),
+                      ("model", "cond"): (cond(8, 112, 224), cond(24, 56, 128)),
+                      ("run", "name"): ("trunk_11", "deep_24"), ("run", "seed"): (9, 24),
+                      ("run", "init"): ("/workspace/runs/trunk_10/trunk_10_10000.ckpt", None),
+                      ("run", "keep_every"): (5000, 10000),
+                      ("training", "steps"): (10000, 300000), ("training", "lr"): (2e-4, 5e-4),
+                      ("training", "warmup"): (500, 1000), ("training", "decay"): (1.0, 0.2),
+                      ("wandb", "tags"): (["v3", "trunk", "phase11"], ["v3", "trunk", "deep"])}
+    assert all(set(eleventh[block]) == set(deep[block]) for block in eleventh)
+    # The batches are those of the eleventh phase, setting for setting, on the same corpus.
+    assert deep["data"] == eleventh["data"]
+    cfg = OmegaConf.create(deep)
+    assert cfg.run.keep_every % cfg.run.eval_every == 0 != cfg.run.keep_every - cfg.run.eval_every
+    model = TT._builder(cfg.model)(cfg)
+    assert sum(p.numel() for p in model.parameters()) == 9_935_312 <= cfg.model.max_params
+    # Heads of 16, in the trunk and at its read sites: the attention kernel that does not build N x N.
+    assert cfg.model.d_model // cfg.model.n_heads == 16 and len(model.cond.read) == 24
+    # The rate holds from the end of the warm-up to step 240,000, then falls in a line to the last step.
+    rate = lambda s: TT.schedule(s, cfg.training.warmup, cfg.training.steps, cfg.training.schedule, cfg.training.decay)
+    assert rate(999) == rate(239_999) == 1.0 > rate(240_001) > rate(299_999) > 0
