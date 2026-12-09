@@ -222,3 +222,16 @@ légères : 47.6 avec contre 48.5 sans, apparié +1.64 % ± 0.98, 27 devant, 42 
 choisi ici : RateIN n'est pas retenu comme règle d'inférence du tronc sur fev-bench, et la sortie avec ou sans
 reste à trancher par l'utilisateur. Résultats : archive `gift_raw/trunk_9_10k_rule_mix/`. Restent à lire : les 8
 configs lourdes avec RateIN pour `trunk_9_10k` et pour `trunk_8_5k_avg`.
+
+Regard 20 (9 décembre, lu à 21 h 25) : `trunk_10_10k` (10 000 pas de plus sur le corpus v16, depuis
+`trunk_9_10k`) sous la règle et le flip, sans RateIN, **0.4671** (MASE 0.6894) sur les 97 configs. Contre
+`trunk_9_10k` lu de la même façon (regard 19, 0.4691) : CRPS ×0.9956, MASE ×0.9953 ; apparié config par config
+−0.44 % ± 0.14 (t −3.1), 67 configs devant, 27 derrière, 3 égales ; 20 mieux de plus de 1 %, 5 moins bien de
+plus de 1 %. Les 56 configs des dix sources que v16 donne coupées avant leur portion de test : −0.56 % ± 0.16
+(t −3.5), 41 devant, 14 derrière ; les 41 autres : −0.27 % ± 0.26 (t −1.1), 26 devant, 13 derrière. Par
+cadence : 10S 0.990, 5T 0.990, M 0.995, D 0.996, 10T 0.997, H 0.997, W 0.997, 15T 0.998 ; multivariées 0.993,
+univariées 0.998 ; horizon long 0.993, moyen 0.993, court 0.997. Extrêmes : bizitobs_application/10S/medium
+0.936, bizitobs_l2c/5T/long 0.942 et /medium 0.960, us_births/M/short 0.962 ; bitbrains_fast_storage/5T/medium
+1.040, m4_hourly/H/short 1.031, us_births/W/short 1.023. Rien n'est choisi ici : sur fev-bench, les mêmes poids
+font 48.29 contre 48.16 sur les 100 tâches (apparié −0.27 % ± 0.13, t −2.1, 56 tâches devant, 40 derrière).
+Résultats : archive `gift_raw/trunk_10_10k_rule/`.
