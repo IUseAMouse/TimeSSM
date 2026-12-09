@@ -125,7 +125,7 @@ def item(row: dict, stamps: str, roles: dict, factor, until=None) -> tuple:
     if n * q < p:
         return None, []
     first, part = divmod(n * q % p, q)
-    opens = when[first] + ((when[first + 1] - when[first]) * part // q if part else 0)
+    opens = when[first] + (when[first + bool(part)] - when[first]) * part // q
     return int(opens.astype(np.int64)), [
         (name, whole_blocks(np.repeat(np.asarray(row[name], dtype=np.float32)[:n], q), p), role)
         for name, role in roles.items() if np.asarray(row[name]).dtype.kind in "fiub"]
