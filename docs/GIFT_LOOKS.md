@@ -235,3 +235,19 @@ univariées 0.998 ; horizon long 0.993, moyen 0.993, court 0.997. Extrêmes : bi
 1.040, m4_hourly/H/short 1.031, us_births/W/short 1.023. Rien n'est choisi ici : sur fev-bench, les mêmes poids
 font 48.29 contre 48.16 sur les 100 tâches (apparié −0.27 % ± 0.13, t −2.1, 56 tâches devant, 40 derrière).
 Résultats : archive `gift_raw/trunk_10_10k_rule/`.
+
+Regard 21 (10 décembre, lu à 5 h 20) : `trunk_11_10k` (10 000 pas de plus sur le corpus v17, depuis
+`trunk_10_10k`) sous la règle et le flip, sans RateIN, **0.4687** (MASE 0.6924) sur les 97 configs. Contre
+`trunk_10_10k` lu de la même façon (regard 20, 0.4671) : CRPS ×1.0035, MASE ×1.0044 ; apparié config par config
++0.35 % ± 0.22 (t +1.6), 43 configs devant, 53 derrière, 1 égale ; 9 mieux de plus de 1 %, 16 moins bien de
+plus de 1 %. Tout l'écart est sur les 12 configs bizitobs : +3.18 % ± 1.18 (t +2.7), 11 derrière sur 12 ; les
+85 autres : −0.05 % ± 0.14 (t −0.3), 42 devant, 42 derrière. Les 56 configs des dix sources coupées avant leur
+portion de test : +0.57 % ± 0.25 (t +2.3), 22 devant, 33 derrière ; les 41 autres : +0.06 % ± 0.38 (t +0.2).
+Contre `trunk_9_10k` (regard 19, 0.4691) : −0.08 % ± 0.17 (t −0.5), 54 devant, 41 derrière ; hors bizitobs
+−0.31 % ± 0.15 (t −2.0), bizitobs +1.49 % ± 0.70. Par cadence : 10S 1.031, 5T 1.006, 10T 1.004, H 1.002,
+M 1.002, D 1.000, 15T 1.000, W 1.000 ; multivariées 1.008, univariées 1.000 ; horizon moyen 1.010, long 1.003,
+court 1.001. Extrêmes : bitbrains_rnd/5T/long 0.956, electricity/W/short 0.961, bitbrains_rnd/5T/medium 0.962 ;
+bizitobs_l2c/5T/long 1.115, bizitobs_application/10S/medium 1.107, bizitobs_l2c/5T/medium 1.071 (les trois
+configs qui portaient le gain du regard 20 : 0.942, 0.936, 0.960). Rien n'est choisi ici : sur fev-bench, les
+mêmes poids font 48.55 contre 48.29 sur les 100 tâches (apparié −0.50 % ± 0.12, t −4.2, 64 tâches devant,
+36 derrière). Résultats : archive `gift_raw/trunk_11_10k_rule/`.
