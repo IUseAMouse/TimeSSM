@@ -1,0 +1,184 @@
+[
+ {
+  "subset": "fevn_ETT_15T",
+  "series": 14,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevn_ETT_1D",
+  "series": 14,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevn_ETT_1H",
+  "series": 14,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevn_ETT_1W",
+  "series": 14,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevn_LOOP_SEATTLE_1D",
+  "series": 323,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevn_LOOP_SEATTLE_1H",
+  "series": 323,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevn_LOOP_SEATTLE_5T",
+  "series": 323,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevn_M_DENSE_1D",
+  "series": 30,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevn_M_DENSE_1H",
+  "series": 30,
+  "leaks": {
+   "M_DENSE/H": 3
+  },
+  "examples": [
+   {
+    "series": 7,
+    "gift": "M_DENSE/H",
+    "gift_series": 15,
+    "offset": -9640,
+    "aligned_windows": 9
+   },
+   {
+    "series": 11,
+    "gift": "M_DENSE/H",
+    "gift_series": 19,
+    "offset": 776,
+    "aligned_windows": 43
+   },
+   {
+    "series": 23,
+    "gift": "M_DENSE/H",
+    "gift_series": 3,
+    "offset": -568,
+    "aligned_windows": 18
+   }
+  ],
+  "leaking_series": [
+   7,
+   11,
+   23
+  ]
+ },
+ {
+  "subset": "fevn_SZ_TAXI_15T",
+  "series": 156,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevn_SZ_TAXI_1H",
+  "series": 156,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevn_bizitobs_l2c_1H",
+  "series": 7,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevn_bizitobs_l2c_5T",
+  "series": 7,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevn_hierarchical_sales_1D",
+  "series": 118,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevn_hierarchical_sales_1W",
+  "series": 118,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevn_hospital",
+  "series": 767,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevn_jena_weather_10T",
+  "series": 21,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevn_jena_weather_1D",
+  "series": 21,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevn_jena_weather_1H",
+  "series": 21,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevn_restaurant",
+  "series": 799,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevn_solar_1D",
+  "series": 137,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevn_solar_1W",
+  "series": 137,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ }
+]

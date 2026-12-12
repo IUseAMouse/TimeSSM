@@ -33,6 +33,9 @@ accepte un corpus sans elles avec `ALLOW_FAILED=1`. Variables utiles : `STEPS` (
 `BASE` (une conversion de GiftEvalPretrain déjà faite), `JEPA` (le dépôt d'évaluation, pour l'export de fev-bench),
 `PY`, `WORKERS`.
 
+La commande donne le contenu du corpus v14. Les corpus v15 à v17, que lisent les derniers entraînements, s'en
+déduisent par les étapes de la section [De v14 à v17](#de-v14-à-v17).
+
 ## Le quatrième lot
 
 Le quatrième lot compte plus de cent collecteurs en dix familles. L'étape `ext_d` n'exécute que ceux de
@@ -125,6 +128,111 @@ Les retards sont proches du réel ; les liens synthétiques restent plus faibles
 linéaire, alors qu'une partie des réponses synthétiques ne l'est pas. Le générateur d'avant (items fabriqués à
 la volée pendant l'entraînement) retardait l'effet de 0 à 24 pas à parts égales, soit 4 % d'effets au même pas.
 
+## De v14 à v17
+
+Les corpus v15 à v17 ajoutent à v14 les jeux de fev-bench stockés à d'autres pas que ceux de ses tâches
+(sous-ensembles `fevr_*`, `scripts/build_fev_resampled.py`), sous la règle du 8 décembre 2026 : fev-bench compte
+un jeu comme vu à l'entraînement s'il l'a été à la fréquence d'une de ses tâches ; GIFT-Eval ne tranche pas, et
+ses dix sources communes sont coupées avant le premier instant qu'il note. Ces étapes ne sont pas dans
+`build_corpus.sh` : elles se lancent à la main, dans l'ordre, avec `PYTHONPATH=src:scripts:<dépôt
+d'évaluation>/src` et `D` la racine des données. Ce sont les commandes qui ont tourné, aux chemins près.
+
+Chaque ajout est audité deux fois par valeurs contre `$D/gift_eval` et `$D/fev_series` (étape `references`) : ses
+séries stockées, puis les lectures qu'en fait l'échantillonneur (moyennes par blocs, à chaque facteur et à
+chaque phase), écrites comme une racine sur laquelle rien n'est entraîné. L'audit est toujours la même commande,
+notée `audit <référence> <racine>` plus bas :
+
+    python scripts/audit_overlap.py --gift $D/<référence> --corpus $D/<racine> --verify --all --min-aligned 5 \
+        --out <dossier de rapports>/<nom>.json
+
+Elle écrit `<nom>_verified_5.json`, la liste des séries à écarter que `merge_corpus.py --drop` applique.
+
+**Une fois : les jeux tels quels, pour l'audit seulement.**
+
+    python scripts/build_fev_resampled.py $D/audit_fev_native --native
+    audit gift_eval audit_fev_native        # -> $D/audit_fev_native_out/fev_native_gift_eval_verified_5.json
+
+Hors des dix sources communes par le nom, l'audit signale des séries de cinq sources (`fred_md_2025`,
+`fred_qd_2025`, `us_consumption` : des copies de M4 ; `world_life_expectancy`, `solar_with_weather` : des accords
+courts). Le constructeur les écarte quand il reçoit ce rapport : `DROP="--drop $D/audit_fev_native
+$D/audit_fev_native_out/fev_native_gift_eval_verified_5.json"`.
+
+**v15 : la famille entière, hors des dix sources communes (48 sous-ensembles).**
+
+    python scripts/build_fev_resampled.py $D/ext_fev_b $DROP
+    python scripts/fev_readings.py $D/ext_fev_b $D/audit_fev_readings_b $D/audit_fev_native fevn_epf_np fevn_ETT_15T
+    audit {fev_series,gift_eval} ext_fev_b              # -> $D/audit_ext_fev_b_out/
+    audit {fev_series,gift_eval} audit_fev_readings_b   # -> $D/audit_fev_readings_b_out/
+    python scripts/readings_drops.py $D/audit_fev_readings_b $D/audit_v15_b/family_readings_verified_5.json \
+        --reports $D/audit_fev_readings_b_out/*_verified_5.json
+
+Les deux noms donnés à `fev_readings.py` sont des contrôles : deux jeux tels quels, que l'audit doit signaler.
+Le même audit par lectures est ensuite fait sur le corpus lui-même, parce qu'une série mensuelle de FRED lue par
+moyennes sur un an redonnait une série de `m4_yearly` : les sous-ensembles réels mensuels et trimestriels, lus au
+trimestre et à l'année.
+
+    python scripts/corpus_readings.py $D/<corpus v14 et la famille> $D/audit_low_readings 16
+    audit {gift_eval,fev_series} audit_low_readings     # -> $D/audit_low_readings_out/
+    python scripts/readings_drops.py $D/audit_low_readings $D/audit_v15_b/low_readings_verified_5.json \
+        --reports $D/audit_low_readings_out/*_verified_5.json --merged $D/<ce corpus> \
+        --roots <les racines réelles de la fusion> --dropped <les rapports déjà appliqués à cette fusion>
+
+    python scripts/merge_corpus.py --out $D/corpus_v15 --drop <chaque rapport, un --drop par fichier> \
+        $D/v11_base $D/ext_a $D/ext_b $D/ext_c $D/ext_d $D/ext_e_stage \
+        $D/syn_v4 $D/syn_template $D/syn_v8 $D/syn_items_v14 $D/ext_fev_b --drop-subset weather wdi_A
+
+Les rapports appliqués : ceux de v14 (`$D/audit/*_verified_5.json`, et ceux de BOOM), ceux de la famille
+(`audit_ext_fev_b_out`), les deux de `audit_v15_b`, et la série 1274 de `eia930_H` (l'échange du réseau du Texas,
+que le collecteur écarte lui-même depuis le 8 décembre). Sur la machine d'origine BOOM avait été collecté à part
+(`ext_e_stage`) et les items synthétiques réécrits (`syn_items_v14`) ; une reconstruction les trouve dans `ext_d`
+et `syn_items`. Contre v14 : 48 sous-ensembles de plus, 608 séries de moins dans onze sous-ensembles (607 dont
+une lecture redonnait une série de GIFT-Eval ou de fev-bench, et l'échange du Texas).
+
+**v16 : les dix sources communes à GIFT-Eval, coupées avant ce qu'il note (10 sous-ensembles).**
+
+    TEN=ETT,LOOP_SEATTLE,M_DENSE,SZ_TAXI,bizitobs_l2c,hierarchical_sales,hospital,jena_weather,restaurant,solar
+    python scripts/gift_tails.py $D/gift_eval $D/gift_tails ett1 ett2 loop_seattle m_dense sz_taxi bizitobs_l2c \
+        hierarchical_sales hospital jena_weather restaurant solar
+    python scripts/build_fev_resampled.py $D/audit_fev_native_g --native --gift $D/gift_eval --only $TEN
+    python scripts/build_fev_resampled.py $D/ext_fev_g --gift $D/gift_eval --only $TEN
+    python scripts/fev_readings.py $D/ext_fev_g $D/audit_fev_readings_g $D/audit_fev_native fevn_epf_np fevn_ETT_15T
+    audit gift_tails audit_fev_native_g                 # rien ne doit être signalé
+    audit gift_tails audit_fev_native                   # contrôle : doit être signalé
+    audit {gift_eval,fev_series} ext_fev_g
+    audit {gift_eval,fev_series} audit_fev_readings_g
+    python scripts/readings_drops.py $D/audit_fev_readings_g $D/audit_v16/family_readings_verified_5.json \
+        --reports <les deux rapports des lectures>
+    python scripts/merge_corpus.py --out $D/corpus_v16 --drop <les rapports des séries stockées et celui des lectures> \
+        $D/corpus_v15 $D/ext_fev_g
+
+`gift_tails` ne contient que les pas que GIFT-Eval note : c'est la référence qui prouve la coupe. Les trois
+sous-ensembles du dev que l'audit contre fev-bench avait vidés (`gfc14_load`, `gfc17_load`, `kdd2022`, zéro série)
+sortent de l'empreinte, la fusion lisant v15 comme une racine.
+
+**v17 : une seconde variante de chaque source, à la moitié d'un nombre impair du pas le plus fin de ses tâches
+(49 sous-ensembles).**
+
+    python scripts/build_fev_resampled.py $D/ext_fev_h --half --gift $D/gift_eval --only $TEN
+    python scripts/build_fev_resampled.py $D/ext_fev_h --half $DROP
+    python scripts/fev_leak_check.py $D/ext_fev_h docs/corpus/bench_sources.csv
+    python scripts/ends_check_h.py $D/ext_fev_h $D/ext_fev_g $D/gift_eval
+    python scripts/fev_readings.py $D/ext_fev_h $D/audit_fev_readings_h $D/audit_fev_native fevn_epf_np fevn_ETT_15T
+    audit {fev_series,gift_eval} ext_fev_h
+    audit {fev_series,gift_eval} audit_fev_readings_h
+    python scripts/readings_drops.py $D/audit_fev_readings_h $D/audit_v17/family_readings_verified_5.json \
+        --reports <les deux rapports des lectures>
+    python scripts/merge_corpus.py --out $D/corpus_v17 --drop <les rapports des séries stockées et celui des lectures> \
+        $D/corpus_v16 $D/ext_fev_h
+    python scripts/fev_leak_check.py $D/corpus_v17 docs/corpus/bench_sources.csv <config de l'entraînement> 3000
+
+`fev_leak_check.py` vérifie par structure, puis à travers l'échantillonneur de la recette (3 000 batchs), qu'aucune
+lecture de la famille ne tombe au pas d'une tâche ou d'une config de sa source ; `docs/corpus/bench_sources.csv`
+donne ces pas (les 100 tâches de fev-bench, et les 24 pas des configs de GIFT-Eval sur les dix sources communes).
+`ends_check_h.py` vérifie que les variantes des dix sources communes finissent avant le premier instant noté.
+
+Après chaque fusion : `python scripts/corpus_fingerprint.py write --corpus $D/corpus_vNN --out
+$D/corpus_vNN/fingerprint.json`, puis `compare` avec l'empreinte de `docs/corpus/`.
+
 ## Ce qu'une reconstruction garantit
 
 - **Identique d'une fois sur l'autre :** la base (jeu public et versionné) et les familles synthétiques (graines fixes).
@@ -144,6 +252,12 @@ la volée pendant l'entraînement) retardait l'effet de 0 à 24 pas à parts ég
 | `docs/corpus/v11.fingerprint.json` | v11 : la base seule, 151 sous-ensembles, 1 243 558 séries, 8.08 milliards de points | `graft_s1`, `graft_u1` |
 | `docs/corpus/v12.fingerprint.json` | v12 : la recette du modèle publié reconstruite (base, lots a à c, synthétique), 317 sous-ensembles, 15.77 milliards de points ; `eia930_H` y est faux | aucun |
 | `docs/corpus/v13.fingerprint.json` | v13 : base, lots a à d, synthétique en séries et en items ; 572 sous-ensembles, 13 200 121 séries, 40.54 milliards de points (manifeste : `v13.manifest.json`) ; écrit sous python 3.12.3, numpy 2.5.5, pandas 3.1.1 | `trunk_v13` |
+| `docs/corpus/v14.fingerprint.json` | v14 : v13 et BOOM (six sous-ensembles `boom_*`) ; les valeurs des 572 autres sont identiques, douze sous-ensembles d'items synthétiques changent de rôles ; 578 sous-ensembles, 13 250 814 séries, 40.71 milliards de points | `trunk_32k`, `trunk_3` à `trunk_8` |
+| `docs/corpus/v15.fingerprint.json` | v15 : v14 et la famille `fevr_*` (48 sous-ensembles), sans 608 séries ; 626 sous-ensembles, 13 630 411 séries, 40.99 milliards de points | `trunk_9` |
+| `docs/corpus/v16.fingerprint.json` | v16 : v15 et les dix sources communes à GIFT-Eval, coupées ; 633 sous-ensembles, 13 632 780 séries, 41.00 milliards de points | `trunk_10` |
+| `docs/corpus/v17.fingerprint.json` | v17 : v16 et les variantes à demi-pas (49 sous-ensembles) ; 682 sous-ensembles, 14 013 569 séries, 41.35 milliards de points | `trunk_11`, `deep_24` |
+
+Chaque empreinte de v13 à v17 a son manifeste (`vNN.manifest.json`), écrit sous les mêmes versions.
 
 ## Les règles d'exclusion
 
@@ -154,6 +268,13 @@ la volée pendant l'entraînement) retardait l'effet de 0 à 24 pas à parts ég
   tronçon interpolé d'un jeu de test). Avant cette règle, 46 % des séries d'une archive météo à 10 minutes étaient
   signalées à tort ; avec elle, les copies connues du lot b sont toutes retrouvées (15 sur 15 pour `walmart`,
   39 et 54 sur 39 et 54 pour les indicateurs de la Banque mondiale).
+- Une lecture de l'échantillonneur compte comme une série : les moyennes par blocs d'une série, à chaque facteur
+  et à chaque phase, sont auditées de la même façon quand elles tombent sur une cadence d'un banc (section
+  [De v14 à v17](#de-v14-à-v17)). L'infra-horaire des sources collectées n'est pas couvert.
+- Les listes de séries écartées sont versionnées dans `docs/corpus/exclusions/` : la base, BOOM (les jumeaux
+  de ses jeux tenus à l'écart et les deux rapports d'audit), puis v15, v16 et v17 sous le nom du dossier de
+  rapports d'où elles viennent. Un indice y est celui de la série dans son sous-ensemble tel qu'il a été collecté
+  ce jour-là : après une nouvelle collecte, l'audit se refait, la liste ne se réapplique pas.
 - `weather` est retiré en entier (ses stations sont dans `temperature_rain_with_missing`), `wdi_A` aussi
   (doublon de `worldbank_wdi_a`).
 - Dans v13, l'audit contre fev-bench vide trois sous-ensembles du dev (`gfc14_load`, `gfc17_load`, `kdd2022`) et
@@ -212,3 +333,9 @@ de l'époque (14 jeux de GIFT-Eval n'étaient pas audités par valeur, fev-bench
   quelles de GiftEvalPretrain. Mesuré sur le tirage d'un entraînement : moins de 1 % des lignes d'un batch n'ont
   aucun point observé, toutes sources confondues.
 - Neuf collecteurs du quatrième lot ne sont pas dans la liste validée (état et raisons dans DATA_d.md).
+- `build_corpus.sh` n'a pas été relancé en entier depuis v13 : BOOM est entré par un dossier d'attente, et les
+  étapes de v15 à v17 ne sont écrites que dans ce document. Les outils de ces étapes (`fev_readings.py`,
+  `corpus_readings.py`, `readings_drops.py`, `fev_leak_check.py`, `gift_tails.py`, `ends_check_h.py`) sont entrés
+  dans le dépôt le 12 décembre 2026, tels qu'ils ont tourné, sans tests.
+- Les rapports d'audit des lots a à d (les 21 917 séries écartées de v13) ne sont pas dans
+  `docs/corpus/exclusions/` : ils n'existent que sur la machine de la collecte.

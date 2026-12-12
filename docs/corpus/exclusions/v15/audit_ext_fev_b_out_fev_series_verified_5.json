@@ -1,0 +1,381 @@
+[
+ {
+  "subset": "fevr_australian_tourism_6M",
+  "series": 89,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_boomlet_1062_10T",
+  "series": 21,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_boomlet_1209_10T",
+  "series": 53,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_boomlet_1225_2T",
+  "series": 49,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_boomlet_1230_10T",
+  "series": 23,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_boomlet_1282_2T",
+  "series": 35,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_boomlet_1487_10T",
+  "series": 54,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_boomlet_1631_1H",
+  "series": 40,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_boomlet_1676_1H",
+  "series": 100,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_boomlet_1855_2H",
+  "series": 52,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_boomlet_1975_2H",
+  "series": 75,
+  "leaks": {
+   "boomlet_1975": 6
+  },
+  "examples": [
+   {
+    "series": 4,
+    "gift": "boomlet_1975",
+    "gift_series": 56,
+    "offset": 2271,
+    "aligned_windows": 5
+   },
+   {
+    "series": 27,
+    "gift": "boomlet_1975",
+    "gift_series": 59,
+    "offset": 775,
+    "aligned_windows": 8
+   },
+   {
+    "series": 32,
+    "gift": "boomlet_1975",
+    "gift_series": 18,
+    "offset": 556,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   4,
+   27,
+   32,
+   34,
+   44,
+   68
+  ]
+ },
+ {
+  "subset": "fevr_boomlet_2187_2H",
+  "series": 100,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_boomlet_285_2T",
+  "series": 75,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_boomlet_619_2T",
+  "series": 52,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_boomlet_772_2T",
+  "series": 67,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_boomlet_963_2T",
+  "series": 28,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_ecdc_ili_2W",
+  "series": 25,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_entsoe_45T",
+  "series": 24,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_epf_be_2H",
+  "series": 3,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_epf_de_2H",
+  "series": 3,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_epf_fr_2H",
+  "series": 3,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_epf_np_2H",
+  "series": 3,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_epf_pjm_2H",
+  "series": 3,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_ercot_5H",
+  "series": 8,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_favorita_stores_2D",
+  "series": 4659,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_favorita_transactions_2D",
+  "series": 102,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_fred_md_2025_2M",
+  "series": 45,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_fred_qd_2025_6M",
+  "series": 50,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_gvar_6M",
+  "series": 274,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_hermes_2W",
+  "series": 20000,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_hospital_admissions_2D",
+  "series": 8,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_kdd_cup_2022_20T",
+  "series": 1340,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_m5_2D",
+  "series": 271810,
+  "leaks": {
+   "m5_1D": 1
+  },
+  "examples": [
+   {
+    "series": 200891,
+    "gift": "m5_1D",
+    "gift_series": 180711,
+    "offset": 374,
+    "aligned_windows": 6
+   }
+  ],
+  "leaking_series": [
+   200891
+  ]
+ },
+ {
+  "subset": "fevr_proenfo_gfc12_2H",
+  "series": 22,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_proenfo_gfc14_2H",
+  "series": 2,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_proenfo_gfc17_2H",
+  "series": 16,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_redset_25T",
+  "series": 118,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_rohlik_orders_2D",
+  "series": 75,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_rohlik_sales_2D",
+  "series": 42748,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_rossmann_2D",
+  "series": 6680,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_solar_with_weather_45T",
+  "series": 9,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_uci_air_quality_5H",
+  "series": 7,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_uk_covid_nation_2D",
+  "series": 56,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_uk_covid_utla_2D",
+  "series": 214,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_us_consumption_5M",
+  "series": 27,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_walmart_2W",
+  "series": 30542,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_world_co2_emissions_24M",
+  "series": 191,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_world_life_expectancy_24M",
+  "series": 234,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ }
+]

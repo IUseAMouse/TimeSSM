@@ -1,0 +1,98 @@
+[
+ {
+  "subset": "control_fevn_ETT_15T",
+  "series": 14,
+  "leaks": {
+   "ett1/15T": 7,
+   "ett2/15T": 7
+  },
+  "examples": [
+   {
+    "series": 0,
+    "gift": "ett1/15T",
+    "gift_series": 0,
+    "offset": 0,
+    "aligned_windows": 48938
+   },
+   {
+    "series": 1,
+    "gift": "ett1/15T",
+    "gift_series": 1,
+    "offset": 0,
+    "aligned_windows": 32947
+   },
+   {
+    "series": 2,
+    "gift": "ett1/15T",
+    "gift_series": 4,
+    "offset": 0,
+    "aligned_windows": 31604
+   }
+  ],
+  "leaking_series": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13
+  ]
+ },
+ {
+  "subset": "control_fevn_epf_np",
+  "series": 3,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_hospital_2M_x6_p0",
+  "series": 767,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_hospital_2M_x6_p1",
+  "series": 767,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_hospital_2M_x6_p2",
+  "series": 767,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_hospital_2M_x6_p3",
+  "series": 767,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_hospital_2M_x6_p4",
+  "series": 767,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_hospital_2M_x6_p5",
+  "series": 767,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ }
+]

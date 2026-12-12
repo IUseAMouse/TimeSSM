@@ -1,0 +1,72 @@
+[
+ {
+  "subset": "fevr_ETT_45T",
+  "series": 14,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_LOOP_SEATTLE_25T",
+  "series": 323,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_M_DENSE_5H",
+  "series": 30,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_SZ_TAXI_45T",
+  "series": 156,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_bizitobs_l2c_25T",
+  "series": 7,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_hierarchical_sales_2D",
+  "series": 118,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_hospital_2M",
+  "series": 767,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_jena_weather_40T",
+  "series": 21,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_restaurant_2D",
+  "series": 796,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevr_solar_2D",
+  "series": 137,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ }
+]

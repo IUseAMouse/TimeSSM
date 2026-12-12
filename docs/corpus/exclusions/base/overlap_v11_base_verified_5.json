@@ -1,0 +1,2814 @@
+[
+ {
+  "subset": "BEIJING_SUBWAY_30MIN",
+  "series": 552,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "HZMETRO",
+  "series": 160,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "LOS_LOOP",
+  "series": 207,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "PEMS03",
+  "series": 358,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "PEMS04",
+  "series": 921,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "PEMS07",
+  "series": 883,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "PEMS08",
+  "series": 510,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "PEMS_BAY",
+  "series": 325,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "Q-TRAFFIC",
+  "series": 45148,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "SHMETRO",
+  "series": 576,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "alibaba_cluster_trace_2018",
+  "series": 116818,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "australian_electricity_demand",
+  "series": 5,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "azure_vm_traces_2017",
+  "series": 72490,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "bdg-2_bear",
+  "series": 91,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "bdg-2_fox",
+  "series": 135,
+  "leaks": {
+   "m4_monthly": 1,
+   "m4_daily": 1
+  },
+  "examples": [
+   {
+    "series": 124,
+    "gift": "m4_monthly",
+    "gift_series": 7703,
+    "offset": -12102,
+    "aligned_windows": 8
+   },
+   {
+    "series": 125,
+    "gift": "m4_daily",
+    "gift_series": 3,
+    "offset": -15320,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   124,
+   125
+  ]
+ },
+ {
+  "subset": "bdg-2_panther",
+  "series": 105,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "bdg-2_rat",
+  "series": 280,
+  "leaks": {
+   "m4_monthly": 1,
+   "m4_daily": 5
+  },
+  "examples": [
+   {
+    "series": 22,
+    "gift": "m4_monthly",
+    "gift_series": 7703,
+    "offset": -13026,
+    "aligned_windows": 7
+   },
+   {
+    "series": 31,
+    "gift": "m4_daily",
+    "gift_series": 3,
+    "offset": -15031,
+    "aligned_windows": 6
+   },
+   {
+    "series": 48,
+    "gift": "m4_daily",
+    "gift_series": 3,
+    "offset": -12763,
+    "aligned_windows": 6
+   }
+  ],
+  "leaking_series": [
+   22,
+   31,
+   48,
+   93,
+   242,
+   243
+  ]
+ },
+ {
+  "subset": "beijing_air_quality",
+  "series": 132,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "bitcoin_with_missing",
+  "series": 18,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "borealis",
+  "series": 15,
+  "leaks": {
+   "m4_daily": 4
+  },
+  "examples": [
+   {
+    "series": 0,
+    "gift": "m4_daily",
+    "gift_series": 3,
+    "offset": -5119,
+    "aligned_windows": 5
+   },
+   {
+    "series": 1,
+    "gift": "m4_daily",
+    "gift_series": 3,
+    "offset": -3893,
+    "aligned_windows": 6
+   },
+   {
+    "series": 9,
+    "gift": "m4_daily",
+    "gift_series": 3,
+    "offset": -4058,
+    "aligned_windows": 6
+   }
+  ],
+  "leaking_series": [
+   0,
+   1,
+   9,
+   10
+  ]
+ },
+ {
+  "subset": "borg_cluster_data_2011",
+  "series": 87268,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "buildings_900k",
+  "series": 46408,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "bull",
+  "series": 41,
+  "leaks": {
+   "m4_daily": 2,
+   "m4_monthly": 6
+  },
+  "examples": [
+   {
+    "series": 0,
+    "gift": "m4_daily",
+    "gift_series": 3,
+    "offset": -9728,
+    "aligned_windows": 6
+   },
+   {
+    "series": 32,
+    "gift": "m4_daily",
+    "gift_series": 3,
+    "offset": -9342,
+    "aligned_windows": 6
+   },
+   {
+    "series": 33,
+    "gift": "m4_monthly",
+    "gift_series": 7703,
+    "offset": -20,
+    "aligned_windows": 8
+   }
+  ],
+  "leaking_series": [
+   0,
+   32,
+   33,
+   34,
+   37,
+   38,
+   39,
+   40
+  ]
+ },
+ {
+  "subset": "cdc_fluview_ilinet",
+  "series": 318,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "cdc_fluview_who_nrevss",
+  "series": 296,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "china_air_quality",
+  "series": 2605,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "cif_2016_12",
+  "series": 57,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "cif_2016_6",
+  "series": 15,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "cmip6_1850",
+  "series": 4558,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "cmip6_1855",
+  "series": 4558,
+  "leaks": {
+   "m4_monthly": 3
+  },
+  "examples": [
+   {
+    "series": 2929,
+    "gift": "m4_monthly",
+    "gift_series": 36273,
+    "offset": -2770,
+    "aligned_windows": 5
+   },
+   {
+    "series": 2982,
+    "gift": "m4_monthly",
+    "gift_series": 36273,
+    "offset": -2770,
+    "aligned_windows": 5
+   },
+   {
+    "series": 3035,
+    "gift": "m4_monthly",
+    "gift_series": 36273,
+    "offset": -2770,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   2929,
+   2982,
+   3035
+  ]
+ },
+ {
+  "subset": "cmip6_1860",
+  "series": 4558,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "cmip6_1865",
+  "series": 4558,
+  "leaks": {
+   "m4_daily": 3
+  },
+  "examples": [
+   {
+    "series": 4407,
+    "gift": "m4_daily",
+    "gift_series": 3593,
+    "offset": -1901,
+    "aligned_windows": 5
+   },
+   {
+    "series": 4460,
+    "gift": "m4_daily",
+    "gift_series": 3593,
+    "offset": -1901,
+    "aligned_windows": 5
+   },
+   {
+    "series": 4513,
+    "gift": "m4_daily",
+    "gift_series": 3593,
+    "offset": -1901,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   4407,
+   4460,
+   4513
+  ]
+ },
+ {
+  "subset": "cmip6_1870",
+  "series": 4558,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "cmip6_1875",
+  "series": 4558,
+  "leaks": {
+   "m4_monthly": 1
+  },
+  "examples": [
+   {
+    "series": 4483,
+    "gift": "m4_monthly",
+    "gift_series": 30907,
+    "offset": -1788,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   4483
+  ]
+ },
+ {
+  "subset": "cmip6_1880",
+  "series": 4558,
+  "leaks": {
+   "m4_monthly": 2
+  },
+  "examples": [
+   {
+    "series": 4407,
+    "gift": "m4_monthly",
+    "gift_series": 36283,
+    "offset": -697,
+    "aligned_windows": 5
+   },
+   {
+    "series": 4460,
+    "gift": "m4_monthly",
+    "gift_series": 36283,
+    "offset": -697,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   4407,
+   4460
+  ]
+ },
+ {
+  "subset": "cmip6_1885",
+  "series": 4558,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "cmip6_1890",
+  "series": 4558,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "cmip6_1895",
+  "series": 4558,
+  "leaks": {
+   "m4_monthly": 3
+  },
+  "examples": [
+   {
+    "series": 4194,
+    "gift": "m4_monthly",
+    "gift_series": 45865,
+    "offset": -3329,
+    "aligned_windows": 5
+   },
+   {
+    "series": 4247,
+    "gift": "m4_monthly",
+    "gift_series": 45865,
+    "offset": -3329,
+    "aligned_windows": 5
+   },
+   {
+    "series": 4300,
+    "gift": "m4_monthly",
+    "gift_series": 45865,
+    "offset": -3329,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   4194,
+   4247,
+   4300
+  ]
+ },
+ {
+  "subset": "cmip6_1900",
+  "series": 4558,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "cmip6_1905",
+  "series": 4558,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "cmip6_1910",
+  "series": 4558,
+  "leaks": {
+   "m4_monthly": 6
+  },
+  "examples": [
+   {
+    "series": 273,
+    "gift": "m4_monthly",
+    "gift_series": 45865,
+    "offset": -1157,
+    "aligned_windows": 5
+   },
+   {
+    "series": 326,
+    "gift": "m4_monthly",
+    "gift_series": 45865,
+    "offset": -1157,
+    "aligned_windows": 5
+   },
+   {
+    "series": 379,
+    "gift": "m4_monthly",
+    "gift_series": 45865,
+    "offset": -1157,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   273,
+   326,
+   379,
+   432,
+   485,
+   538
+  ]
+ },
+ {
+  "subset": "cmip6_1915",
+  "series": 4558,
+  "leaks": {
+   "m4_monthly": 1
+  },
+  "examples": [
+   {
+    "series": 165,
+    "gift": "m4_monthly",
+    "gift_series": 5856,
+    "offset": -6010,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   165
+  ]
+ },
+ {
+  "subset": "cmip6_1920",
+  "series": 4558,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "cmip6_1925",
+  "series": 4558,
+  "leaks": {
+   "jena_weather": 7,
+   "m4_monthly": 1
+  },
+  "examples": [
+   {
+    "series": 1810,
+    "gift": "jena_weather",
+    "gift_series": 19,
+    "offset": 6325,
+    "aligned_windows": 5
+   },
+   {
+    "series": 2075,
+    "gift": "jena_weather",
+    "gift_series": 19,
+    "offset": 6325,
+    "aligned_windows": 5
+   },
+   {
+    "series": 2604,
+    "gift": "jena_weather",
+    "gift_series": 19,
+    "offset": 14744,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   1810,
+   2075,
+   2604,
+   2657,
+   2710,
+   2763,
+   2816,
+   4196
+  ]
+ },
+ {
+  "subset": "cmip6_1930",
+  "series": 4558,
+  "leaks": {
+   "m4_monthly": 7
+  },
+  "examples": [
+   {
+    "series": 1599,
+    "gift": "m4_monthly",
+    "gift_series": 36273,
+    "offset": -2166,
+    "aligned_windows": 5
+   },
+   {
+    "series": 1652,
+    "gift": "m4_monthly",
+    "gift_series": 36273,
+    "offset": -2166,
+    "aligned_windows": 5
+   },
+   {
+    "series": 1705,
+    "gift": "m4_monthly",
+    "gift_series": 36273,
+    "offset": -2166,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   1599,
+   1652,
+   1705,
+   1758,
+   1811,
+   1864,
+   1917
+  ]
+ },
+ {
+  "subset": "cmip6_1935",
+  "series": 4558,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "cmip6_1940",
+  "series": 4558,
+  "leaks": {
+   "m4_monthly": 2
+  },
+  "examples": [
+   {
+    "series": 803,
+    "gift": "m4_monthly",
+    "gift_series": 14208,
+    "offset": -4441,
+    "aligned_windows": 5
+   },
+   {
+    "series": 3504,
+    "gift": "m4_monthly",
+    "gift_series": 30907,
+    "offset": -1849,
+    "aligned_windows": 6
+   }
+  ],
+  "leaking_series": [
+   803,
+   3504
+  ]
+ },
+ {
+  "subset": "cmip6_1945",
+  "series": 4558,
+  "leaks": {
+   "jena_weather": 1,
+   "m4_monthly": 1
+  },
+  "examples": [
+   {
+    "series": 6,
+    "gift": "jena_weather",
+    "gift_series": 19,
+    "offset": 18026,
+    "aligned_windows": 5
+   },
+   {
+    "series": 1511,
+    "gift": "m4_monthly",
+    "gift_series": 41833,
+    "offset": -6477,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   6,
+   1511
+  ]
+ },
+ {
+  "subset": "cmip6_1950",
+  "series": 4558,
+  "leaks": {
+   "m4_monthly": 4
+  },
+  "examples": [
+   {
+    "series": 1494,
+    "gift": "m4_monthly",
+    "gift_series": 26316,
+    "offset": -7160,
+    "aligned_windows": 5
+   },
+   {
+    "series": 1547,
+    "gift": "m4_monthly",
+    "gift_series": 26316,
+    "offset": -7160,
+    "aligned_windows": 7
+   },
+   {
+    "series": 1600,
+    "gift": "m4_monthly",
+    "gift_series": 26316,
+    "offset": -7160,
+    "aligned_windows": 6
+   }
+  ],
+  "leaking_series": [
+   1494,
+   1547,
+   1600,
+   2842
+  ]
+ },
+ {
+  "subset": "cmip6_1955",
+  "series": 4558,
+  "leaks": {
+   "m4_monthly": 4
+  },
+  "examples": [
+   {
+    "series": 2763,
+    "gift": "m4_monthly",
+    "gift_series": 14606,
+    "offset": -4802,
+    "aligned_windows": 5
+   },
+   {
+    "series": 2922,
+    "gift": "m4_monthly",
+    "gift_series": 14606,
+    "offset": -4802,
+    "aligned_windows": 5
+   },
+   {
+    "series": 2975,
+    "gift": "m4_monthly",
+    "gift_series": 14606,
+    "offset": -4802,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   2763,
+   2922,
+   2975,
+   3028
+  ]
+ },
+ {
+  "subset": "cmip6_1960",
+  "series": 4558,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "cmip6_1965",
+  "series": 4558,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "cmip6_1970",
+  "series": 4558,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "cmip6_1975",
+  "series": 4558,
+  "leaks": {
+   "m4_monthly": 8
+  },
+  "examples": [
+   {
+    "series": 3718,
+    "gift": "m4_monthly",
+    "gift_series": 14521,
+    "offset": -4466,
+    "aligned_windows": 5
+   },
+   {
+    "series": 3771,
+    "gift": "m4_monthly",
+    "gift_series": 14521,
+    "offset": -4466,
+    "aligned_windows": 5
+   },
+   {
+    "series": 3824,
+    "gift": "m4_monthly",
+    "gift_series": 14521,
+    "offset": -4466,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   3718,
+   3771,
+   3824,
+   3877,
+   3930,
+   3983,
+   4036,
+   4089
+  ]
+ },
+ {
+  "subset": "cmip6_1980",
+  "series": 4558,
+  "leaks": {
+   "jena_weather": 2
+  },
+  "examples": [
+   {
+    "series": 3454,
+    "gift": "jena_weather",
+    "gift_series": 19,
+    "offset": 51620,
+    "aligned_windows": 5
+   },
+   {
+    "series": 3507,
+    "gift": "jena_weather",
+    "gift_series": 19,
+    "offset": 51620,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   3454,
+   3507
+  ]
+ },
+ {
+  "subset": "cmip6_1985",
+  "series": 4558,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "cmip6_1990",
+  "series": 4558,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "cmip6_1995",
+  "series": 4558,
+  "leaks": {
+   "jena_weather": 2,
+   "m4_monthly": 5
+  },
+  "examples": [
+   {
+    "series": 3239,
+    "gift": "jena_weather",
+    "gift_series": 19,
+    "offset": 14615,
+    "aligned_windows": 5
+   },
+   {
+    "series": 3292,
+    "gift": "jena_weather",
+    "gift_series": 19,
+    "offset": 14615,
+    "aligned_windows": 5
+   },
+   {
+    "series": 3824,
+    "gift": "m4_monthly",
+    "gift_series": 31013,
+    "offset": -6857,
+    "aligned_windows": 6
+   }
+  ],
+  "leaking_series": [
+   3239,
+   3292,
+   3824,
+   3877,
+   3883,
+   3930,
+   3936
+  ]
+ },
+ {
+  "subset": "cmip6_2000",
+  "series": 4558,
+  "leaks": {
+   "m4_monthly": 4
+  },
+  "examples": [
+   {
+    "series": 3772,
+    "gift": "m4_monthly",
+    "gift_series": 14535,
+    "offset": -7015,
+    "aligned_windows": 5
+   },
+   {
+    "series": 3825,
+    "gift": "m4_monthly",
+    "gift_series": 14535,
+    "offset": -7015,
+    "aligned_windows": 5
+   },
+   {
+    "series": 3878,
+    "gift": "m4_monthly",
+    "gift_series": 14535,
+    "offset": -7015,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   3772,
+   3825,
+   3878,
+   3931
+  ]
+ },
+ {
+  "subset": "cmip6_2005",
+  "series": 4558,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "cmip6_2010",
+  "series": 4558,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "cockatoo",
+  "series": 1,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "covid19_energy",
+  "series": 1,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "covid_mobility",
+  "series": 362,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "elecdemand",
+  "series": 1,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "elf",
+  "series": 1,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_1989",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_1990",
+  "series": 3870,
+  "leaks": {
+   "m4_daily": 1
+  },
+  "examples": [
+   {
+    "series": 3713,
+    "gift": "m4_daily",
+    "gift_series": 3,
+    "offset": -2897,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   3713
+  ]
+ },
+ {
+  "subset": "era5_1991",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_1992",
+  "series": 3870,
+  "leaks": {
+   "m4_monthly": 1
+  },
+  "examples": [
+   {
+    "series": 1503,
+    "gift": "m4_monthly",
+    "gift_series": 7703,
+    "offset": -623,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   1503
+  ]
+ },
+ {
+  "subset": "era5_1993",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_1994",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_1995",
+  "series": 3870,
+  "leaks": {
+   "m4_monthly": 2
+  },
+  "examples": [
+   {
+    "series": 966,
+    "gift": "m4_monthly",
+    "gift_series": 7703,
+    "offset": -2571,
+    "aligned_windows": 5
+   },
+   {
+    "series": 3213,
+    "gift": "m4_monthly",
+    "gift_series": 7703,
+    "offset": -2717,
+    "aligned_windows": 6
+   }
+  ],
+  "leaking_series": [
+   966,
+   3213
+  ]
+ },
+ {
+  "subset": "era5_1996",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_1997",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_1998",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_1999",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_2000",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_2001",
+  "series": 3870,
+  "leaks": {
+   "jena_weather": 1
+  },
+  "examples": [
+   {
+    "series": 1320,
+    "gift": "jena_weather",
+    "gift_series": 19,
+    "offset": 14760,
+    "aligned_windows": 6
+   }
+  ],
+  "leaking_series": [
+   1320
+  ]
+ },
+ {
+  "subset": "era5_2002",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_2003",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_2004",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_2005",
+  "series": 3870,
+  "leaks": {
+   "m4_monthly": 1
+  },
+  "examples": [
+   {
+    "series": 3801,
+    "gift": "m4_monthly",
+    "gift_series": 25719,
+    "offset": -8126,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   3801
+  ]
+ },
+ {
+  "subset": "era5_2006",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_2007",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_2008",
+  "series": 3870,
+  "leaks": {
+   "m4_daily": 1
+  },
+  "examples": [
+   {
+    "series": 2183,
+    "gift": "m4_daily",
+    "gift_series": 3,
+    "offset": -3181,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   2183
+  ]
+ },
+ {
+  "subset": "era5_2009",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_2010",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_2011",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_2012",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_2013",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_2014",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_2015",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_2016",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_2017",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "era5_2018",
+  "series": 3870,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "extended_web_traffic_with_missing",
+  "series": 145020,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "favorita_sales",
+  "series": 111840,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "favorita_transactions",
+  "series": 54,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fred_md",
+  "series": 107,
+  "leaks": {
+   "m4_monthly": 8
+  },
+  "examples": [
+   {
+    "series": 44,
+    "gift": "m4_monthly",
+    "gift_series": 48,
+    "offset": 0,
+    "aligned_windows": 604
+   },
+   {
+    "series": 45,
+    "gift": "m4_monthly",
+    "gift_series": 2520,
+    "offset": 0,
+    "aligned_windows": 605
+   },
+   {
+    "series": 47,
+    "gift": "m4_monthly",
+    "gift_series": 2525,
+    "offset": 0,
+    "aligned_windows": 616
+   }
+  ],
+  "leaking_series": [
+   44,
+   45,
+   47,
+   48,
+   59,
+   79,
+   87,
+   106
+  ]
+ },
+ {
+  "subset": "gfc12_load",
+  "series": 20,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "gfc14_load",
+  "series": 1,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "gfc17_load",
+  "series": 8,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "godaddy",
+  "series": 6270,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "hog",
+  "series": 24,
+  "leaks": {
+   "m4_daily": 1
+  },
+  "examples": [
+   {
+    "series": 0,
+    "gift": "m4_daily",
+    "gift_series": 3,
+    "offset": -3651,
+    "aligned_windows": 6
+   }
+  ],
+  "leaking_series": [
+   0
+  ]
+ },
+ {
+  "subset": "ideal",
+  "series": 217,
+  "leaks": {
+   "m4_daily": 35,
+   "m4_monthly": 5
+  },
+  "examples": [
+   {
+    "series": 4,
+    "gift": "m4_daily",
+    "gift_series": 3,
+    "offset": -13030,
+    "aligned_windows": 5
+   },
+   {
+    "series": 13,
+    "gift": "m4_daily",
+    "gift_series": 3,
+    "offset": -8390,
+    "aligned_windows": 6
+   },
+   {
+    "series": 19,
+    "gift": "m4_monthly",
+    "gift_series": 7703,
+    "offset": -8858,
+    "aligned_windows": 6
+   }
+  ],
+  "leaking_series": [
+   4,
+   13,
+   19,
+   25,
+   29,
+   45,
+   51,
+   52,
+   54,
+   55,
+   56,
+   58,
+   59,
+   75,
+   77,
+   78,
+   84,
+   87,
+   89,
+   94,
+   97,
+   100,
+   102,
+   126,
+   128,
+   139,
+   141,
+   149,
+   157,
+   160,
+   170,
+   177,
+   183,
+   184,
+   199,
+   203,
+   206,
+   207,
+   214,
+   216
+  ]
+ },
+ {
+  "subset": "kaggle_web_traffic_weekly",
+  "series": 145063,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "kdd2022",
+  "series": 134,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "largest_2017",
+  "series": 4513,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "largest_2018",
+  "series": 4162,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "largest_2019",
+  "series": 4225,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "largest_2020",
+  "series": 4211,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "largest_2021",
+  "series": 4207,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "lcl",
+  "series": 713,
+  "leaks": {
+   "m4_daily": 23,
+   "m4_monthly": 8
+  },
+  "examples": [
+   {
+    "series": 13,
+    "gift": "m4_daily",
+    "gift_series": 3,
+    "offset": -1247,
+    "aligned_windows": 6
+   },
+   {
+    "series": 20,
+    "gift": "m4_monthly",
+    "gift_series": 7703,
+    "offset": -317,
+    "aligned_windows": 8
+   },
+   {
+    "series": 84,
+    "gift": "m4_daily",
+    "gift_series": 3,
+    "offset": -9415,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   13,
+   20,
+   84,
+   125,
+   129,
+   134,
+   138,
+   177,
+   218,
+   243,
+   244,
+   253,
+   314,
+   336,
+   360,
+   472,
+   502,
+   546,
+   547,
+   567,
+   572,
+   585,
+   595,
+   601,
+   624,
+   639,
+   640,
+   652,
+   689,
+   701,
+   708
+  ]
+ },
+ {
+  "subset": "london_smart_meters_with_missing",
+  "series": 5520,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "m1_monthly",
+  "series": 617,
+  "leaks": {
+   "m4_monthly": 4
+  },
+  "examples": [
+   {
+    "series": 418,
+    "gift": "m4_monthly",
+    "gift_series": 50,
+    "offset": 24,
+    "aligned_windows": 16
+   },
+   {
+    "series": 451,
+    "gift": "m4_monthly",
+    "gift_series": 48,
+    "offset": 60,
+    "aligned_windows": 112
+   },
+   {
+    "series": 537,
+    "gift": "m4_monthly",
+    "gift_series": 48,
+    "offset": 36,
+    "aligned_windows": 118
+   }
+  ],
+  "leaking_series": [
+   418,
+   451,
+   537,
+   570
+  ]
+ },
+ {
+  "subset": "m1_quarterly",
+  "series": 198,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "m1_yearly",
+  "series": 106,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "m5",
+  "series": 30490,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "monash_m3_monthly",
+  "series": 1428,
+  "leaks": {
+   "m4_monthly": 17
+  },
+  "examples": [
+   {
+    "series": 569,
+    "gift": "m4_monthly",
+    "gift_series": 27087,
+    "offset": 192,
+    "aligned_windows": 42
+   },
+   {
+    "series": 669,
+    "gift": "m4_monthly",
+    "gift_series": 6391,
+    "offset": 108,
+    "aligned_windows": 61
+   },
+   {
+    "series": 704,
+    "gift": "m4_monthly",
+    "gift_series": 27176,
+    "offset": 432,
+    "aligned_windows": 108
+   }
+  ],
+  "leaking_series": [
+   569,
+   669,
+   704,
+   710,
+   1090,
+   1166,
+   1167,
+   1170,
+   1179,
+   1181,
+   1239,
+   1265,
+   1267,
+   1268,
+   1269,
+   1297,
+   1298
+  ]
+ },
+ {
+  "subset": "monash_m3_other",
+  "series": 174,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "monash_m3_quarterly",
+  "series": 756,
+  "leaks": {
+   "m4_quarterly": 2
+  },
+  "examples": [
+   {
+    "series": 399,
+    "gift": "m4_quarterly",
+    "gift_series": 8257,
+    "offset": 22,
+    "aligned_windows": 10
+   },
+   {
+    "series": 638,
+    "gift": "m4_quarterly",
+    "gift_series": 18385,
+    "offset": -24,
+    "aligned_windows": 8
+   }
+  ],
+  "leaking_series": [
+   399,
+   638
+  ]
+ },
+ {
+  "subset": "monash_m3_yearly",
+  "series": 645,
+  "leaks": {
+   "m4_yearly": 1
+  },
+  "examples": [
+   {
+    "series": 208,
+    "gift": "m4_yearly",
+    "gift_series": 14733,
+    "offset": 11,
+    "aligned_windows": 27
+   }
+  ],
+  "leaking_series": [
+   208
+  ]
+ },
+ {
+  "subset": "nn5_daily_with_missing",
+  "series": 111,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "nn5_weekly",
+  "series": 111,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "oikolab_weather",
+  "series": 8,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "pdb",
+  "series": 1,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "pedestrian_counts",
+  "series": 66,
+  "leaks": {
+   "m4_hourly": 1
+  },
+  "examples": [
+   {
+    "series": 37,
+    "gift": "m4_hourly",
+    "gift_series": 160,
+    "offset": 0,
+    "aligned_windows": 9
+   }
+  ],
+  "leaking_series": [
+   37
+  ]
+ },
+ {
+  "subset": "project_tycho",
+  "series": 1258,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "residential_load_power",
+  "series": 813,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "residential_pv_power",
+  "series": 699,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "rideshare_with_missing",
+  "series": 2304,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "sceaux",
+  "series": 1,
+  "leaks": {
+   "m4_daily": 1
+  },
+  "examples": [
+   {
+    "series": 0,
+    "gift": "m4_daily",
+    "gift_series": 3,
+    "offset": -2714,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   0
+  ]
+ },
+ {
+  "subset": "smart",
+  "series": 5,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "solar_power",
+  "series": 1,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "spain",
+  "series": 1,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "subseasonal",
+  "series": 3448,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "subseasonal_precip",
+  "series": 862,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "sunspot_with_missing",
+  "series": 1,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "taxi_30min",
+  "series": 67984,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "tourism_monthly",
+  "series": 366,
+  "leaks": {
+   "m4_monthly": 30
+  },
+  "examples": [
+   {
+    "series": 53,
+    "gift": "m4_monthly",
+    "gift_series": 31646,
+    "offset": -132,
+    "aligned_windows": 27
+   },
+   {
+    "series": 109,
+    "gift": "m4_monthly",
+    "gift_series": 31665,
+    "offset": 0,
+    "aligned_windows": 139
+   },
+   {
+    "series": 112,
+    "gift": "m4_monthly",
+    "gift_series": 31241,
+    "offset": 0,
+    "aligned_windows": 154
+   }
+  ],
+  "leaking_series": [
+   53,
+   109,
+   112,
+   114,
+   118,
+   119,
+   120,
+   122,
+   123,
+   126,
+   128,
+   136,
+   137,
+   138,
+   143,
+   146,
+   147,
+   149,
+   150,
+   152,
+   154,
+   155,
+   157,
+   158,
+   171,
+   172,
+   173,
+   175,
+   177,
+   179
+  ]
+ },
+ {
+  "subset": "tourism_quarterly",
+  "series": 427,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "tourism_yearly",
+  "series": 419,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "traffic_hourly",
+  "series": 862,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "traffic_weekly",
+  "series": 862,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "uber_tlc_daily",
+  "series": 262,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "uber_tlc_hourly",
+  "series": 262,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "vehicle_trips_with_missing",
+  "series": 319,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "weather",
+  "series": 3010,
+  "leaks": {
+   "temperature_rain_with_missing": 693
+  },
+  "examples": [
+   {
+    "series": 729,
+    "gift": "temperature_rain_with_missing",
+    "gift_series": 23031,
+    "offset": -2679,
+    "aligned_windows": 18
+   },
+   {
+    "series": 730,
+    "gift": "temperature_rain_with_missing",
+    "gift_series": 22879,
+    "offset": -7062,
+    "aligned_windows": 14
+   },
+   {
+    "series": 744,
+    "gift": "temperature_rain_with_missing",
+    "gift_series": 22651,
+    "offset": -9253,
+    "aligned_windows": 6
+   }
+  ],
+  "leaking_series": [
+   729,
+   730,
+   744,
+   748,
+   753,
+   757,
+   761,
+   762,
+   765,
+   769,
+   774,
+   776,
+   777,
+   784,
+   790,
+   791,
+   792,
+   793,
+   798,
+   799,
+   803,
+   804,
+   805,
+   806,
+   810,
+   811,
+   813,
+   817,
+   823,
+   826,
+   831,
+   833,
+   834,
+   843,
+   845,
+   849,
+   851,
+   854,
+   858,
+   859,
+   861,
+   862,
+   863,
+   871,
+   875,
+   879,
+   888,
+   890,
+   891,
+   892,
+   902,
+   908,
+   910,
+   912,
+   919,
+   920,
+   921,
+   925,
+   928,
+   929,
+   933,
+   937,
+   942,
+   944,
+   951,
+   952,
+   958,
+   959,
+   961,
+   962,
+   963,
+   972,
+   976,
+   978,
+   988,
+   994,
+   997,
+   1005,
+   1008,
+   1019,
+   1020,
+   1022,
+   1024,
+   1026,
+   1028,
+   1031,
+   1032,
+   1033,
+   1037,
+   1043,
+   1045,
+   1047,
+   1052,
+   1069,
+   1073,
+   1078,
+   1079,
+   1081,
+   1083,
+   1084,
+   1088,
+   1090,
+   1091,
+   1095,
+   1096,
+   1100,
+   1102,
+   1105,
+   1106,
+   1107,
+   1108,
+   1113,
+   1114,
+   1115,
+   1116,
+   1122,
+   1123,
+   1125,
+   1127,
+   1133,
+   1138,
+   1145,
+   1146,
+   1147,
+   1152,
+   1153,
+   1155,
+   1156,
+   1162,
+   1165,
+   1167,
+   1170,
+   1174,
+   1177,
+   1178,
+   1180,
+   1182,
+   1185,
+   1187,
+   1190,
+   1194,
+   1195,
+   1196,
+   1197,
+   1198,
+   1200,
+   1202,
+   1203,
+   1206,
+   1208,
+   1209,
+   1210,
+   1212,
+   1216,
+   1219,
+   1220,
+   1225,
+   1226,
+   1227,
+   1228,
+   1229,
+   1230,
+   1231,
+   1233,
+   1234,
+   1238,
+   1239,
+   1242,
+   1244,
+   1247,
+   1249,
+   1250,
+   1254,
+   1255,
+   1256,
+   1258,
+   1260,
+   1261,
+   1265,
+   1267,
+   1272,
+   1273,
+   1277,
+   1280,
+   1285,
+   1286,
+   1287,
+   1289,
+   1290,
+   1291,
+   1292,
+   1294,
+   1295,
+   1296,
+   1298,
+   1299,
+   1300,
+   1301,
+   1303,
+   1304,
+   1306,
+   1307,
+   1308,
+   1309,
+   1312,
+   1315,
+   1318,
+   1319,
+   1320,
+   1321,
+   1325,
+   1326,
+   1328,
+   1331,
+   1332,
+   1333,
+   1340,
+   1345,
+   1347,
+   1350,
+   1351,
+   1356,
+   1358,
+   1360,
+   1361,
+   1363,
+   1364,
+   1366,
+   1367,
+   1370,
+   1373,
+   1374,
+   1376,
+   1381,
+   1385,
+   1386,
+   1387,
+   1390,
+   1391,
+   1392,
+   1393,
+   1394,
+   1397,
+   1398,
+   1399,
+   1400,
+   1401,
+   1402,
+   1403,
+   1404,
+   1405,
+   1407,
+   1408,
+   1412,
+   1415,
+   1416,
+   1417,
+   1419,
+   1420,
+   1428,
+   1431,
+   1433,
+   1436,
+   1439,
+   1440,
+   1443,
+   1444,
+   1445,
+   1452,
+   1457,
+   1458,
+   1460,
+   1464,
+   1465,
+   1466,
+   1468,
+   1469,
+   1477,
+   1478,
+   1479,
+   1480,
+   1482,
+   1487,
+   1490,
+   1492,
+   1494,
+   1496,
+   1500,
+   1501,
+   1502,
+   1504,
+   1505,
+   1507,
+   1509,
+   1510,
+   1511,
+   1512,
+   1513,
+   1515,
+   1517,
+   1520,
+   1521,
+   1522,
+   1524,
+   1525,
+   1528,
+   1530,
+   1531,
+   1532,
+   1538,
+   1539,
+   1540,
+   1541,
+   1543,
+   1544,
+   1545,
+   1546,
+   1547,
+   1551,
+   1552,
+   1553,
+   1554,
+   1555,
+   1556,
+   1558,
+   1559,
+   1560,
+   1561,
+   1562,
+   1563,
+   1564,
+   1565,
+   1567,
+   1569,
+   1571,
+   1572,
+   1574,
+   1576,
+   1579,
+   1581,
+   1582,
+   1585,
+   1586,
+   1589,
+   1591,
+   1593,
+   1597,
+   1599,
+   1600,
+   1602,
+   1604,
+   1605,
+   1606,
+   1607,
+   1608,
+   1609,
+   1610,
+   1611,
+   1614,
+   1617,
+   1618,
+   1619,
+   1623,
+   1624,
+   1626,
+   1627,
+   1629,
+   1631,
+   1632,
+   1633,
+   1636,
+   1638,
+   1639,
+   1640,
+   1641,
+   1643,
+   1645,
+   1650,
+   1653,
+   1654,
+   1655,
+   1656,
+   1657,
+   1658,
+   1659,
+   1660,
+   1662,
+   1667,
+   1668,
+   1669,
+   1672,
+   1673,
+   1674,
+   1675,
+   1676,
+   1677,
+   1679,
+   1680,
+   1681,
+   1682,
+   1684,
+   1685,
+   1688,
+   1690,
+   1691,
+   1692,
+   1695,
+   1697,
+   1698,
+   1699,
+   1701,
+   1705,
+   1706,
+   1707,
+   1708,
+   1709,
+   1710,
+   1714,
+   1715,
+   1716,
+   1717,
+   1719,
+   1721,
+   1722,
+   1723,
+   1724,
+   1725,
+   1726,
+   1728,
+   1733,
+   1734,
+   1735,
+   1736,
+   1737,
+   1738,
+   1740,
+   1741,
+   1744,
+   1745,
+   1747,
+   1751,
+   1752,
+   1755,
+   1758,
+   1760,
+   1764,
+   1765,
+   1766,
+   1767,
+   1768,
+   1769,
+   1771,
+   1772,
+   1773,
+   1774,
+   1775,
+   1778,
+   1779,
+   1780,
+   1781,
+   1784,
+   1785,
+   1789,
+   1790,
+   1791,
+   1792,
+   1793,
+   1794,
+   1795,
+   1797,
+   1799,
+   1800,
+   1803,
+   1804,
+   1805,
+   1808,
+   1811,
+   1813,
+   1814,
+   1815,
+   1816,
+   1819,
+   1820,
+   1822,
+   1824,
+   1825,
+   1826,
+   1827,
+   1828,
+   1830,
+   1831,
+   1832,
+   1835,
+   1837,
+   1838,
+   1839,
+   1840,
+   1842,
+   1843,
+   1846,
+   1847,
+   1848,
+   1849,
+   1851,
+   1852,
+   1853,
+   1854,
+   1855,
+   1859,
+   1860,
+   1861,
+   1862,
+   1863,
+   1865,
+   1869,
+   1870,
+   1872,
+   1873,
+   1874,
+   1876,
+   1877,
+   1880,
+   1882,
+   1883,
+   1885,
+   1886,
+   1892,
+   1893,
+   1894,
+   1897,
+   1899,
+   1900,
+   1901,
+   1902,
+   1903,
+   1905,
+   1909,
+   1912,
+   1913,
+   1914,
+   1915,
+   1917,
+   1921,
+   1924,
+   1925,
+   1927,
+   1929,
+   1932,
+   1934,
+   1937,
+   1941,
+   1942,
+   1943,
+   1944,
+   1945,
+   1947,
+   1949,
+   1950,
+   1953,
+   1955,
+   1956,
+   1958,
+   1962,
+   1963,
+   1965,
+   1966,
+   1971,
+   1972,
+   1973,
+   1974,
+   1975,
+   1976,
+   1977,
+   1979,
+   1980,
+   1984,
+   1985,
+   1988,
+   1990,
+   1993,
+   1995,
+   1996,
+   2000,
+   2001,
+   2002,
+   2004,
+   2006,
+   2007,
+   2011,
+   2013,
+   2018,
+   2019,
+   2023,
+   2026,
+   2027,
+   2031,
+   2032,
+   2033,
+   2035,
+   2036,
+   2037,
+   2038,
+   2040,
+   2041,
+   2042,
+   2044,
+   2045,
+   2046,
+   2047,
+   2048,
+   2049,
+   2050,
+   2051,
+   2052,
+   2053,
+   2054,
+   2055,
+   2058,
+   2061,
+   2063,
+   2064,
+   2065,
+   2066,
+   2067,
+   2071,
+   2072,
+   2074,
+   2077,
+   2078,
+   2079,
+   2086,
+   2091,
+   2093,
+   2096,
+   2097,
+   2099,
+   2102,
+   2104,
+   2106,
+   2107,
+   2108,
+   2109,
+   2110,
+   2112,
+   2113,
+   2116,
+   2119,
+   2120,
+   2122,
+   2127,
+   2131,
+   2132,
+   2133,
+   2136,
+   2137,
+   2138,
+   2139,
+   2140,
+   2143,
+   2144,
+   2145,
+   2146,
+   2147,
+   2148,
+   2149,
+   2150,
+   2151,
+   2153,
+   2154,
+   2158,
+   2161,
+   2162,
+   2163,
+   2165,
+   2166,
+   2174,
+   2177,
+   2179,
+   2182,
+   2185,
+   2186,
+   2189,
+   2190,
+   2191,
+   2198,
+   2203,
+   2204,
+   2206,
+   2210,
+   2211,
+   2212,
+   2214,
+   2215
+  ]
+ },
+ {
+  "subset": "wiki-rolling_nips",
+  "series": 47675,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "wind_farms_with_missing",
+  "series": 337,
+  "leaks": {
+   "m4_monthly": 13,
+   "m4_daily": 4,
+   "m4_yearly": 1
+  },
+  "examples": [
+   {
+    "series": 209,
+    "gift": "m4_monthly",
+    "gift_series": 7703,
+    "offset": -240903,
+    "aligned_windows": 8
+   },
+   {
+    "series": 226,
+    "gift": "m4_monthly",
+    "gift_series": 7703,
+    "offset": -83905,
+    "aligned_windows": 8
+   },
+   {
+    "series": 230,
+    "gift": "m4_daily",
+    "gift_series": 3,
+    "offset": -191004,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   209,
+   226,
+   230,
+   233,
+   237,
+   244,
+   254,
+   255,
+   256,
+   260,
+   270,
+   271,
+   272,
+   281,
+   282,
+   283,
+   298,
+   309
+  ]
+ },
+ {
+  "subset": "wind_power",
+  "series": 1,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ }
+]

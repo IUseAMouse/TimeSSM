@@ -1,0 +1,2488 @@
+[
+ {
+  "subset": "read_census_permits_place_M_x12_p0",
+  "series": 54782,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_census_permits_place_M_x12_p1",
+  "series": 54782,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_census_permits_place_M_x12_p10",
+  "series": 54782,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_census_permits_place_M_x12_p11",
+  "series": 54782,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_census_permits_place_M_x12_p2",
+  "series": 54782,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_census_permits_place_M_x12_p3",
+  "series": 54782,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_census_permits_place_M_x12_p4",
+  "series": 54782,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_census_permits_place_M_x12_p5",
+  "series": 54782,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_census_permits_place_M_x12_p6",
+  "series": 54782,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_census_permits_place_M_x12_p7",
+  "series": 54782,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_census_permits_place_M_x12_p8",
+  "series": 54782,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_census_permits_place_M_x12_p9",
+  "series": 54782,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_census_permits_place_M_x3_p0",
+  "series": 54782,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_census_permits_place_M_x3_p1",
+  "series": 54782,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_census_permits_place_M_x3_p2",
+  "series": 54782,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_12_x12_p0",
+  "series": 57,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_12_x12_p1",
+  "series": 57,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_12_x12_p10",
+  "series": 57,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_12_x12_p11",
+  "series": 57,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_12_x12_p2",
+  "series": 57,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_12_x12_p3",
+  "series": 57,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_12_x12_p4",
+  "series": 57,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_12_x12_p5",
+  "series": 57,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_12_x12_p6",
+  "series": 57,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_12_x12_p7",
+  "series": 57,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_12_x12_p8",
+  "series": 57,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_12_x12_p9",
+  "series": 57,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_12_x3_p0",
+  "series": 57,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_12_x3_p1",
+  "series": 57,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_12_x3_p2",
+  "series": 57,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_6_x12_p0",
+  "series": 15,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_6_x12_p1",
+  "series": 15,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_6_x12_p10",
+  "series": 15,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_6_x12_p11",
+  "series": 15,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_6_x12_p2",
+  "series": 15,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_6_x12_p3",
+  "series": 15,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_6_x12_p4",
+  "series": 15,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_6_x12_p5",
+  "series": 15,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_6_x12_p6",
+  "series": 15,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_6_x12_p7",
+  "series": 15,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_6_x12_p8",
+  "series": 15,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_6_x12_p9",
+  "series": 15,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_6_x3_p0",
+  "series": 15,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_6_x3_p1",
+  "series": 15,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_cif_2016_6_x3_p2",
+  "series": 15,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eia_M_x12_p0",
+  "series": 49922,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eia_M_x12_p1",
+  "series": 49922,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eia_M_x12_p10",
+  "series": 49922,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eia_M_x12_p11",
+  "series": 49922,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eia_M_x12_p2",
+  "series": 49922,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eia_M_x12_p3",
+  "series": 49922,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eia_M_x12_p4",
+  "series": 49922,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eia_M_x12_p5",
+  "series": 49922,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eia_M_x12_p6",
+  "series": 49922,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eia_M_x12_p7",
+  "series": 49922,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eia_M_x12_p8",
+  "series": 49922,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eia_M_x12_p9",
+  "series": 49922,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eia_M_x3_p0",
+  "series": 49922,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eia_M_x3_p1",
+  "series": 49922,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eia_M_x3_p2",
+  "series": 49922,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eia_Q_x4_p0",
+  "series": 18842,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eia_Q_x4_p1",
+  "series": 18842,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eia_Q_x4_p2",
+  "series": 18842,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eia_Q_x4_p3",
+  "series": 18842,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_bulk_m_x12_p0",
+  "series": 686179,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_bulk_m_x12_p1",
+  "series": 686179,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_bulk_m_x12_p10",
+  "series": 686179,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_bulk_m_x12_p11",
+  "series": 686179,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_bulk_m_x12_p2",
+  "series": 686179,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_bulk_m_x12_p3",
+  "series": 686179,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_bulk_m_x12_p4",
+  "series": 686179,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_bulk_m_x12_p5",
+  "series": 686179,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_bulk_m_x12_p6",
+  "series": 686179,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_bulk_m_x12_p7",
+  "series": 686179,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_bulk_m_x12_p8",
+  "series": 686179,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_bulk_m_x12_p9",
+  "series": 686179,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_bulk_m_x3_p0",
+  "series": 686179,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_bulk_m_x3_p1",
+  "series": 686179,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_bulk_m_x3_p2",
+  "series": 686179,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_bulk_q_x4_p0",
+  "series": 4642854,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_bulk_q_x4_p1",
+  "series": 4642854,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_bulk_q_x4_p2",
+  "series": 4642854,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_bulk_q_x4_p3",
+  "series": 4642854,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_gdp_q_x4_p0",
+  "series": 1436,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_gdp_q_x4_p1",
+  "series": 1436,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_gdp_q_x4_p2",
+  "series": 1436,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_gdp_q_x4_p3",
+  "series": 1436,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_sts_m_x12_p0",
+  "series": 12888,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_sts_m_x12_p1",
+  "series": 12888,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_sts_m_x12_p10",
+  "series": 12888,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_sts_m_x12_p11",
+  "series": 12888,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_sts_m_x12_p2",
+  "series": 12888,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_sts_m_x12_p3",
+  "series": 12888,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_sts_m_x12_p4",
+  "series": 12888,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_sts_m_x12_p5",
+  "series": 12888,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_sts_m_x12_p6",
+  "series": 12888,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_sts_m_x12_p7",
+  "series": 12888,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_sts_m_x12_p8",
+  "series": 12888,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_sts_m_x12_p9",
+  "series": 12888,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_sts_m_x3_p0",
+  "series": 12888,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_sts_m_x3_p1",
+  "series": 12888,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_eurostat_sts_m_x3_p2",
+  "series": 12888,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_faostat_prices_M_x12_p0",
+  "series": 3734,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_faostat_prices_M_x12_p1",
+  "series": 3734,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_faostat_prices_M_x12_p10",
+  "series": 3734,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_faostat_prices_M_x12_p11",
+  "series": 3734,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_faostat_prices_M_x12_p2",
+  "series": 3734,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_faostat_prices_M_x12_p3",
+  "series": 3734,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_faostat_prices_M_x12_p4",
+  "series": 3734,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_faostat_prices_M_x12_p5",
+  "series": 3734,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_faostat_prices_M_x12_p6",
+  "series": 3734,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_faostat_prices_M_x12_p7",
+  "series": 3734,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_faostat_prices_M_x12_p8",
+  "series": 3734,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_faostat_prices_M_x12_p9",
+  "series": 3734,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_faostat_prices_M_x3_p0",
+  "series": 3734,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_faostat_prices_M_x3_p1",
+  "series": 3734,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_faostat_prices_M_x3_p2",
+  "series": 3734,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_fred_md_x12_p0",
+  "series": 59,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_fred_md_x12_p1",
+  "series": 59,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_fred_md_x12_p10",
+  "series": 59,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_fred_md_x12_p11",
+  "series": 59,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_fred_md_x12_p2",
+  "series": 59,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_fred_md_x12_p3",
+  "series": 59,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_fred_md_x12_p4",
+  "series": 59,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_fred_md_x12_p5",
+  "series": 59,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_fred_md_x12_p6",
+  "series": 59,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_fred_md_x12_p7",
+  "series": 59,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_fred_md_x12_p8",
+  "series": 59,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_fred_md_x12_p9",
+  "series": 59,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_fred_md_x3_p0",
+  "series": 59,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_fred_md_x3_p1",
+  "series": 59,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_fred_md_x3_p2",
+  "series": 59,
+  "leaks": {
+   "fred_qd_2025": 4
+  },
+  "examples": [
+   {
+    "series": 12,
+    "gift": "fred_qd_2025",
+    "gift_series": 34,
+    "offset": 0,
+    "aligned_windows": 13
+   },
+   {
+    "series": 14,
+    "gift": "fred_qd_2025",
+    "gift_series": 49,
+    "offset": 0,
+    "aligned_windows": 57
+   },
+   {
+    "series": 15,
+    "gift": "fred_qd_2025",
+    "gift_series": 45,
+    "offset": 0,
+    "aligned_windows": 17
+   }
+  ],
+  "leaking_series": [
+   12,
+   14,
+   15,
+   50
+  ]
+ },
+ {
+  "subset": "read_gml_flask_M_x12_p0",
+  "series": 521,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_gml_flask_M_x12_p1",
+  "series": 521,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_gml_flask_M_x12_p10",
+  "series": 521,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_gml_flask_M_x12_p11",
+  "series": 521,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_gml_flask_M_x12_p2",
+  "series": 521,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_gml_flask_M_x12_p3",
+  "series": 521,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_gml_flask_M_x12_p4",
+  "series": 521,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_gml_flask_M_x12_p5",
+  "series": 521,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_gml_flask_M_x12_p6",
+  "series": 521,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_gml_flask_M_x12_p7",
+  "series": 521,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_gml_flask_M_x12_p8",
+  "series": 521,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_gml_flask_M_x12_p9",
+  "series": 521,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_gml_flask_M_x3_p0",
+  "series": 521,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_gml_flask_M_x3_p1",
+  "series": 521,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_gml_flask_M_x3_p2",
+  "series": 521,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_godaddy_x12_p0",
+  "series": 6270,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_godaddy_x12_p1",
+  "series": 6270,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_godaddy_x12_p10",
+  "series": 6270,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_godaddy_x12_p11",
+  "series": 6270,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_godaddy_x12_p2",
+  "series": 6270,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_godaddy_x12_p3",
+  "series": 6270,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_godaddy_x12_p4",
+  "series": 6270,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_godaddy_x12_p5",
+  "series": 6270,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_godaddy_x12_p6",
+  "series": 6270,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_godaddy_x12_p7",
+  "series": 6270,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_godaddy_x12_p8",
+  "series": 6270,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_godaddy_x12_p9",
+  "series": 6270,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_godaddy_x3_p0",
+  "series": 6270,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_godaddy_x3_p1",
+  "series": 6270,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_godaddy_x3_p2",
+  "series": 6270,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_m1_monthly_x12_p0",
+  "series": 612,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_m1_monthly_x12_p1",
+  "series": 612,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_m1_monthly_x12_p10",
+  "series": 612,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_m1_monthly_x12_p11",
+  "series": 612,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_m1_monthly_x12_p2",
+  "series": 612,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_m1_monthly_x12_p3",
+  "series": 612,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_m1_monthly_x12_p4",
+  "series": 612,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_m1_monthly_x12_p5",
+  "series": 612,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_m1_monthly_x12_p6",
+  "series": 612,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_m1_monthly_x12_p7",
+  "series": 612,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_m1_monthly_x12_p8",
+  "series": 612,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_m1_monthly_x12_p9",
+  "series": 612,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_m1_monthly_x3_p0",
+  "series": 612,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_m1_monthly_x3_p1",
+  "series": 612,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_m1_monthly_x3_p2",
+  "series": 612,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_m1_quarterly_x4_p0",
+  "series": 198,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_m1_quarterly_x4_p1",
+  "series": 198,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_m1_quarterly_x4_p2",
+  "series": 198,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_m1_quarterly_x4_p3",
+  "series": 198,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_monthly_x12_p0",
+  "series": 1409,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_monthly_x12_p1",
+  "series": 1409,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_monthly_x12_p10",
+  "series": 1409,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_monthly_x12_p11",
+  "series": 1409,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_monthly_x12_p2",
+  "series": 1409,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_monthly_x12_p3",
+  "series": 1409,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_monthly_x12_p4",
+  "series": 1409,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_monthly_x12_p5",
+  "series": 1409,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_monthly_x12_p6",
+  "series": 1409,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_monthly_x12_p7",
+  "series": 1409,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_monthly_x12_p8",
+  "series": 1409,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_monthly_x12_p9",
+  "series": 1409,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_monthly_x3_p0",
+  "series": 1409,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_monthly_x3_p1",
+  "series": 1409,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_monthly_x3_p2",
+  "series": 1409,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_other_x4_p0",
+  "series": 174,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_other_x4_p1",
+  "series": 174,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_other_x4_p2",
+  "series": 174,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_other_x4_p3",
+  "series": 174,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_quarterly_x4_p0",
+  "series": 753,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_quarterly_x4_p1",
+  "series": 753,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_quarterly_x4_p2",
+  "series": 753,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_monash_m3_quarterly_x4_p3",
+  "series": 753,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_nass_prices_M_x12_p0",
+  "series": 1610,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_nass_prices_M_x12_p1",
+  "series": 1610,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_nass_prices_M_x12_p10",
+  "series": 1610,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_nass_prices_M_x12_p11",
+  "series": 1610,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_nass_prices_M_x12_p2",
+  "series": 1610,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_nass_prices_M_x12_p3",
+  "series": 1610,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_nass_prices_M_x12_p4",
+  "series": 1610,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_nass_prices_M_x12_p5",
+  "series": 1610,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_nass_prices_M_x12_p6",
+  "series": 1610,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_nass_prices_M_x12_p7",
+  "series": 1610,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_nass_prices_M_x12_p8",
+  "series": 1610,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_nass_prices_M_x12_p9",
+  "series": 1610,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_nass_prices_M_x3_p0",
+  "series": 1610,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_nass_prices_M_x3_p1",
+  "series": 1610,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_nass_prices_M_x3_p2",
+  "series": 1610,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_ntd_ridership_M_x12_p0",
+  "series": 8648,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_ntd_ridership_M_x12_p1",
+  "series": 8648,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_ntd_ridership_M_x12_p10",
+  "series": 8648,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_ntd_ridership_M_x12_p11",
+  "series": 8648,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_ntd_ridership_M_x12_p2",
+  "series": 8648,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_ntd_ridership_M_x12_p3",
+  "series": 8648,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_ntd_ridership_M_x12_p4",
+  "series": 8648,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_ntd_ridership_M_x12_p5",
+  "series": 8648,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_ntd_ridership_M_x12_p6",
+  "series": 8648,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_ntd_ridership_M_x12_p7",
+  "series": 8648,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_ntd_ridership_M_x12_p8",
+  "series": 8648,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_ntd_ridership_M_x12_p9",
+  "series": 8648,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_ntd_ridership_M_x3_p0",
+  "series": 8648,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_ntd_ridership_M_x3_p1",
+  "series": 8648,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_ntd_ridership_M_x3_p2",
+  "series": 8648,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_opendengue_M_x12_p0",
+  "series": 5279,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_opendengue_M_x12_p1",
+  "series": 5279,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_opendengue_M_x12_p10",
+  "series": 5279,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_opendengue_M_x12_p11",
+  "series": 5279,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_opendengue_M_x12_p2",
+  "series": 5279,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_opendengue_M_x12_p3",
+  "series": 5279,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_opendengue_M_x12_p4",
+  "series": 5279,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_opendengue_M_x12_p5",
+  "series": 5279,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_opendengue_M_x12_p6",
+  "series": 5279,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_opendengue_M_x12_p7",
+  "series": 5279,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_opendengue_M_x12_p8",
+  "series": 5279,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_opendengue_M_x12_p9",
+  "series": 5279,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_opendengue_M_x3_p0",
+  "series": 5279,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_opendengue_M_x3_p1",
+  "series": 5279,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_opendengue_M_x3_p2",
+  "series": 5279,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_bulk_M_x12_p0",
+  "series": 737257,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_bulk_M_x12_p1",
+  "series": 737257,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_bulk_M_x12_p10",
+  "series": 737257,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_bulk_M_x12_p11",
+  "series": 737257,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_bulk_M_x12_p2",
+  "series": 737257,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_bulk_M_x12_p3",
+  "series": 737257,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_bulk_M_x12_p4",
+  "series": 737257,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_bulk_M_x12_p5",
+  "series": 737257,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_bulk_M_x12_p6",
+  "series": 737257,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_bulk_M_x12_p7",
+  "series": 737257,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_bulk_M_x12_p8",
+  "series": 737257,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_bulk_M_x12_p9",
+  "series": 737257,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_bulk_M_x3_p0",
+  "series": 737257,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_bulk_M_x3_p1",
+  "series": 737257,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_bulk_M_x3_p2",
+  "series": 737257,
+  "leaks": {
+   "fred_qd_2025": 3
+  },
+  "examples": [
+   {
+    "series": 650796,
+    "gift": "fred_qd_2025",
+    "gift_series": 21,
+    "offset": -20,
+    "aligned_windows": 5
+   },
+   {
+    "series": 650807,
+    "gift": "fred_qd_2025",
+    "gift_series": 22,
+    "offset": -20,
+    "aligned_windows": 13
+   },
+   {
+    "series": 650810,
+    "gift": "fred_qd_2025",
+    "gift_series": 27,
+    "offset": -20,
+    "aligned_windows": 6
+   }
+  ],
+  "leaking_series": [
+   650796,
+   650807,
+   650810
+  ]
+ },
+ {
+  "subset": "read_statcan_bulk_Q_x4_p0",
+  "series": 166897,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_bulk_Q_x4_p1",
+  "series": 166897,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_bulk_Q_x4_p2",
+  "series": 166897,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_bulk_Q_x4_p3",
+  "series": 166897,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_m_x12_p0",
+  "series": 3749,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_m_x12_p1",
+  "series": 3749,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_m_x12_p10",
+  "series": 3749,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_m_x12_p11",
+  "series": 3749,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_m_x12_p2",
+  "series": 3749,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_m_x12_p3",
+  "series": 3749,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_m_x12_p4",
+  "series": 3749,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_m_x12_p5",
+  "series": 3749,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_m_x12_p6",
+  "series": 3749,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_m_x12_p7",
+  "series": 3749,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_m_x12_p8",
+  "series": 3749,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_m_x12_p9",
+  "series": 3749,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_m_x3_p0",
+  "series": 3749,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_m_x3_p1",
+  "series": 3749,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_statcan_m_x3_p2",
+  "series": 3749,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_tourism_monthly_x12_p0",
+  "series": 336,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_tourism_monthly_x12_p1",
+  "series": 336,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_tourism_monthly_x12_p10",
+  "series": 336,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_tourism_monthly_x12_p11",
+  "series": 336,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_tourism_monthly_x12_p2",
+  "series": 336,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_tourism_monthly_x12_p3",
+  "series": 336,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_tourism_monthly_x12_p4",
+  "series": 336,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_tourism_monthly_x12_p5",
+  "series": 336,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_tourism_monthly_x12_p6",
+  "series": 336,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_tourism_monthly_x12_p7",
+  "series": 336,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_tourism_monthly_x12_p8",
+  "series": 336,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_tourism_monthly_x12_p9",
+  "series": 336,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_tourism_monthly_x3_p0",
+  "series": 336,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_tourism_monthly_x3_p1",
+  "series": 336,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_tourism_monthly_x3_p2",
+  "series": 336,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_tourism_quarterly_x4_p0",
+  "series": 427,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_tourism_quarterly_x4_p1",
+  "series": 427,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_tourism_quarterly_x4_p2",
+  "series": 427,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_tourism_quarterly_x4_p3",
+  "series": 427,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_district_M_x12_p0",
+  "series": 5707,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_district_M_x12_p1",
+  "series": 5707,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_district_M_x12_p10",
+  "series": 5707,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_district_M_x12_p11",
+  "series": 5707,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_district_M_x12_p2",
+  "series": 5707,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_district_M_x12_p3",
+  "series": 5707,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_district_M_x12_p4",
+  "series": 5707,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_district_M_x12_p5",
+  "series": 5707,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_district_M_x12_p6",
+  "series": 5707,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_district_M_x12_p7",
+  "series": 5707,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_district_M_x12_p8",
+  "series": 5707,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_district_M_x12_p9",
+  "series": 5707,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_district_M_x3_p0",
+  "series": 5707,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_district_M_x3_p1",
+  "series": 5707,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_district_M_x3_p2",
+  "series": 5707,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_force_M_x12_p0",
+  "series": 720,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_force_M_x12_p1",
+  "series": 720,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_force_M_x12_p10",
+  "series": 720,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_force_M_x12_p11",
+  "series": 720,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_force_M_x12_p2",
+  "series": 720,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_force_M_x12_p3",
+  "series": 720,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_force_M_x12_p4",
+  "series": 720,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_force_M_x12_p5",
+  "series": 720,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_force_M_x12_p6",
+  "series": 720,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_force_M_x12_p7",
+  "series": 720,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_force_M_x12_p8",
+  "series": 720,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_force_M_x12_p9",
+  "series": 720,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_force_M_x3_p0",
+  "series": 720,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_force_M_x3_p1",
+  "series": 720,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_uk_crime_force_M_x3_p2",
+  "series": 720,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_wfp_food_prices_M_x12_p0",
+  "series": 51157,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_wfp_food_prices_M_x12_p1",
+  "series": 51157,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_wfp_food_prices_M_x12_p10",
+  "series": 51157,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_wfp_food_prices_M_x12_p11",
+  "series": 51157,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_wfp_food_prices_M_x12_p2",
+  "series": 51157,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_wfp_food_prices_M_x12_p3",
+  "series": 51157,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_wfp_food_prices_M_x12_p4",
+  "series": 51157,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_wfp_food_prices_M_x12_p5",
+  "series": 51157,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_wfp_food_prices_M_x12_p6",
+  "series": 51157,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_wfp_food_prices_M_x12_p7",
+  "series": 51157,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_wfp_food_prices_M_x12_p8",
+  "series": 51157,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_wfp_food_prices_M_x12_p9",
+  "series": 51157,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_wfp_food_prices_M_x3_p0",
+  "series": 51157,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_wfp_food_prices_M_x3_p1",
+  "series": 51157,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "read_wfp_food_prices_M_x3_p2",
+  "series": 51157,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ }
+]

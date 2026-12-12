@@ -1,0 +1,16 @@
+[
+ {
+  "subset": "fevr_fred_md_2025_2M",
+  "leaks": true,
+  "leaking_series": [
+   3
+  ]
+ },
+ {
+  "subset": "fevr_fred_qd_2025_6M",
+  "leaks": true,
+  "leaking_series": [
+   4
+  ]
+ }
+]

@@ -1,0 +1,74 @@
+[
+ {
+  "subset": "boom_10S",
+  "series": 3514,
+  "leaks": {
+   "SZ_TAXI/15T": 5
+  },
+  "examples": [
+   {
+    "series": 766,
+    "gift": "SZ_TAXI/15T",
+    "gift_series": 94,
+    "offset": -3748,
+    "aligned_windows": 5
+   },
+   {
+    "series": 1125,
+    "gift": "SZ_TAXI/15T",
+    "gift_series": 106,
+    "offset": -8922,
+    "aligned_windows": 5
+   },
+   {
+    "series": 1148,
+    "gift": "SZ_TAXI/15T",
+    "gift_series": 108,
+    "offset": -3966,
+    "aligned_windows": 5
+   }
+  ],
+  "leaking_series": [
+   766,
+   1125,
+   1148,
+   3057,
+   3066
+  ]
+ },
+ {
+  "subset": "boom_30T",
+  "series": 13972,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "boom_5T",
+  "series": 10516,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "boom_D",
+  "series": 7099,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "boom_H",
+  "series": 12225,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "boom_T",
+  "series": 3374,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ }
+]

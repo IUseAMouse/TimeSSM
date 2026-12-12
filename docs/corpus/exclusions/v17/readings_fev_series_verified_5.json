@@ -1,0 +1,475 @@
+[
+ {
+  "subset": "control_fevn_ETT_15T",
+  "series": 14,
+  "leaks": {
+   "ETT_15T": 14
+  },
+  "examples": [
+   {
+    "series": 0,
+    "gift": "ETT_15T",
+    "gift_series": 0,
+    "offset": 0,
+    "aligned_windows": 48938
+   },
+   {
+    "series": 1,
+    "gift": "ETT_15T",
+    "gift_series": 1,
+    "offset": 0,
+    "aligned_windows": 32947
+   },
+   {
+    "series": 2,
+    "gift": "ETT_15T",
+    "gift_series": 2,
+    "offset": 0,
+    "aligned_windows": 31604
+   }
+  ],
+  "leaking_series": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13
+  ]
+ },
+ {
+  "subset": "control_fevn_epf_np",
+  "series": 3,
+  "leaks": {
+   "epf_np": 3
+  },
+  "examples": [
+   {
+    "series": 0,
+    "gift": "epf_np",
+    "gift_series": 1,
+    "offset": 0,
+    "aligned_windows": 42117
+   },
+   {
+    "series": 1,
+    "gift": "epf_np",
+    "gift_series": 2,
+    "offset": 0,
+    "aligned_windows": 47886
+   },
+   {
+    "series": 2,
+    "gift": "epf_np",
+    "gift_series": 0,
+    "offset": 0,
+    "aligned_windows": 43177
+   }
+  ],
+  "leaking_series": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "subset": "fevq_boomlet_1062_7.5T_x2_p0",
+  "series": 21,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1062_7.5T_x2_p1",
+  "series": 21,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1062_7.5T_x4_p0",
+  "series": 21,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1062_7.5T_x4_p1",
+  "series": 21,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1062_7.5T_x4_p2",
+  "series": 21,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1062_7.5T_x4_p3",
+  "series": 21,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1062_7.5T_x8_p0",
+  "series": 21,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1062_7.5T_x8_p1",
+  "series": 21,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1062_7.5T_x8_p2",
+  "series": 21,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1062_7.5T_x8_p3",
+  "series": 21,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1062_7.5T_x8_p4",
+  "series": 21,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1062_7.5T_x8_p5",
+  "series": 21,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1062_7.5T_x8_p6",
+  "series": 21,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1062_7.5T_x8_p7",
+  "series": 21,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1209_7.5T_x2_p0",
+  "series": 53,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1209_7.5T_x2_p1",
+  "series": 53,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1209_7.5T_x4_p0",
+  "series": 53,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1209_7.5T_x4_p1",
+  "series": 53,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1209_7.5T_x4_p2",
+  "series": 53,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1209_7.5T_x4_p3",
+  "series": 53,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1209_7.5T_x8_p0",
+  "series": 53,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1209_7.5T_x8_p1",
+  "series": 53,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1209_7.5T_x8_p2",
+  "series": 53,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1209_7.5T_x8_p3",
+  "series": 53,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1209_7.5T_x8_p4",
+  "series": 53,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1209_7.5T_x8_p5",
+  "series": 53,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1209_7.5T_x8_p6",
+  "series": 53,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1209_7.5T_x8_p7",
+  "series": 53,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1230_7.5T_x2_p0",
+  "series": 23,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1230_7.5T_x2_p1",
+  "series": 23,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1230_7.5T_x4_p0",
+  "series": 23,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1230_7.5T_x4_p1",
+  "series": 23,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1230_7.5T_x4_p2",
+  "series": 23,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1230_7.5T_x4_p3",
+  "series": 23,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1230_7.5T_x8_p0",
+  "series": 23,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1230_7.5T_x8_p1",
+  "series": 23,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1230_7.5T_x8_p2",
+  "series": 23,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1230_7.5T_x8_p3",
+  "series": 23,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1230_7.5T_x8_p4",
+  "series": 23,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1230_7.5T_x8_p5",
+  "series": 23,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1230_7.5T_x8_p6",
+  "series": 23,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1230_7.5T_x8_p7",
+  "series": 23,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1487_7.5T_x2_p0",
+  "series": 54,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1487_7.5T_x2_p1",
+  "series": 54,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1487_7.5T_x4_p0",
+  "series": 54,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1487_7.5T_x4_p1",
+  "series": 54,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1487_7.5T_x4_p2",
+  "series": 54,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1487_7.5T_x4_p3",
+  "series": 54,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1487_7.5T_x8_p0",
+  "series": 54,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1487_7.5T_x8_p1",
+  "series": 54,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1487_7.5T_x8_p2",
+  "series": 54,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1487_7.5T_x8_p3",
+  "series": 54,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1487_7.5T_x8_p4",
+  "series": 54,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1487_7.5T_x8_p5",
+  "series": 54,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1487_7.5T_x8_p6",
+  "series": 54,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ },
+ {
+  "subset": "fevq_boomlet_1487_7.5T_x8_p7",
+  "series": 54,
+  "leaks": {},
+  "examples": [],
+  "leaking_series": []
+ }
+]
