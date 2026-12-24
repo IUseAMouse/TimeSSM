@@ -400,7 +400,7 @@ def trunk_weights(path) -> Dict[str, torch.Tensor]:
     if path.is_dir():
         from safetensors.torch import load_file
         return load_file(str(path / "model.safetensors"))
-    state = torch.load(path, map_location="cpu", weights_only=False)["state_dict"]
+    state = torch.load(path, map_location="cpu", weights_only=True)["state_dict"]
     return {k[len("model."):]: v for k, v in state.items()}
 
 
@@ -410,7 +410,7 @@ def load_grafted(trunk, graft, live: bool = False) -> "ConditionedSSM":
     that trained the trunk as well (training.trunk_lr) carries its own trunk, which replaces
     the published one: that model is no longer the published model on a series alone."""
     from omegaconf import OmegaConf
-    state = torch.load(graft, map_location="cpu", weights_only=False)
+    state = torch.load(graft, map_location="cpu", weights_only=True)
     model = build_from_config(OmegaConf.create(state["config"]))
     model.load_trunk(trunk_weights(trunk))
     model.cond.load_state_dict(state["cond_live" if live else "cond"])
