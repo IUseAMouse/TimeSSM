@@ -5,6 +5,11 @@ checkpoints this repository produces (Lightning format, `model.` prefix):
 the target-encoder copy and the RevIN runtime buffers are skipped, every
 other key must match, and a missing or unexpected key on the model's core
 is an error, never a warning.
+
+A checkpoint is read with `weights_only=True`: tensors and plain containers,
+no code run while unpickling. A full Lightning checkpoint (hyper-parameters,
+loop state) needs `trusted=True`, for a file whose origin is known; the
+safetensors weights of `from_pretrained` need neither.
 """
 
 from typing import Union
@@ -16,9 +21,10 @@ RUNTIME_BUFFERS = (".mean", ".std")
 
 
 def load_checkpoint(model: torch.nn.Module, path: str,
-                    device: Union[str, torch.device] = "cpu") -> torch.nn.Module:
+                    device: Union[str, torch.device] = "cpu",
+                    trusted: bool = False) -> torch.nn.Module:
     device = torch.device(device)
-    checkpoint = torch.load(path, map_location=device, weights_only=False)
+    checkpoint = torch.load(path, map_location=device, weights_only=not trusted)
     state = checkpoint.get("state_dict", checkpoint)
     cleaned = {}
     for key, value in state.items():
