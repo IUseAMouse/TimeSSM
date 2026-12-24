@@ -175,7 +175,7 @@ def main():
     with initialize_config_dir(version_base=None, config_dir=str((HERE / "configs").resolve())):
         cfg = compose(config_name=args.config_name)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = load_checkpoint(create_model_from_config(cfg), args.checkpoint, device).to(device).eval()
+    model = load_checkpoint(create_model_from_config(cfg), args.checkpoint, device, trusted=True).to(device).eval()
     dm = MultiDatasetMonashDataModule(
         data_dir=cfg.data.data_dir, context_length=cfg.model.seq_length,
         prediction_length=cfg.model.prediction_length, datasets=cfg.data.get("datasets_finetune"),

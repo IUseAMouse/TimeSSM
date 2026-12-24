@@ -213,7 +213,7 @@ def load_model(args):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = create_model_from_config(cfg)
     if args.checkpoint != "random":
-        model = load_checkpoint(model, args.checkpoint, device)
+        model = load_checkpoint(model, args.checkpoint, device, trusted=True)
     return model.to(device).eval(), device
 
 

@@ -39,7 +39,7 @@ from timejepa.evaluation.loading import load_checkpoint
 from timessm.model import build_from_config
 with initialize_config_dir(version_base=None, config_dir=os.path.abspath("configs")):
     cfg = compose(config_name=sys.argv[2])
-m = load_checkpoint(build_from_config(cfg), sys.argv[1], torch.device("cuda"))
+m = load_checkpoint(build_from_config(cfg), sys.argv[1], torch.device("cuda"), trusted=True)
 out = m.forecast(50 + torch.randn(2, 1024, 1, device="cuda"), n=256)
 assert torch.isfinite(out["quantiles_denorm"]).all()
 print("   reload + forecast OK:", tuple(out["quantiles_denorm"].shape))
