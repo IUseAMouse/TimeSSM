@@ -16,12 +16,16 @@ quantiles for any horizon in one pass.
 
 | Model | Parameters | GIFT-Eval CRPS | GIFT-Eval MASE | Weights |
 |---|---|---|---|---|
-| **TimeSSM-10M** | 9.98M | **0.4763** | **0.6948** | [IUseAMouse/timessm-10m](https://huggingface.co/IUseAMouse/timessm-10m) |
+| **TimeSSM-2** | 9.62M | **0.4687** | **0.6901** | [IUseAMouse/TimeSSM-2](https://huggingface.co/IUseAMouse/TimeSSM-2) |
+| TimeSSM-10M | 9.98M | 0.4763 | 0.6948 | [IUseAMouse/timessm-10m](https://huggingface.co/IUseAMouse/timessm-10m) |
 | TimeSSM-2.5M | 2.5M | 0.5128 | 0.7544 | [IUseAMouse/timessm-2.5m](https://huggingface.co/IUseAMouse/timessm-2.5m) |
 
 GIFT-Eval, 97 configurations, zero-shot, geometric means of the ratio to the official
-seasonal naive; lower is better. Both models were trained from scratch by one person,
-outside of any lab or company: the 10M in 31 hours on one A100, the 2.5M on three RTX 3090s.
+seasonal naive; lower is better. TimeSSM-2 reads contexts of up to 32,768 points and covariates,
+past and known in advance, and scores 50.49 (SQL skill) on the 100 tasks of fev-bench; its model
+card has its numbers on fev-bench, GIFT-Eval and TIME. The models were trained from scratch by one person, outside of
+any lab or company: TimeSSM-2 in about 216 hours on one A100 40GB, the 10M in 31 hours on one
+A100, the 2.5M on three RTX 3090s.
 
 ## TimeSSM-10M
 
@@ -56,6 +60,37 @@ TimesFM-2.5 (200M) at 0.4903. Compared with other models of its size, it is leve
 sampled every 5 to 15 minutes and behind them on daily and weekly series.
 
 ## How to use
+
+### TimeSSM-2
+
+```bash
+pip install git+https://github.com/IUseAMouse/TimeSSM.git@timessm-2
+```
+
+```python
+import numpy as np
+import timessm
+
+model = timessm.from_pretrained("IUseAMouse/TimeSSM-2")   # or a local directory; device="cuda" to run there
+
+t = np.arange(1024 + 48)
+temperature = 10 + 8 * np.sin(2 * np.pi * t / 24)          # known over the history and the horizon
+load = 50 + 2.0 * temperature[:1024] + np.random.default_rng(0).normal(0, 1, 1024)
+
+quantiles = timessm.forecast(model, load, 48, freq="H", future_covariates=[temperature])
+# [1, 48, 9]: one target, 48 steps, levels 0.1 to 0.9; quantiles[0, :, 4] is the median
+```
+
+`forecast` takes one series, several target rows `[T, L]`, or a list of items; covariates of
+the past (`past_covariates`, observed up to the origin) and known in advance
+(`future_covariates`, over the history and the horizon), numeric or categorical. Its defaults
+are the settings of the published scores: the fan averaged with that of the negated series, and
+the rules of `timessm.rules` (no negative values for a series that never was, whole values for
+counts, the floor or cap a series rests at, zero where a known flag marks a closed day, running
+totals forecast by their increments, counters replayed from their own past, leading zeros read
+as missing). `rules=""` and `flip=False` give the raw output of the network.
+
+### TimeSSM-10M and TimeSSM-2.5M
 
 ```bash
 pip install git+https://github.com/IUseAMouse/TimeSSM.git
