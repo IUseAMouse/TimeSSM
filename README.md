@@ -1,4 +1,4 @@
-![TimeSSM: a 10M-parameter forecaster that chooses its sampling rate](docs/assets/timessm_banner.png)
+![TimeSSM: a 10M-parameter forecaster that chooses its sampling rate](https://raw.githubusercontent.com/IUseAMouse/TimeSSM/timessm-2/docs/assets/timessm_banner.png)
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.8+-red.svg)](https://pytorch.org/)
@@ -33,11 +33,11 @@ Four pairs of a causal S4D layer and causal attention over patches of 16 steps, 
 two shared passes; a context of up to 4096 steps; 9,982,512 parameters. Trained on 13.3
 billion points of public and synthetic series from which every series found in GIFT-Eval
 was removed, by name and by value, and selected on held-out subsets of that corpus, never on
-GIFT-Eval. The model card ([docs/model_card_timessm_10m.md](docs/model_card_timessm_10m.md))
+GIFT-Eval. The model card ([docs/model_card_timessm_10m.md](https://github.com/IUseAMouse/TimeSSM/blob/timessm-2/docs/model_card_timessm_10m.md))
 has the 97 per-configuration numbers; the [technical report](https://doi.org/10.5281/zenodo.24202829) describes the model, its
 training and what did not work.
 
-![TimeSSM-10M: the RateIN layer resamples the context to several rates and sign-flips it, the trunk forecasts each one, and the RateIN layer returns the forecasts to the native grid and mixes them](docs/assets/timessm_10m_architecture.png)
+![TimeSSM-10M: the RateIN layer resamples the context to several rates and sign-flips it, the trunk forecasts each one, and the RateIN layer returns the forecasts to the native grid and mixes them](https://raw.githubusercontent.com/IUseAMouse/TimeSSM/timessm-2/docs/assets/timessm_10m_architecture.png)
 
 *The RateIN layer is the first and the last layer of the model. The trunk holds the 9.98M
 learned weights and runs once per rate and per sign.*
@@ -64,7 +64,7 @@ sampled every 5 to 15 minutes and behind them on daily and weekly series.
 ### TimeSSM-2
 
 ```bash
-pip install git+https://github.com/IUseAMouse/TimeSSM.git@timessm-2
+pip install timessm
 ```
 
 ```python
@@ -93,7 +93,7 @@ as missing). `rules=""` and `flip=False` give the raw output of the network.
 ### TimeSSM-10M and TimeSSM-2.5M
 
 ```bash
-pip install git+https://github.com/IUseAMouse/TimeSSM.git
+pip install timessm
 ```
 
 ```python
@@ -140,7 +140,7 @@ Each config carries every inference setting of its number. Training the 10M:
 scripts/train_patched_loop.sh configs/patched/final.yaml run.name=timessm_10m
 ```
 
-The corpus builders are `scripts/build_*`; [docs/DATA.md](docs/DATA.md) describes the corpus
+The corpus builders are `scripts/build_*`; [docs/DATA.md](https://github.com/IUseAMouse/TimeSSM/blob/timessm-2/docs/DATA.md) describes the corpus
 and how the overlap with GIFT-Eval is checked by value.
 
 ## RateIN

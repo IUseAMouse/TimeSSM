@@ -9,7 +9,7 @@ avec le runbook de TimeJEPA.
 
 ```bash
 export UV_PROJECT_ENVIRONMENT=~/venvs/timessm   # un venv hors de tout dossier synchronisé
-uv sync --extra train --extra dev                # timejepa : checkout voisin ../TimeJEPA, sinon l'URL git
+uv sync --group train --extra dev                # timejepa : checkout voisin ../TimeJEPA, sinon l'URL git
 uv run pytest -q                                 # moins d'une minute sur CPU
 ```
 

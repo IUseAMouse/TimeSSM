@@ -1,20 +1,22 @@
 [project]
 name = "timessm"
-version = "0.1.0"
-description = "TimeSSM: a linear time-invariant state space forecaster with a rate knob"
+version = "0.2.0"
+description = "TimeSSM: zero-shot time series forecasting with covariates, a 9.62M-parameter state space model"
 authors = [
     {name = "Yvann VINCENT", email = "yvann.vincent@gmail.com"},
 ]
 readme = "README.md"
+license = "Apache-2.0"
+keywords = ["time series", "forecasting", "zero-shot", "state space model", "covariates"]
 requires-python = ">=3.11"
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: Apache Software License",
     "Operating System :: OS Independent",
 ]
+
 # Inference needs torch, hydra (configs) and pyyaml (the frequency table).
-# Training and the GIFT-Eval harness come from the timejepa package, behind
-# the `train` extra: the two environments must resolve to the same stack, so
+# Training and the GIFT-Eval harness come from the timejepa package, in the
+# `train` dependency group: the two environments must resolve to the same stack, so
 # the constraints below are aligned on TimeJEPA's pyproject. The CUDA build
 # caveat of that file applies here too (pin the wheel index on a rented GPU).
 dependencies = [
@@ -28,17 +30,11 @@ dependencies = [
     "huggingface-hub>=0.25",
 ]
 
+[project.urls]
+Homepage = "https://github.com/IUseAMouse/TimeSSM"
+Weights = "https://huggingface.co/IUseAMouse/TimeSSM-2"
+
 [project.optional-dependencies]
-# Training (scripts/train_ssm.py), the GIFT-Eval harness (scripts/eval_ssm.sh)
-# and the diagnostics import timejepa. Local checkout next to this repo
-# through [tool.uv.sources]; the git URL otherwise.
-train = [
-    "timejepa @ git+https://github.com/IUseAMouse/TimeJEPA.git@master",
-    "pytorch-lightning>=2.6.6",
-    "wandb>=0.22.0",
-]
-# The March 2025 Mamba code lives under legacy/ with its own pyproject and
-# lock (git tag mamba-2025 for the layout it had at the root).
 dev = [
     "pytest>=8.0.0",
     "black",
@@ -46,6 +42,19 @@ dev = [
     "flake8",
 ]
 
+# Training (scripts/train_ssm.py), the GIFT-Eval harness (scripts/eval_ssm.sh)
+# and the diagnostics import timejepa, which is not on PyPI: a dependency group
+# (uv sync --group train), so the published metadata carries no git URL. Local
+# checkout next to this repo through [tool.uv.sources]; the git URL otherwise.
+[dependency-groups]
+train = [
+    "timejepa @ git+https://github.com/IUseAMouse/TimeJEPA.git@master",
+    "pytorch-lightning>=2.6.6",
+    "wandb>=0.22.0",
+]
+
+# The March 2025 Mamba code lives under legacy/ with its own pyproject and
+# lock (git tag mamba-2025 for the layout it had at the root).
 [tool.uv.sources]
 timejepa = { path = "../TimeJEPA", editable = true }
 
@@ -53,11 +62,11 @@ timejepa = { path = "../TimeJEPA", editable = true }
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
-[tool.hatch.metadata]
-allow-direct-references = true   # the timejepa git URL of the train extra
-
 [tool.hatch.build.targets.wheel]
 packages = ["src/timessm"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/timessm", "tests", "README.md", "LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
