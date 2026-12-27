@@ -64,6 +64,8 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/timessm"]
+# the training modules stay in the repository (uv sync installs src/ in place)
+exclude = ["src/timessm/training.py", "src/timessm/corpus.py", "src/timessm/sidecar.py", "src/timessm/groups.py"]
 
 [tool.hatch.build.targets.sdist]
 include = ["src/timessm", "tests", "README.md", "LICENSE"]
