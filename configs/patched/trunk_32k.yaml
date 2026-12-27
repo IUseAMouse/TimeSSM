@@ -6,12 +6,9 @@
 #
 #   TRAIN=train_trunk.py scripts/train_patched_loop.sh configs/patched/trunk_32k.yaml
 #
-# Every setting of the batches is written here, those left at the default of the code
-# included (tests/test_train_trunk.py: none is missing). It was agreed on 2 December 2026 and
-# changes only by a decision, noted on the line it changes. [changed] marks what differs from
-# trunk.yaml, the recipe of the first phase, with what it was; the other lines are its own.
-# Five things change at once (corpus, batches of one width, declared roles, covariates that
-# act on real windows, long contexts): the run tells what they are worth together, not each.
+# Every setting of the batches is written here, defaults included (tests/test_train_trunk.py:
+# none is missing).
+# [changed] marks what differs from trunk.yaml, with what it was; the other lines are its own.
 model:
   name: "timessm_trunk"
   builder: "timessm.conditioned:build_from_config"
@@ -101,7 +98,7 @@ data:
   p_smooth: 0.5            # [changed] 0.0: the share of effects with memory (the graft's setting)
   p_synth_items: 0.4
   favored: "boom"          # [changed] none: BOOM, 1.6% of the real windows by the rule of sizes, holds
-  p_favored: 0.1           # [changed] 0: a tenth of the real draws, windows and items. Chosen after a look at fev-bench
+  p_favored: 0.1           # [changed] 0: a tenth of the real draws, windows and items
 
 wandb:
   project: "TimeSSM"

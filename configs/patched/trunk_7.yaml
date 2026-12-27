@@ -8,20 +8,8 @@
 #
 #   TRAIN=train_trunk.py scripts/train_patched_loop.sh configs/patched/trunk_7.yaml
 #
-# Why: on fev-bench the forecast of a target errs with its drivers. On the two price tasks read window by
-# window (epf_np, epf_de), the error left on the mean of a day follows how far the load and the wind forecast
-# stand from their last week (correlations +0.5 and -0.6): the trunk under-reacts. On epf_np the weight of
-# the load, fitted by blocks of 12 weeks along the 32,768 steps of the context, goes from 1.4 to 11.6; fitted
-# over the whole context it is 4.2, over the last 12 weeks 8.0. The trunk reads it late: on a built item whose
-# weight rises in a line from 3 to 27 along 4,096 steps it applies 22, and 4.9 where the weight falls from 27
-# to 3; cut to its last 512 steps it applies 25.6 and 4.2. A context cut to 2,048 steps read epf_np 23 %
-# better, proenfo_gfc14 and entsoe_15T 9 %, and the 85 light tasks 1.1 % worse: the cut is no rule, and the
-# whole context should be read with a weight that is the one of its end. Every built item so far ties its
-# target to its covariates by weights that hold from its first step to its last (covariate_target); here
-# half of them drift along the item (data.p_drift, corpus.wander).
-# What the sixth phase changed is not kept: the loss counted on the values themselves (training.frame) read
-# nothing on fev-bench against the weights it started from (+0.04 % +- 0.26 on the 69 of the 85 light tasks
-# read when this file was written, 42 better and 25 worse; epf_np +1.1 %, epf_de +5.7 %).
+# Every setting of the batches is written here, defaults included (tests/test_train_trunk.py:
+# none is missing).
 # [changed] and [new] mark what differs from trunk_6.yaml, with what it was; the other lines are its own.
 model:
   name: "timessm_trunk"

@@ -1,23 +1,14 @@
 # @package _global_
 # The deep trunk: 24 layers of 128 in two shared passes, trained whole from random weights on the recipe of the
 # eleventh phase, every kind of batch from the first step.
+# Corpus construction: docs/CORPUS.md.
 #
 # This file is the whole recipe. The run is launched with it alone, without an override:
 #
 #   TRAIN=train_trunk.py scripts/train_patched_loop.sh configs/patched/deep_24.yaml
 #
-# Why: the trunk of 8 layers no longer learns. Its held-out score has stood at 0.540 to 0.546 since step 115,000
-# of its first run, through nine phases and four corpora; the tenth phase gave nothing outside the sources it
-# added (63 light fev-bench tasks: -0.22 % +- 0.18). What it gained since came from data near the benchmark and
-# from rules of reading, and what separates it from the models of its size at 50 is spread over every cadence.
-# Decided on 9 December 2026: 24 layers in two passes, float32, one card; the recipe was left to this file
-# (docs/EXPERIMENTAL_LOG_v3.md, 9 December, the review of the phases and the formula).
-# What it measures: whether depth pays at this size. The held-out score, read every 2,500 steps, is set against
-# that of the first trunk at the same step (0.563 at 40,000, 0.542 from 115,000 on); the 85 light fev-bench tasks
-# are read on the averaged weights every 40,000 steps.
-# What it costs: 14 to 15 days of the card; layers half as wide (heads of 16 where they were of 28).
-# Never seen from random weights before: the long contexts, the loss weighed by group (relative), the items built
-# on the fly and the two favoured families. None was tried alone.
+# Every setting of the batches is written here, defaults included (tests/test_train_trunk.py:
+# none is missing).
 # [changed] marks what differs from trunk_11.yaml, with what it was; the other lines are its own.
 model:
   name: "timessm_trunk"

@@ -1,26 +1,15 @@
 # @package _global_
-# Fifth phase of the trunk, the first run of the loop of short runs decided on 7 December 2026 (each judged on
-# fev-bench against the weights it starts from, task by task): 5,000 steps from the end of the fourth phase
-# (trunk_4.yaml), with the values read and the quantiles written computed in float32.
+# Fifth phase of the trunk, the first of a series of short runs, each judged on fev-bench against the weights
+# it starts from, task by task: 5,000 steps from the end of the fourth phase (trunk_4.yaml), with the values
+# read and the quantiles written computed in float32.
 #
 # This file is the whole recipe. The run is launched with it alone, without an override:
 #
 #   TRAIN=train_trunk.py scripts/train_patched_loop.sh configs/patched/trunk_5.yaml
 #
-# Why: on a straight line without noise the trunk is off by 1.3 step at the first step with 256 points of
-# context, 1.5 with 1,024 and 9 with 4,096 (the last value carried forward: 1), half to one step of bfloat16
-# at the height of the forecast. Every run so far computed its whole pass in bfloat16, whose numbers move by
-# steps of 0.8 % of themselves: neither the values read nor the quantiles written could tell two neighbours
-# of a smooth series apart. Measured on the card with the weights of the fourth phase: on exact series the
-# forecast of a bfloat16 pass stands 0.006 (asinh frame) from that of a float32 pass, 0.0003 with TF32
-# products (most of a step of a line of 4,096 points, 0.0004); and a pass without the autocast holds less
-# memory, not more. The passes of this run are float32, as the readings are (training.precision). And a cycle that repeats exactly is copied with an error of 1.5 % (a sine) to 7 %
-# (a pattern of 24 points) of its standard deviation, whatever the length of the context: no series of the
-# corpus is without noise, so nothing in the loss asked for more. One row in ten of the batches of windows
-# is now such a series (p_exact): under training.relative a row nearly without error weighs more than
-# another (2.6 times, measured on the weights of the fourth phase), so these rows hold a fifth of the weight
-# of those batches. [changed] and [new] mark what differs from trunk_4.yaml, with what it was; the other
-# lines are its own.
+# Every setting of the batches is written here, defaults included (tests/test_train_trunk.py:
+# none is missing).
+# [changed] and [new] mark what differs from trunk_4.yaml, with what it was; the other lines are its own.
 model:
   name: "timessm_trunk"
   builder: "timessm.conditioned:build_from_config"

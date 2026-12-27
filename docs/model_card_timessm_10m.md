@@ -51,8 +51,9 @@ seasonal naive, as on the leaderboard. Lower is better.
 | **TimeSSM-10M** | **0.6948** | **0.4763** |
 
 The 80 % interval covers 79.3 % of the targets. Every series found in GIFT-Eval was removed from
-the training corpus, by name and by value. The model and its settings were selected on held-out
-subsets of the corpus, never on GIFT-Eval.
+the training corpus, by name and by value. Its settings were selected on held-out subsets of the
+corpus; the length of its training plateau was set while watching its GIFT-Eval curve
+([every look at GIFT-Eval](https://github.com/IUseAMouse/TimeSSM/blob/main/docs/GIFT_LOOKS.md)).
 
 ### Under 10 million parameters
 

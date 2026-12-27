@@ -8,25 +8,8 @@
 #
 #   TRAIN=train_trunk.py scripts/train_patched_loop.sh configs/patched/trunk_8.yaml
 #
-# Why: the trunk recalls what returns in a series over a short reach, and beyond it only at the lags of the day
-# and the week. A bump that returns every P steps, on a built series of a level, a cycle and noise
-# (recur_probe; the share of the way the median goes from a forecast without the bump to the law): told a daily
-# cadence, 77 to 91 % up to P = 28, then 31 % at 45, 71 % at 56, 6 to 33 % at 91, 11 % at 182 and 10 % at 365
-# (two days a year far below the rest: nothing); told an hourly one, 83 to 91 % from 10 to 48, 18 % at 60, 25 %
-# at 96, 96 % at 168 (the week), 41 % at 336 and nothing at 720; told five minutes, 86 to 98 % at 6, 20, 50,
-# 100, 144 and 288, 62 to 78 % at 10, 13 and 37, 7 % at 576. The week is recalled at 15 and 30 minutes too (94
-# to 99 %). The number of returns seen does not matter (16 at P = 91). A smooth cycle of a year is followed (97
-# %). On fev-bench, four cases point the same way without a measure task by task: the sawteeth of 65 minutes of
-# boomlet_619, whose loss halves when it is read under an hourly label; the peak of Christmas of
-# favorita_transactions_1D; the holidays of proenfo_gfc14 (a tenth of its loss); the autumn of
-# rohlik_orders_1D. The exact series of the fifth phase had cycles of the calendar and a cadence in tune with
-# them; here a real window keeps its noise and its cadence, and what is added returns at a period that has to
-# do with neither (data.p_recur, corpus.with_returns).
-# The seventh phase (covariates whose weight drifts along the item) was stopped at step 4,000 of its 5,000 on 8
-# December, after its reading at step 2,500: the weight the trunk applies on a built item whose weight ramps
-# from 3 to 27 had stayed at 22.1 (22.0 for the weights it started from), and the 14 long tasks with known
-# covariates read +0.68 % +- 0.52 against those weights (4 better, 10 worse; epf_np +0.5 %). Its weights are
-# not kept.
+# Every setting of the batches is written here, defaults included (tests/test_train_trunk.py:
+# none is missing).
 # [changed] and [new] mark what differs from trunk_7.yaml, with what it was; the other lines are its own.
 model:
   name: "timessm_trunk"

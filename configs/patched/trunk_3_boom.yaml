@@ -1,21 +1,15 @@
 # @package _global_
 # Third phase of the trunk: a full run of 200,000 steps from the final averaged weights of trunk_32k
 # (trunk_32k.yaml, 40,000 steps on corpus v14 with contexts of up to 32,768 steps).
+# It is trunk_3.yaml with BOOM at two tenths of the real draws instead of one.
 #
 # This file is the whole recipe. The run is launched with it alone, without an override:
 #
-#   TRAIN=train_trunk.py scripts/train_patched_loop.sh configs/patched/trunk_3.yaml
+#   TRAIN=train_trunk.py scripts/train_patched_loop.sh configs/patched/trunk_3_boom.yaml
 #
-# Every setting of the batches is written here, those left at the default of the code
-# included (tests/test_train_trunk.py: none is missing). It changes only by a decision, noted
-# on the line it changes. [changed] and [new] mark what differs from trunk_32k.yaml, the recipe
-# of the second phase, with what it was; the other lines are its own. What changes at once:
-# the loss (each group over its own), the share of items, what the items built on the fly are
-# (delays, responses, sums of shown windows, chains, calendar, copied row), and the share of
-# the real items that declare a driver; and the run itself, as long as the first phase and at
-# its rate, with long batches four steps in ten instead of six. The run tells what they are worth together, not each.
-# This is trunk_3.yaml with BOOM at two tenths of the real draws instead of one: the file
-# launched when the second phase closed the gap on the observability tasks of fev-bench.
+# Every setting of the batches is written here, defaults included (tests/test_train_trunk.py:
+# none is missing).
+# [changed] and [new] mark what differs from trunk_32k.yaml, with what it was; the other lines are its own.
 model:
   name: "timessm_trunk"
   builder: "timessm.conditioned:build_from_config"
@@ -63,7 +57,7 @@ trainer:
   strategy: "auto"
 
 training:
-  steps: 200000            # [changed] 40000: a full run, the rate held to step 160,000 then decayed (decision of 5 December)
+  steps: 200000            # [changed] 40000: a full run, the rate held to step 160,000 then decayed
   batch: 256               # rows per step at the usual context; a long batch holds as many points in fewer rows
   lr: 5.0e-4               # [changed] 2.0e-4: the rate of the first phase, under which what reading an item brings rose for 160,000 steps
   weight_decay: 0.02

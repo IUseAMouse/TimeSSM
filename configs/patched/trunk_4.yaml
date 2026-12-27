@@ -6,14 +6,9 @@
 #
 #   TRAIN=train_trunk.py scripts/train_patched_loop.sh configs/patched/trunk_4.yaml
 #
-# Decision of 7 December 2026, after the readings of the third phase on fev-bench: the rate held at 5e-4
-# brought nothing (step 20,000 to step 30,000: 44.8 to 44.9) and its decay brought 0.7 point; and the trunk
-# reads promotions and drivers but not a flag that brings its series to zero (6 % of a closed day taken),
-# which no built item showed. Every setting of the batches is written here (tests/test_train_trunk.py: none
-# is missing). [changed] and [new] mark what differs from trunk_3_boom.yaml, the recipe of the third phase,
-# with what it was; the other lines are its own. What changes at once: the weights it starts from, the
-# length and the rate of the run (no plateau: the rate falls from the end of the warm-up), and the flags
-# that gate. The run tells what they are worth together, not each.
+# Every setting of the batches is written here, defaults included (tests/test_train_trunk.py:
+# none is missing).
+# [changed] and [new] mark what differs from trunk_3_boom.yaml, with what it was; the other lines are its own.
 model:
   name: "timessm_trunk"
   builder: "timessm.conditioned:build_from_config"

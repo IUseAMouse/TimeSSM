@@ -1,6 +1,7 @@
 # Regards sur GIFT-Eval
 
-GIFT-Eval n'entre dans aucune décision du protocole (sélection sur `dev_eval.py`).
+Les hypothèses et les réglages se choisissent sur `dev_eval.py`. Une seule décision s'est appuyée sur
+GIFT-Eval : la durée du plateau de TimeSSM-10M, prolongé puis arrêté au vu de sa pente (regards 8 et 9).
 Chaque évaluation est consignée ici, avec ce qu'elle a servi à décider.
 
 | # | Date | Run | Réglage | CRPS | MASE | Usage |

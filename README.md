@@ -74,8 +74,9 @@ as missing). `rules=""` and `flip=False` give the raw output of the network.
 Four pairs of a causal S4D layer and causal attention over patches of 16 steps, applied in
 two shared passes; a context of up to 4096 steps; 9,982,512 parameters. Trained on 13.3
 billion points of public and synthetic series from which every series found in GIFT-Eval
-was removed, by name and by value, and selected on held-out subsets of that corpus, never on
-GIFT-Eval. The model card ([docs/model_card_timessm_10m.md](https://github.com/IUseAMouse/TimeSSM/blob/main/docs/model_card_timessm_10m.md))
+was removed, by name and by value. Its settings were selected on held-out subsets of that
+corpus; the length of its training plateau was set while watching its GIFT-Eval curve
+([every look at GIFT-Eval](https://github.com/IUseAMouse/TimeSSM/blob/main/docs/GIFT_LOOKS.md)). The model card ([docs/model_card_timessm_10m.md](https://github.com/IUseAMouse/TimeSSM/blob/main/docs/model_card_timessm_10m.md))
 has the 97 per-configuration numbers; the [technical report](https://doi.org/10.5281/zenodo.24202829) describes the model, its
 training and what did not work.
 
@@ -157,7 +158,7 @@ and how the overlap with GIFT-Eval is checked by value.
 ## RateIN
 
 Forecasting models have a preferred sampling regime, and presenting a series at that regime
-improves their forecasts. RateIN ([paper](https://doi.org/10.5281/zenodo.23868904)) reads the
+improves their forecasts. RateIN ([paper](https://doi.org/10.5281/zenodo.25196816)) reads the
 context at several rates (coarser by 2 to 48, finer by 2 to 4), forecasts at each, weights the
 rates by a causal backtest on the past of the series, and mixes the forecasts per quantile
 level, with sign-flip averaging. Nothing is learned and nothing is fitted on the test data.
@@ -242,12 +243,12 @@ which is why the block ships without one.
   url    = {https://github.com/IUseAMouse/TimeSSM}
 }
 
-@misc{vincent_2026_23868904,
+@misc{vincent_2026_25196816,
   author    = {Vincent, Yvann},
   title     = {RateIN: Time Series Foundation Models Have a Sampling Problem},
   year      = {2026},
   publisher = {Zenodo},
-  doi       = {10.5281/zenodo.23868904}
+  doi       = {10.5281/zenodo.25196816}
 }
 ```
 

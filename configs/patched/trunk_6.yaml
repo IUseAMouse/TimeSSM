@@ -7,22 +7,9 @@
 #
 #   TRAIN=train_trunk.py scripts/train_patched_loop.sh configs/patched/trunk_6.yaml
 #
-# Why: fev-bench scores a forecast on the values themselves (the quantile loss of a series over the error of
-# its seasonal naive), and every run so far minimised the pinball of asinh((x - center) / scale): a step two
-# scales away from the level of its series counts 0.45 of a step at that level, one five scales away 0.2.
-# Both have the same optimum for a model without limit; what a model of 9.6 M gives up is not the same. The
-# gap to the best model under 10 M is the same along every axis read (horizon, cycle, length of context,
-# number of series), was there after 20,000 steps and is as wide on the median as on the quantiles: not a
-# matter of length of training, nor of one kind of task. The frame was tried once, in October, from scratch
-# over 20,000 steps and read on held-out subsets whose two base seeds stood 3 % apart: nothing could be
-# read. Here it is read task by task against the weights the run starts from (training.frame). Each window
-# and each item still weighs the inverse of its own loss (training.relative), so no scale is needed: the
-# gradient is that of the mean of the logs of their losses on the values.
-# What the fifth phase added is not kept: its exact rows moved the probes they were drawn for (a pattern of
-# 24 points copied with an error of 5 % of its standard deviation, 6 to 7 % before) and nothing on fev-bench
-# (+0.12 % +- 0.17 on the 85 light tasks, 37 better and 47 worse). Its float32 passes stay: they hold less
-# memory than the bfloat16 ones and are the arithmetic of the readings. [changed] and [new] mark what
-# differs from trunk_5.yaml, with what it was; the other lines are its own.
+# Every setting of the batches is written here, defaults included (tests/test_train_trunk.py:
+# none is missing).
+# [changed] and [new] mark what differs from trunk_5.yaml, with what it was; the other lines are its own.
 model:
   name: "timessm_trunk"
   builder: "timessm.conditioned:build_from_config"

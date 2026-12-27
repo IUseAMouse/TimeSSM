@@ -6,11 +6,9 @@
 #
 #   TRAIN=train_trunk.py scripts/train_patched_loop.sh configs/patched/trunk_3_d40k.yaml
 #
-# Decision of 6 December 2026, after the look at fev-bench of step 20,000, below the end of the second
-# phase: the third phase then has the shape of the second, 40,000 steps with the rate held then
-# decayed, and its end reads against it. It tells whether the rate held at 5e-4 is what moved the model, or
-# the recipe. [branch] marks the four lines that differ from trunk_3_boom.yaml, with what they were; every
-# other line is its own, and the run it leaves stays where it was, to be resumed from the same checkpoint.
+# Every setting of the batches is written here, defaults included (tests/test_train_trunk.py:
+# none is missing).
+# [branch] marks the lines that differ from trunk_3_boom.yaml, with what they were; the other lines are its own.
 model:
   name: "timessm_trunk"
   builder: "timessm.conditioned:build_from_config"

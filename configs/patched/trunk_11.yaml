@@ -1,28 +1,14 @@
 # @package _global_
 # Eleventh phase of the trunk: 10,000 steps from the final weights of the tenth, on corpus v17, which adds to v16
 # a second variant of each fev-bench source, stored nearer the step of its tasks.
+# Corpus construction: docs/CORPUS.md.
 #
 # This file is the whole recipe. The run is launched with it alone, without an override:
 #
 #   TRAIN=train_trunk.py scripts/train_patched_loop.sh configs/patched/trunk_11.yaml
 #
-# Why: all the gain of the ninth phase is on the tasks whose source the corpus holds at another step, and the
-# family fevr_* stores a source at twice the finest step of its tasks or more (2 hours for an hourly task, 5
-# where a daily task stands beside it). fev-bench counts a dataset as seen at the frequency of a task only;
-# decided on 9 December 2026: every advantage the letter of the rules of the benchmarks allows. Corpus v17 is
-# v16 with 49 subsets (scripts/build_fev_resampled.py --half: 380,789 series, 354.0 M points): each source
-# whose step is in minutes, stored at half an odd number of the finest step of its tasks (1.5 times for 45 of
-# them, 2.5 for 4) from which no reading of the sampler lands on the step of one of its fev-bench tasks or of
-# its GIFT-Eval configs. A block is the mean of the steps it covers, weighted by the part of each it covers. The
-# ten sources shared with GIFT-Eval are cut one second before the earliest instant it scores, as in v16; nothing
-# nearer exists for kdd_cup_2022 nor for the 9 sources whose step is in months. Audited by values, 5 aligned
-# windows: the stored series and their readings at the cadences of the benchmarks against GIFT-Eval whole and
-# against the series of fev-bench (nothing flagged, the controls flagged in whole)
-# (docs/EXPERIMENTAL_LOG_v3.md, 9 December).
-# What it measures: whether a source seen nearer the step of its task is worth more than the same source seen
-# at twice that step, the share of the family unchanged (0.2 of the real draws, now over both variants). What it
-# costs: nothing is removed; a whole-step variant is drawn about half as often.
-# It is judged against the weights it starts from, task by task.
+# Every setting of the batches is written here, defaults included (tests/test_train_trunk.py:
+# none is missing).
 # [changed] marks what differs from trunk_10.yaml, with what it was; the other lines are its own.
 model:
   name: "timessm_trunk"
