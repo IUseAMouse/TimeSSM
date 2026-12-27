@@ -1,31 +1,73 @@
-![TimeSSM: a 10M-parameter forecaster that chooses its sampling rate](https://raw.githubusercontent.com/IUseAMouse/TimeSSM/timessm-2/docs/assets/timessm_banner.png)
+![TimeSSM-2: a 9.6M-parameter forecaster that reads a series with its covariates](https://huggingface.co/IUseAMouse/TimeSSM-2/resolve/main/assets/timessm2_banner.png)
 
+[![PyPI](https://img.shields.io/pypi/v/timessm.svg)](https://pypi.org/project/timessm/)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.8+-red.svg)](https://pytorch.org/)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-yellow.svg)](LICENSE)
-[![Model: TimeSSM-10M](https://img.shields.io/badge/%F0%9F%A4%97%20Model-TimeSSM--10M-ffb237)](https://huggingface.co/IUseAMouse/timessm-10m)
-[![Model: TimeSSM-2.5M](https://img.shields.io/badge/%F0%9F%A4%97%20Model-TimeSSM--2.5M-ffb237)](https://huggingface.co/IUseAMouse/timessm-2.5m)
-[![Demo](https://img.shields.io/badge/%F0%9F%A4%97%20Space-Live%20demo-blue)](https://huggingface.co/spaces/IUseAMouse/timessm-2-5m)
-[![Report DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24202829.svg)](https://doi.org/10.5281/zenodo.24202829)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-yellow.svg)](https://github.com/IUseAMouse/TimeSSM/blob/timessm-2/LICENSE)
+[![Model: TimeSSM-2](https://img.shields.io/badge/%F0%9F%A4%97%20Model-TimeSSM--2-ffb237)](https://huggingface.co/IUseAMouse/TimeSSM-2)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/IUseAMouse/TimeSSM/blob/timessm-2/notebooks/timessm2_quickstart.ipynb)
 
 TimeSSM is a family of small zero-shot time series forecasters built on diagonal linear
-state space layers (S4D). The sampling rate is part of the model: a scalar tells the trunk
-which rate it is reading, and the RateIN layer, which has no learned weights, chooses at
-inference the rates worth reading from the past of the series. The models output nine
-quantiles for any horizon in one pass.
+state space layers (S4D), whose sampling rate is part of the model. The models output nine
+quantiles for any horizon in one pass. Weights and code are Apache-2.0.
 
-| Model | Parameters | GIFT-Eval CRPS | GIFT-Eval MASE | Weights |
-|---|---|---|---|---|
-| **TimeSSM-2** | 9.62M | **0.4687** | **0.6901** | [IUseAMouse/TimeSSM-2](https://huggingface.co/IUseAMouse/TimeSSM-2) |
-| TimeSSM-10M | 9.98M | 0.4763 | 0.6948 | [IUseAMouse/timessm-10m](https://huggingface.co/IUseAMouse/timessm-10m) |
-| TimeSSM-2.5M | 2.5M | 0.5128 | 0.7544 | [IUseAMouse/timessm-2.5m](https://huggingface.co/IUseAMouse/timessm-2.5m) |
+**TimeSSM-2** has 9.62 million parameters and reads a series together with the series around
+it: other targets, covariates observed up to the forecast origin, covariates known over the
+horizon, and actions. A series given alone is forecast as by a univariate model. It reads
+contexts of up to 32,768 points.
 
-GIFT-Eval, 97 configurations, zero-shot, geometric means of the ratio to the official
-seasonal naive; lower is better. TimeSSM-2 reads contexts of up to 32,768 points and covariates,
-past and known in advance, and scores 50.49 (SQL skill) on the 100 tasks of fev-bench; its model
-card has its numbers on fev-bench, GIFT-Eval and TIME. The models were trained from scratch by one person, outside of
+```bash
+pip install timessm
+```
+
+| Model | Parameters | fev-bench SQL skill | GIFT-Eval CRPS | GIFT-Eval MASE | Weights |
+|---|---|---|---|---|---|
+| **TimeSSM-2** | 9.62M | **50.49** | **0.4687** | **0.6901** | [IUseAMouse/TimeSSM-2](https://huggingface.co/IUseAMouse/TimeSSM-2) |
+| TimeSSM-10M | 9.98M | | 0.4763 | 0.6948 | [IUseAMouse/timessm-10m](https://huggingface.co/IUseAMouse/timessm-10m) |
+| TimeSSM-2.5M | 2.5M | | 0.5128 | 0.7544 | [IUseAMouse/timessm-2.5m](https://huggingface.co/IUseAMouse/timessm-2.5m) |
+
+fev-bench: 100 tasks, skill against Seasonal Naive in percent, higher is better; TimeSSM-2 is
+at 52.30 on the 42 tasks with covariates. GIFT-Eval: 97 configurations, geometric means of the
+ratio to the official seasonal naive, lower is better. The
+[model card of TimeSSM-2](https://huggingface.co/IUseAMouse/TimeSSM-2) has its numbers on
+fev-bench, GIFT-Eval and TIME. The models were trained from scratch by one person, outside of
 any lab or company: TimeSSM-2 in about 216 hours on one A100 40GB, the 10M in 31 hours on one
 A100, the 2.5M on three RTX 3090s.
+
+![Nord Pool day-ahead price, the next 48 hours: TimeSSM-2 reading the price alone and with the grid load and wind power forecasts](https://huggingface.co/IUseAMouse/TimeSSM-2/resolve/main/assets/timessm2_nordpool.png)
+
+*Nord Pool day-ahead price, the next 48 hours, read alone and with two covariates published
+ahead of the auction (fev-bench `epf_np`). Over one forecast a day for the last two months, the
+covariates lower the CRPS by 24.8% and improve 44 of 61 forecasts; the
+[notebook](https://colab.research.google.com/github/IUseAMouse/TimeSSM/blob/timessm-2/notebooks/timessm2_quickstart.ipynb) reproduces it.*
+
+## How to use
+
+### TimeSSM-2
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/IUseAMouse/TimeSSM/blob/timessm-2/notebooks/timessm2_quickstart.ipynb)
+
+```python
+import numpy as np
+import timessm
+
+model = timessm.from_pretrained("IUseAMouse/TimeSSM-2")   # or a local directory; device="cuda" to run there
+
+t = np.arange(1024 + 48)
+temperature = 10 + 8 * np.sin(2 * np.pi * t / 24)          # known over the history and the horizon
+load = 50 + 2.0 * temperature[:1024] + np.random.default_rng(0).normal(0, 1, 1024)
+
+quantiles = timessm.forecast(model, load, 48, freq="H", future_covariates=[temperature])
+# [1, 48, 9]: one target, 48 steps, levels 0.1 to 0.9; quantiles[0, :, 4] is the median
+```
+
+`forecast` takes one series, several target rows `[T, L]`, or a list of items; covariates of
+the past (`past_covariates`, observed up to the origin) and known in advance
+(`future_covariates`, over the history and the horizon), numeric or categorical. Its defaults
+are the settings of the published scores: the fan averaged with that of the negated series, and
+the rules of `timessm.rules` (no negative values for a series that never was, whole values for
+counts, the floor or cap a series rests at, zero where a known flag marks a closed day, running
+totals forecast by their increments, counters replayed from their own past, leading zeros read
+as missing). `rules=""` and `flip=False` give the raw output of the network.
 
 ## TimeSSM-10M
 
@@ -59,40 +101,7 @@ TTM-R3 saw GIFT-Eval data in pretraining. For scale, Chronos-2 (120M) is at 0.48
 TimesFM-2.5 (200M) at 0.4903. Compared with other models of its size, it is level with the best on series
 sampled every 5 to 15 minutes and behind them on daily and weekly series.
 
-## How to use
-
-### TimeSSM-2
-
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/IUseAMouse/TimeSSM/blob/timessm-2/notebooks/timessm2_quickstart.ipynb)
-
-```bash
-pip install timessm
-```
-
-```python
-import numpy as np
-import timessm
-
-model = timessm.from_pretrained("IUseAMouse/TimeSSM-2")   # or a local directory; device="cuda" to run there
-
-t = np.arange(1024 + 48)
-temperature = 10 + 8 * np.sin(2 * np.pi * t / 24)          # known over the history and the horizon
-load = 50 + 2.0 * temperature[:1024] + np.random.default_rng(0).normal(0, 1, 1024)
-
-quantiles = timessm.forecast(model, load, 48, freq="H", future_covariates=[temperature])
-# [1, 48, 9]: one target, 48 steps, levels 0.1 to 0.9; quantiles[0, :, 4] is the median
-```
-
-`forecast` takes one series, several target rows `[T, L]`, or a list of items; covariates of
-the past (`past_covariates`, observed up to the origin) and known in advance
-(`future_covariates`, over the history and the horizon), numeric or categorical. Its defaults
-are the settings of the published scores: the fan averaged with that of the negated series, and
-the rules of `timessm.rules` (no negative values for a series that never was, whole values for
-counts, the floor or cap a series rests at, zero where a known flag marks a closed day, running
-totals forecast by their increments, counters replayed from their own past, leading zeros read
-as missing). `rules=""` and `flip=False` give the raw output of the network.
-
-### TimeSSM-10M and TimeSSM-2.5M
+### Using TimeSSM-10M and TimeSSM-2.5M
 
 ```bash
 pip install timessm
