@@ -49,7 +49,7 @@ def main():
                                                           "data.num_workers=2", *args.overrides])
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = build_from_config(cfg)
-    model = load_checkpoint(model, args.checkpoint, device)
+    model = load_checkpoint(model, args.checkpoint, device, trusted=True)
     head = model.decoder.decoder
     dm = build_datamodule(cfg)
     dm.prepare_data()

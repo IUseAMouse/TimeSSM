@@ -51,7 +51,7 @@ def main():
     with initialize_config_dir(version_base=None, config_dir=str(HERE / "configs")):
         cfg = compose(config_name=args.config)
     model = build_from_config(cfg)
-    load_checkpoint(model, args.checkpoint)
+    load_checkpoint(model, args.checkpoint, trusted=True)
     out = export(model, cfg.model, args.out)
 
     gamma = cfg.get("quantile_gamma")

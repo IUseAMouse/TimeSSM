@@ -11,6 +11,8 @@
 # EVAL_CONFIG=<name> picks another eval config (default ssm_mini_v3_eval);
 # TIMEJEPA=<path> overrides the sibling checkout. The GIFT data are read from
 # TimeJEPA (+gift_data_dir), the config from this repo (absolute config path).
+# A .safetensors file loads as is; a Lightning .ckpt needs +trusted_checkpoint=true
+# (with a TimeJEPA checkout that has the key), for a file of known origin.
 set -eu
 if [ $# -lt 1 ]; then
   echo "usage: $0 <checkpoint> [hydra flags...]" >&2
