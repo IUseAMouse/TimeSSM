@@ -3662,7 +3662,7 @@ provides-extras = ["dev", "ttm", "cluster", "external"]
 
 [[package]]
 name = "timessm"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "einops" },
@@ -3682,6 +3682,8 @@ dev = [
     { name = "isort" },
     { name = "pytest" },
 ]
+
+[package.dev-dependencies]
 train = [
     { name = "pytorch-lightning" },
     { name = "timejepa" },
@@ -3699,14 +3701,18 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.3.0" },
     { name = "omegaconf", specifier = ">=2.3.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0.0" },
-    { name = "pytorch-lightning", marker = "extra == 'train'", specifier = ">=2.6.6" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "safetensors", specifier = ">=0.4" },
-    { name = "timejepa", marker = "extra == 'train'", editable = "../TimeJEPA" },
     { name = "torch", specifier = ">=2.8.0" },
-    { name = "wandb", marker = "extra == 'train'", specifier = ">=0.22.0" },
 ]
-provides-extras = ["train", "dev"]
+provides-extras = ["dev"]
+
+[package.metadata.requires-dev]
+train = [
+    { name = "pytorch-lightning", specifier = ">=2.6.6" },
+    { name = "timejepa", editable = "../TimeJEPA" },
+    { name = "wandb", specifier = ">=0.22.0" },
+]
 
 [[package]]
 name = "torch"
