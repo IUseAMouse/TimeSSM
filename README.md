@@ -2,9 +2,9 @@
 
 [![PyPI](https://img.shields.io/pypi/v/timessm.svg)](https://pypi.org/project/timessm/)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-yellow.svg)](https://github.com/IUseAMouse/TimeSSM/blob/timessm-2/LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-yellow.svg)](https://github.com/IUseAMouse/TimeSSM/blob/main/LICENSE)
 [![Model: TimeSSM-2](https://img.shields.io/badge/%F0%9F%A4%97%20Model-TimeSSM--2-ffb237)](https://huggingface.co/IUseAMouse/TimeSSM-2)
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/IUseAMouse/TimeSSM/blob/timessm-2/notebooks/timessm2_quickstart.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/IUseAMouse/TimeSSM/blob/main/notebooks/timessm2_quickstart.ipynb)
 
 TimeSSM is a family of small zero-shot time series forecasters built on diagonal linear
 state space layers (S4D), whose sampling rate is part of the model. The models output nine
@@ -38,13 +38,13 @@ A100, the 2.5M on three RTX 3090s.
 *Nord Pool day-ahead price, the next 48 hours, read alone and with two covariates published
 ahead of the auction (fev-bench `epf_np`). Over one forecast a day for the last two months, the
 covariates lower the CRPS by 24.8% and improve 44 of 61 forecasts; the
-[notebook](https://colab.research.google.com/github/IUseAMouse/TimeSSM/blob/timessm-2/notebooks/timessm2_quickstart.ipynb) reproduces it.*
+[notebook](https://colab.research.google.com/github/IUseAMouse/TimeSSM/blob/main/notebooks/timessm2_quickstart.ipynb) reproduces it.*
 
 ## How to use
 
 ### TimeSSM-2
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/IUseAMouse/TimeSSM/blob/timessm-2/notebooks/timessm2_quickstart.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/IUseAMouse/TimeSSM/blob/main/notebooks/timessm2_quickstart.ipynb)
 
 ```python
 import numpy as np
@@ -75,11 +75,11 @@ Four pairs of a causal S4D layer and causal attention over patches of 16 steps, 
 two shared passes; a context of up to 4096 steps; 9,982,512 parameters. Trained on 13.3
 billion points of public and synthetic series from which every series found in GIFT-Eval
 was removed, by name and by value, and selected on held-out subsets of that corpus, never on
-GIFT-Eval. The model card ([docs/model_card_timessm_10m.md](https://github.com/IUseAMouse/TimeSSM/blob/timessm-2/docs/model_card_timessm_10m.md))
+GIFT-Eval. The model card ([docs/model_card_timessm_10m.md](https://github.com/IUseAMouse/TimeSSM/blob/main/docs/model_card_timessm_10m.md))
 has the 97 per-configuration numbers; the [technical report](https://doi.org/10.5281/zenodo.24202829) describes the model, its
 training and what did not work.
 
-![TimeSSM-10M: the RateIN layer resamples the context to several rates and sign-flips it, the trunk forecasts each one, and the RateIN layer returns the forecasts to the native grid and mixes them](https://raw.githubusercontent.com/IUseAMouse/TimeSSM/timessm-2/docs/assets/timessm_10m_architecture.png)
+![TimeSSM-10M: the RateIN layer resamples the context to several rates and sign-flips it, the trunk forecasts each one, and the RateIN layer returns the forecasts to the native grid and mixes them](https://raw.githubusercontent.com/IUseAMouse/TimeSSM/main/docs/assets/timessm_10m_architecture.png)
 
 *The RateIN layer is the first and the last layer of the model. The trunk holds the 9.98M
 learned weights and runs once per rate and per sign.*
@@ -151,7 +151,7 @@ Each config carries every inference setting of its number. Training the 10M:
 scripts/train_patched_loop.sh configs/patched/final.yaml run.name=timessm_10m
 ```
 
-The corpus builders are `scripts/build_*`; [docs/DATA.md](https://github.com/IUseAMouse/TimeSSM/blob/timessm-2/docs/DATA.md) describes the corpus
+The corpus builders are `scripts/build_*`; [docs/DATA.md](https://github.com/IUseAMouse/TimeSSM/blob/main/docs/DATA.md) describes the corpus
 and how the overlap with GIFT-Eval is checked by value.
 
 ## RateIN

@@ -1,6 +1,6 @@
 [project]
 name = "timessm"
-version = "0.2.1"
+version = "0.2.2"
 description = "TimeSSM: zero-shot time series forecasting with covariates, a 9.62M-parameter state space model"
 authors = [
     {name = "Yvann VINCENT", email = "yvann.vincent@gmail.com"},
