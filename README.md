@@ -63,6 +63,8 @@ sampled every 5 to 15 minutes and behind them on daily and weekly series.
 
 ### TimeSSM-2
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/IUseAMouse/TimeSSM/blob/timessm-2/notebooks/timessm2_quickstart.ipynb)
+
 ```bash
 pip install timessm
 ```
