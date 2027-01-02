@@ -68,3 +68,31 @@ def test_first_timessm_is_refused():
     from timessm.model import SSMForecaster
     with pytest.raises(TypeError, match="README"):
         timessm.forecast(SSMForecaster.__new__(SSMForecaster), series(), 12)
+
+
+def test_a_series_that_leaves_its_value_at_even_spans_is_forecast_by_its_last_cycles():
+    torch.manual_seed(0)
+    model = ConditionedSSM(**{**ARGS, "input_length": 1024}).eval()
+    y = np.where(np.arange(1260) % 30 == 7, 40.0, 0.0).astype(np.float32)
+    fan = timessm.forecast(model, y[:1200], 60, season=1440, rules="phase")
+    assert np.array_equal(fan[0], np.repeat(y[1200:, None], 9, 1))
+    assert not np.array_equal(timessm.forecast(model, y[:1200], 60, season=1440), fan)               # not a published rule
+    assert not np.array_equal(timessm.forecast(model, y[:1200], 60, season=24, rules="phase"), fan)  # at the season, the model reads
+
+
+
+def test_a_dated_item_is_moved_at_the_dates_it_held_apart_in_the_years_before(model):
+    from timessm.rules import on_dates
+    rng = np.random.default_rng(0)
+    day = np.arange(np.datetime64("2014-03-07"), np.datetime64("2020-01-10"))
+    feast = np.array([str(d)[5:] == "12-25" for d in day])
+    y = (100 + rng.normal(0, 2, len(day)) - 40 * feast).astype(np.float32)
+    cut = int(np.searchsorted(day, np.datetime64("2019-12-10")))
+    plain = timessm.forecast(model, y[:cut], 28, freq="D", rules="")
+    dated = timessm.forecast(model, y[:cut], 28, freq="D", rules="dates", start="2014-03-07")
+    at = np.flatnonzero(feast[cut:cut + 28])
+    assert np.allclose(dated[0], on_dates(plain[0], (day[:cut], day[cut:cut + 28]), y[:cut]))
+    assert np.array_equal(np.delete(dated, at, 1), np.delete(plain, at, 1)) and (dated[0, at] < plain[0, at] - 10).all()
+    assert np.array_equal(timessm.forecast(model, y[:cut], 28, freq="D", rules="dates"), plain)     # undated: the model alone
+    both = timessm.forecast(model, [y[:cut], y[:cut]], 28, freq="D", rules="dates", start=["2014-03-07", None])
+    assert np.allclose(both[0], dated, atol=1e-4) and np.allclose(both[1], plain, atol=1e-4)

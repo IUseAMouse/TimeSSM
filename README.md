@@ -69,6 +69,17 @@ counts, the floor or cap a series rests at, zero where a known flag marks a clos
 totals forecast by their increments, counters replayed from their own past, leading zeros read
 as missing). `rules=""` and `flip=False` give the raw output of the network.
 
+Two more rules are named on demand, not in the defaults: `phase`, a series that holds one value
+and leaves it at even spans shorter than its season, forecast by its last cycles; and `dates`, a
+series at a step of a day or finer moved at the calendar dates (holidays, closures) where it stood
+apart from its usual day in two years before or more, read from its own history. `dates` needs
+the stamp of the first value of the history:
+
+```python
+quantiles = timessm.forecast(model, sales, 28, freq="D", start="2013-01-01",
+                             rules=timessm.rules.PUBLISHED + ",phase,dates")
+```
+
 ## TimeSSM-10M
 
 Four pairs of a causal S4D layer and causal attention over patches of 16 steps, applied in

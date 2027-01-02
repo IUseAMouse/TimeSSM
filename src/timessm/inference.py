@@ -13,9 +13,9 @@ from typing import Optional, Sequence, Union
 import numpy as np
 import torch
 
-from .frequency import delta_scale
-from .rules import LEVELS, PUBLISHED, as_steps, at_levels, from_start, in_support, last_value, numbers, \
-    replayed, season_of, shut, to_level
+from .frequency import delta_scale, parse_frequency
+from .rules import LEVELS, PUBLISHED, as_steps, at_levels, from_start, in_phase, in_support, last_value, numbers, \
+    on_dates, replayed, season_of, shut, to_level
 
 Series = Union[np.ndarray, Sequence[float]]
 
@@ -23,7 +23,8 @@ Series = Union[np.ndarray, Sequence[float]]
 def _item(target, past, future, h: int, rules: str, max_len: int):
     """One item as the model reads it: rows [V, L] (targets, covariates known in advance, covariates of
     the past), what is known of each over the horizon [V, h], the last value each target is summed back
-    from when it is read by its steps (None otherwise), and the number of rows of each role."""
+    from when it is read by its steps (None otherwise), the number of rows of each role, and what the
+    rule of the dates reads: the targets as given and the covariates known in advance, whole."""
     targets = np.atleast_2d(np.asarray(target, dtype=np.float32))
     ys, bases = zip(*(as_steps(from_start(t, rules), rules) for t in targets))
     rows, ahead = list(ys), [np.full(h, np.nan, np.float32)] * len(ys)
@@ -41,14 +42,26 @@ def _item(target, past, future, h: int, rules: str, max_len: int):
             raise ValueError(f"a covariate of the past spans the history: {n} values, not {len(c)}")
         rows.append(numbers(c, None, ys[0], len(ys) == 1)[0])
         ahead.append(np.full(h, np.nan, np.float32))
+    told = slice(len(ys), len(ys) + len(future or ()))
     return (np.stack(rows)[:, -max_len:], np.stack(ahead), bases,
-            (len(ys), len(future or ()), len(past or ())))
+            (len(ys), len(future or ()), len(past or ())), (targets, list(zip(rows[told], ahead[told]))))
+
+
+def _stamps(start, freq: Optional[str], n: int, h: int):
+    """The stamps of a history of n steps that opens at `start` and of its horizon, at a step of
+    seconds, minutes, hours or days; None without a start or at another step."""
+    unit, count = parse_frequency(freq or "") or (None, 0)
+    step = {"S": 1, "T": 60, "H": 3600, "D": 86400}.get(unit, 0) * count
+    if start is None or not step or step != int(step):
+        return None
+    every = np.datetime64(start, "s") + np.arange(n + h) * np.timedelta64(int(step), "s")
+    return every[:n], every[n:]
 
 
 def forecast(model, target: Union[Series, Sequence[Series]], h: int, freq: Optional[str] = None,
              season: Optional[int] = None, past_covariates=None, future_covariates=None,
              quantile_levels: Sequence[float] = tuple(LEVELS), rules: str = PUBLISHED, flip: bool = True,
-             batch_rows: int = 32):
+             batch_rows: int = 32, start=None):
     """Quantile forecasts of TimeSSM-2 (a model of `from_pretrained`) over `h` steps.
 
     target            one series [L], the targets of one item [T, L], or a list of such items
@@ -60,6 +73,8 @@ def forecast(model, target: Union[Series, Sequence[Series]], h: int, freq: Optio
     rules             the rules of `timessm.rules` applied, comma-separated; "" for the raw fans
     flip              the fan averaged with that of the item negated
     batch_rows        the rows read at once
+    start             the stamp of the first value of the history (anything numpy.datetime64 reads), or
+                      one per item; with `freq`, it dates the item for the rule "dates"
 
     Returns, per item, an array [T, h, len(quantile_levels)] (the median at level 0.5); a list of
     them when `target` is a list of items. The defaults are the settings of the published scores.
@@ -76,6 +91,8 @@ def forecast(model, target: Union[Series, Sequence[Series]], h: int, freq: Optio
     w_item = 1.0 if s is None else delta_scale(s, *model.delta_range)
     device = next(model.parameters()).device
     items = [_item(t, p, f, h, rules, model.input_length) for t, p, f in zip(targets, past, future)]
+    starts = list(start) if isinstance(start, (list, tuple)) else [start] * len(items)
+    by_date = "dates" in rules.split(",")
     fans = [None] * len(items)
     for shape in sorted({it[3] for it in items}):     # items of one layout of roles are read together
         group = [i for i, it in enumerate(items) if it[3] == shape]
@@ -103,15 +120,20 @@ def forecast(model, target: Union[Series, Sequence[Series]], h: int, freq: Optio
             for b, i in enumerate(chunk):
                 fans[i] = quants[b]
     out = []
-    for (rows, ahead, bases, (n_t, n_k, _)), fan in zip(items, fans):
+    for (rows, ahead, bases, (n_t, n_k, _), (given, known)), fan, first in zip(items, fans, starts):
         said = range(n_t, n_t + n_k)
+        when = _stamps(first, freq, given.shape[1], h) if by_date else None
         per = []
         for k in range(n_t):
             one = fan[k]
             if "counter" in rules.split(",") and bases[k] is None and (played := replayed(rows[k], h)) is not None:
                 one = played
+            elif "phase" in rules.split(",") and bases[k] is None and (played := in_phase(rows[k], h, s)) is not None:
+                one = played
             if not np.isfinite(one).all():
                 one = last_value(rows[k], h, len(LEVELS))
+            if when is not None and bases[k] is None:
+                one = on_dates(one, when, given[k], known)
             one = to_level(in_support(one, rows[k], rules), bases[k])
             if bases[k] is None:
                 one = shut(one, rows[k], [(rows[r], ahead[r]) for r in said], rules)
